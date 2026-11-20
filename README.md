@@ -1,28 +1,53 @@
 # 🐢 TurtMod
 
-**TurtMod** is a client-side Fabric mod for Minecraft **1.21.11** that bundles dozens of visual, combat, and HUD quality-of-life tweaks into one place. Every feature is a toggle you control, and on a fresh install everything starts **off** — enable exactly what you want.
+**TurtMod** is a client-side Fabric mod for Minecraft **1.21.11** that bundles dozens of visual, PvP and HUD quality-of-life features into one mod. Every feature is its own module you switch on, and new modules start **off**.
 
-> Client-side only. Works on any compatible Fabric installation.
+> Client-side only. Works on any server, doesn't change game mechanics.
 
 ## ✨ Features
 
-- **Visual** — Fullbright, Low Fire, Shield tweaks (recolor/resize/offset), per-fog controls, overlay removal (pumpkin blur, powder snow, darkness, portal), item scaling, block-outline recolor, hit color.
-- **Combat & HUD** — Custom hitboxes with **per-entity colors**, player health indicator, movable HUDs (armor, potions, keystrokes, CPS, coordinates, FPS/ping) with a HUD editor, Clean F3.
-- **Utility** — Zoom, freelook, clear view, particle & sound tweaks, command keys, screenshot gallery & editor, kit loader, skin & cape changer, Discord RPC.
+**⚔️ PvP**
+- **Crosshair**: draw your own pixel crosshair (presets, share codes, Lunar codes work), plus target, arrow-hit, shield, shield-break, elytra and rocket-boost indicators you can redraw too
+- **Hitboxes**: colors, width, per-entity colors, target / hurt / in-reach colors
+- **Totem Pop Counter**: pops on nametags, the tab list and under your crosshair (`/turtmod pops debug|list|reset`)
+- **Totems Left** HUD with a last-totem warning, **Totem Tweaks** (fewer, smaller, recolored pop particles)
+- **Hit Color**, **Shield Tweaks**, **Low Fire**, **Item Scale**, **TNT Timer**, **Health Indicator**
 
-Everything is configurable in-game via **Mod Menu** (or `config/turtmod.json`), with a built-in color picker.
+**🧩 HUD**
+- **HUD Editor**: drag, resize and snap every HUD
+- **HUD Tweaks**: resize, raise and recolor the vanilla hotbar, selected slot and XP level, hide armor / air, health numbers
+- **Saturation**: hidden saturation and exhaustion on the food bar, in your own color (pauses when AppleSkin is installed)
+- **Titles**: move, resize or hide titles, subtitles and the action bar
+- **Armor**, **Potions**, **Keystrokes & CPS**, **FPS / Ping**, **Reach**, **Coordinates**, **Inventory HUD**, **Item Counter**, **Clean F3**
+
+**🎨 Visual**
+- **World Colors**: sky, fog, clouds, water, grass blocks, grass plants, other plants, leaves, fire and lava colors, plus your own time and weather (only on your screen)
+- **XP Orbs**: recolor, resize or hide
+- **Particle Tweaks**: hide particles, or recolor the types you pick (one color, two colors or rainbow)
+- **Fullbright** (gamma or night-vision method), **Zoom**, **Freelook**, **Block Outline**, **Fog & Overlays**, **Menu Background**
+
+**💬 Chat & Utility**
+- **Shulker Tooltips** (and your ender chest), **Sprint Fix** (toggle sprint/sneak stay on after respawn), **Auto Sprint**
+- **Kits**: save / load, share codes (`/turtmod kit share|import`), a key per kit (`/turtmod kit bind <kit> ctrl+k`)
+- **Chat Tweaks**, **Screenshot Gallery & Editor**, **Command Keys**, **Skin & Cape Changer**, **Profiles**, **Discord RPC**
+- **Keybinds**: Ctrl / Alt / Shift combos for every module, a TurtMod keys page and search in vanilla Controls
 
 ## 📦 Installation
 
 1. Install **Fabric Loader** for Minecraft 1.21.11.
-2. Add the dependencies to your `mods/` folder: **Fabric API**, **Fabric Language Kotlin**, **Cloth Config**, **Mod Menu**.
-3. Drop the TurtMod `.jar` into `mods/`.
-4. Launch with the Fabric profile.
+2. Add **[Fabric API](https://modrinth.com/mod/fabric-api)** to your `mods/` folder ([Mod Menu](https://modrinth.com/mod/modmenu) is optional).
+3. Drop the TurtMod `.jar` into `mods/` and launch.
+
+Open the menu with **Right Shift** (rebindable) or the TurtMod button on the title / pause screen.
+
+## 🌐 Network use
+
+Only the Skin & Cape Changer talks to Mojang's official API (when you use it), and there is an update check on Modrinth. Discord RPC talks to your local Discord app.
 
 ## 🔧 Building from source
 
 ```bash
-./gradlew build
+./gradlew :1.21.11:build
 ```
 
 The built jar is written to `versions/1.21.11/build/libs/`.
@@ -31,8 +56,8 @@ The built jar is written to `versions/1.21.11/build/libs/`.
 
 TurtMod was inspired and helped by several amazing mods and their creators. Huge thanks to every project whose ideas and hard work shaped this one, and to the wider Fabric modding community. 🙏
 
-Thank you to everyone who tested TurtMod and sent feedback — and a **big thank you to Veqtora** for all the help along the way. 💛
+Thank you to everyone who tested TurtMod and sent feedback, and a **big thank you to Veqtora** for all the help along the way. 💛
 
 ## 📜 License
 
-Licensed under the **GNU General Public License v3.0** — see [`LICENSE`](LICENSE). This mod reuses ideas and, where applicable, code from other open-source Fabric mods; GPL-3.0 keeps the project open and ensures those contributions are credited and shared alike.
+Licensed under the **GNU General Public License v3.0**, see [`LICENSE`](LICENSE). This mod reuses ideas and, where applicable, code from other open-source Fabric mods; GPL-3.0 keeps the project open and ensures those contributions are credited and shared alike.
