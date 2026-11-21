@@ -7,9 +7,9 @@
 ## ✨ Features
 
 **⚔️ PvP**
-- **Crosshair**: draw your own pixel crosshair (presets, share codes, Lunar codes work), plus target, arrow-hit, shield, shield-break, elytra and rocket-boost indicators you can redraw too
+- **Crosshair**: draw your own pixel crosshair (presets, share codes, Lunar codes work), plus target, arrow-hit, shield, shield-break, elytra and rocket-boost icons stacked under it, all redrawable
 - **Hitboxes**: colors, width, per-entity colors, target / hurt / in-reach colors
-- **Totem Pop Counter**: pops on nametags, the tab list and under your crosshair (`/turtmod pops debug|list|reset`)
+- **Totem Pop Counter**: pops on nametags, the tab list and a movable Target Pops HUD (`/turtmod pops debug|list|reset`)
 - **Totems Left** HUD with a last-totem warning, **Totem Tweaks** (fewer, smaller, recolored pop particles)
 - **Hit Color**, **Shield Tweaks**, **Low Fire**, **Item Scale**, **TNT Timer**, **Health Indicator**
 
@@ -24,10 +24,13 @@
 - **World Colors**: sky, fog, clouds, water, grass blocks, grass plants, other plants, leaves, fire and lava colors, plus your own time and weather (only on your screen)
 - **XP Orbs**: recolor, resize or hide
 - **Particle Tweaks**: hide particles, or recolor the types you pick (one color, two colors or rainbow)
-- **Fullbright** (gamma or night-vision method), **Zoom**, **Freelook**, **Block Outline**, **Fog & Overlays**, **Menu Background**
+- **Fog Tweaks**: fog distance + start per dimension (overworld / nether / end / other), cloud fog, water / lava / powder snow / blindness / darkness fog
+- **Overlays**: hide pumpkin / snow / portal / water overlays, low health warning, no underwater zoom
+- **Fullbright** (gamma or night-vision method), **Zoom**, **Freelook**, **Block Outline**, **Hurt Cam** (no hand bob / damage tilt), **Menu Background**
 
 **💬 Chat & Utility**
-- **Shulker Tooltips** (and your ender chest), **Sprint Fix** (toggle sprint/sneak stay on after respawn), **Auto Sprint**
+- **Screen Tweaks**: confirm disconnect, slot lock (Alt + click), click outside to close, keep cursor position, keep chat open, background dim, label color, hide recipe book, enchant levels as numbers
+- **Shulker Tooltips** (and your ender chest), **Sprint Display** (keeps toggle sprint after respawn, no double-tap W, creative fly boost)
 - **Kits**: save / load, share codes (`/turtmod kit share|import`), a key per kit (`/turtmod kit bind <kit> ctrl+k`)
 - **Chat Tweaks**, **Screenshot Gallery & Editor**, **Command Keys**, **Skin & Cape Changer**, **Profiles**, **Discord RPC**
 - **Keybinds**: Ctrl / Alt / Shift combos for every module, a TurtMod keys page and search in vanilla Controls
