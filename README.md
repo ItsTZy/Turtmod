@@ -12,6 +12,8 @@
 - **Totem Pop Counter**: pops on nametags, the tab list and a movable Target Pops HUD (`/turtmod pops debug|list|reset`)
 - **Totems Left** HUD with a last-totem warning, **Totem Tweaks** (fewer, smaller, recolored pop particles)
 - **Bow Boost Trainer**: helps you learn bow boosting without reading anything. Corners around your crosshair turn green when letting go would boost you, a small arrow shows if you should aim higher or lower, a tick sound plays when it's time, and a short result shows after each try (like "✓ 7 blocks" or "✗ aim lower"). Needs a Punch bow. It never shoots or aims for you
+- **Combat Info**: mace fall meter (fall distance + smash bonus), distance to the visible player you look at (red in reach), spear charge window. Only shows when it matters
+- **Cooldowns**: pearl, wind charge, chorus, shield, mace, totem and golden apple cooldowns as small icons with seconds left, only while cooling
 - **Hit Color**, **Shield Tweaks**, **Low Fire**, **Item Scale**, **TNT Timer**, **Health Indicator**
 
 **🧩 HUD**
@@ -32,7 +34,7 @@
 **💬 Chat & Utility**
 - **Shulker Tooltips** (and your ender chest), **Sprint Display** (keeps toggle sprint after respawn, no double-tap W, creative fly boost)
 - **Kits**: save / load, share codes (`/turtmod kit share|import`), a key per kit (`/turtmod kit bind <kit> ctrl+k`)
-- **Media Player**: what's playing on your PC in any app (Spotify, YouTube, Apple Music...) with cover, title, artist and progress. Play / pause / next / previous with keys or buttons while chat is open. Synced lyrics as one quiet line at the top (dims while you fight, hides in menus; from lrclib.net). Windows only (uses a tiny helper that reads Windows media info; no account)
+- **Media Player**: what's playing on your PC in any app (Spotify, YouTube, Apple Music...) with cover, title, artist and progress. Play / pause / next / previous with keys or buttons while chat is open. Synced lyrics (from lrclib.net) where each word fills in the album's colour as it's sung, with Stage, Compact and Line styles; dims while you fight, hides in menus. Windows only (uses a tiny helper that reads Windows media info; no account)
 - **Slot Lock**: lock slots with Alt + click or a key; locked items can't be dropped, picked up, shift-clicked, swapped or dragged, with a padlock on the hotbar. Saved per server
 - **Chat Tweaks**, **Screenshot Gallery & Editor**, **Command Keys**, **Skin & Cape Changer**, **Profiles**, **Discord RPC**
 - **Keybinds**: Ctrl / Alt / Shift combos for every module, a TurtMod keys page and search in vanilla Controls
