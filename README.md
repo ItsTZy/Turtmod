@@ -11,11 +11,12 @@
 - **Hitboxes**: colors, width, per-entity colors, target / hurt / in-reach colors
 - **Totem Pop Counter**: pops on nametags, the tab list and a movable Target Pops HUD (`/turtmod pops debug|list|reset`)
 - **Totems Left** HUD with a last-totem warning, **Totem Tweaks** (fewer, smaller, recolored pop particles)
+- **Bow Boost Trainer**: helps you learn bow boosting without reading anything. Corners around your crosshair turn green when letting go would boost you, a small arrow shows if you should aim higher or lower, a tick sound plays when it's time, and a short result shows after each try (like "✓ 7 blocks" or "✗ aim lower"). Needs a Punch bow. It never shoots or aims for you
 - **Hit Color**, **Shield Tweaks**, **Low Fire**, **Item Scale**, **TNT Timer**, **Health Indicator**
 
 **🧩 HUD**
-- **HUD Editor**: drag, resize and snap every HUD
-- **HUD Tweaks**: resize, raise and recolor the vanilla hotbar, selected slot and XP level, hide armor / air, health numbers
+- **HUD Editor**: drag, resize (corner handle or scroll) and snap every HUD, Ctrl+Z / Ctrl+Y undo and redo, right-click to reset one
+- **HUD & Screen Tweaks**: move and resize the whole hotbar in the HUD editor, Inventory Size (own GUI size for inventories and chests), smooth slot selection, confirm disconnect, click outside to close, keep cursor position, keep chat open, background dim, hide recipe book, enchant levels as numbers
 - **Saturation**: hidden saturation and exhaustion on the food bar, in your own color (pauses when AppleSkin is installed)
 - **Titles**: move, resize or hide titles, subtitles and the action bar
 - **Armor**, **Potions**, **Keystrokes & CPS**, **FPS / Ping**, **Reach**, **Coordinates**, **Inventory HUD**, **Item Counter**, **Clean F3**
@@ -29,9 +30,10 @@
 - **Fullbright** (gamma or night-vision method), **Zoom**, **Freelook**, **Block Outline**, **Hurt Cam** (no hand bob / damage tilt), **Menu Background**
 
 **💬 Chat & Utility**
-- **Screen Tweaks**: confirm disconnect, slot lock (Alt + click), click outside to close, keep cursor position, keep chat open, background dim, label color, hide recipe book, enchant levels as numbers
 - **Shulker Tooltips** (and your ender chest), **Sprint Display** (keeps toggle sprint after respawn, no double-tap W, creative fly boost)
 - **Kits**: save / load, share codes (`/turtmod kit share|import`), a key per kit (`/turtmod kit bind <kit> ctrl+k`)
+- **Media Player**: what's playing on your PC in any app (Spotify, YouTube, Apple Music...) with cover, title, artist and progress. Play / pause / next / previous with keys or buttons while chat is open. Synced lyrics as one quiet line at the top (dims while you fight, hides in menus; from lrclib.net). Windows only (uses a tiny helper that reads Windows media info; no account)
+- **Slot Lock**: lock slots with Alt + click or a key; locked items can't be dropped, picked up, shift-clicked, swapped or dragged, with a padlock on the hotbar. Saved per server
 - **Chat Tweaks**, **Screenshot Gallery & Editor**, **Command Keys**, **Skin & Cape Changer**, **Profiles**, **Discord RPC**
 - **Keybinds**: Ctrl / Alt / Shift combos for every module, a TurtMod keys page and search in vanilla Controls
 
