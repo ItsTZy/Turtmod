@@ -55,9 +55,8 @@ public final class ScreenshotPreview {
       }
       class_310 mc = class_310.method_1551();
       mc.execute(() -> {
-         if (texture != null) {
-            texture.close();
-         }
+         // method_4616 (register) closes the previous texture under TEX_ID itself; closing it here
+         // too was a double free.
          imgW = image.method_4307();
          imgH = image.method_4323();
          texture = new class_1043(() -> "turtmod_screenshot_preview", image);
@@ -161,13 +160,14 @@ public final class ScreenshotPreview {
       int drawY = top ? baseY + Math.round(offY) : baseY + (h - drawH) + Math.round(offY);
       int a = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
 
-      ctx.method_25294(drawX - 4, drawY - 3, drawX + drawW + 4, drawY + drawH + 5, argb(Color.BLACK, a * 40 / 255));
-      ctx.method_25294(drawX - 2, drawY - 2, drawX + drawW + 2, drawY + drawH + 2, argb(Palette.PANEL_BG, a));
+      // rounded frame in the menu style (soft shadow + accent edge), picture on top
+      com.turtmod.ui.menu.Paint.shadow(ctx, drawX - 3, drawY - 3, drawW + 6, drawH + 6, 6, 6, (Math.max(0, Math.min(255, a)) << 24));
+      com.turtmod.ui.kit.PixelBox.round(ctx, drawX - 3, drawY - 3, drawW + 6, drawH + 6, 6, com.turtmod.ui.menu.Paint.alpha(com.turtmod.ui.menu.TurtMenuScreen.ACCENT, a / 255f));
+      com.turtmod.ui.kit.PixelBox.round(ctx, drawX - 2, drawY - 2, drawW + 4, drawH + 4, 5, com.turtmod.ui.menu.Paint.alpha(0xFF121519, a / 255f));
       ctx.method_25290(class_10799.field_56883, TEX_ID, drawX, drawY, 0f, 0f, drawW, drawH, drawW, drawH);
       if (a < 255) {
          ctx.method_25294(drawX, drawY, drawX + drawW, drawY + drawH, argb(Palette.PANEL_BG, 255 - a));
       }
-      drawBorder(ctx, drawX - 2, drawY - 2, drawW + 4, drawH + 4, argb(Palette.GREEN, a), 1);
 
       if (flashAt > 0) {
          long fe = now - flashAt;
@@ -200,8 +200,9 @@ public final class ScreenshotPreview {
             bx[i] = cx;
             by[i] = rowY;
             boolean hov = hovered == i;
-            ctx.method_25294(cx, rowY, cx + CHIP, rowY + CHIP, argb(hov ? Palette.GREEN : Palette.PANEL_BG, hov ? 235 : 205));
-            drawBorder(ctx, cx, rowY, CHIP, CHIP, argb(hov ? Palette.GREEN : Palette.PANEL_BORDER, 235), 1);
+            boolean armed = i == 3 && deleteArmedAt > 0 && now - deleteArmedAt < 3000L;
+            int chipFill = armed ? 0xF0E5574D : (hov ? com.turtmod.ui.menu.TurtMenuScreen.ACCENT : 0xE6121519);
+            com.turtmod.ui.kit.PixelBox.round(ctx, cx, rowY, CHIP, CHIP, 3.5f, chipFill);
             drawIcon(ctx, i, cx, rowY, hov ? Palette.PANEL_BG : Palette.TEXT);
          }
       } else {
@@ -226,7 +227,8 @@ public final class ScreenshotPreview {
 
    /** Left-click while the preview is up: consume it if it hits a chip. Returns true if handled. */
    public static boolean onClick() {
-      if (shownAt < 0 || closeAt > 0 || !interactiveNow) {
+      // the file name only arrives after the async save: until then the chips must not act on the OLD screenshot
+      if (shownAt < 0 || closeAt > 0 || !interactiveNow || BetterScreenshotFeature.lastPathSetMs() < shownAt) {
          return false;
       }
       class_310 mc = class_310.method_1551();
@@ -248,20 +250,29 @@ public final class ScreenshotPreview {
          case 0 -> { ScreenshotUploadFeature.viewLastScreenshot(mc); closeAt = System.currentTimeMillis(); }
          case 1 -> { ScreenshotUploadFeature.editLastScreenshot(mc); closeAt = System.currentTimeMillis(); }
          case 2 -> { ScreenshotUploadFeature.copyLastScreenshotPath(mc); copyAt = System.currentTimeMillis(); }
-         case 3 -> { deleteNewest(mc); dismissNow(); }
+         case 3 -> {
+            long now = System.currentTimeMillis();
+            if (deleteArmedAt > 0 && now - deleteArmedAt < 3000L) {
+               deleteShown();
+               deleteArmedAt = -1;
+               dismissNow();
+            } else {
+               deleteArmedAt = now;   // first click arms (chip turns red), second click deletes
+            }
+         }
          default -> { }
       }
    }
 
-   private static void deleteNewest(class_310 mc) {
+   private static long deleteArmedAt = -1;
+
+   /** Deletes the screenshot this preview belongs to (validated to live in the screenshots folder). */
+   private static void deleteShown() {
       try {
-         File dir = new File(mc.field_1697, "screenshots");
-         File[] files = dir.listFiles(f -> f.isFile() && f.getName().toLowerCase().endsWith(".png"));
-         if (files == null || files.length == 0) {
-            return;
+         String path = BetterScreenshotFeature.getLastAbsoluteScreenshotPath();
+         if (path != null) {
+            new File(path).delete();
          }
-         Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
-         files[0].delete();
       } catch (Exception ignored) {
       }
    }

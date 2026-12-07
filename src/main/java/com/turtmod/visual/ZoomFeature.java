@@ -18,12 +18,12 @@ public class ZoomFeature {
    public static boolean isZooming() {
       TurtModConfig config = TurtModClient.getConfig();
       class_310 client = class_310.method_1551();
-      if (config != null && client != null && config.visual.zoomEnabled) {
+      if (config != null && client != null && config.misc.enabled && config.visual.zoomEnabled) {
          if (client.field_1755 != null) {
             return false;   // a screen is open
          } else {
             // Works in all perspectives (first person + both third-person views)
-            return config.visual.zoomToggleMode ? toggleZoomActive : zoomKey.method_1434();
+            return config.visual.zoomToggleMode ? toggleZoomActive : com.turtmod.config.TurtKeys.held(zoomKey);
          }
       } else {
          return false;
@@ -48,7 +48,7 @@ public class ZoomFeature {
 
    public static boolean shouldUseSmoothZoom() {
       TurtModConfig config = TurtModClient.getConfig();
-      return config != null && config.visual.zoomEnabled && config.visual.zoomSmoothInOut;
+      return config != null && config.misc.enabled && config.visual.zoomEnabled && config.visual.zoomSmoothInOut;
    }
 
    public static boolean shouldHideArmsWhenZooming() {
@@ -68,9 +68,10 @@ public class ZoomFeature {
       } else {
          if (config.visual.zoomToggleMode) {
             while(zoomKey.method_1436()) {
+               if (!com.turtmod.config.TurtKeys.accept(zoomKey)) continue;
                toggleZoomActive = !toggleZoomActive;
                if (config.visual.zoomEnabled) {
-                  com.turtmod.hud.ModuleToastFeature.notify("Zoom", toggleZoomActive);
+                  com.turtmod.hud.ModuleToastFeature.notifyKey("Zoom", toggleZoomActive);
                }
             }
          } else {
@@ -141,6 +142,60 @@ public class ZoomFeature {
    }
 
    static {
-      zoomKey = new class_304("key.turtmod.zoom", class_307.field_1668, 67, class_11900.method_74698(class_2960.method_60655("turtmod", "zoom")));
+      zoomKey = new class_304("key.turtmod.zoom", class_307.field_1668, 67, com.turtmod.config.TurtKeys.category());
+   }
+
+   private static float zoomProgress = 0f;
+   private static long zoomLastNs = -1L;
+
+   /**
+    * FOV multiplier for this frame (1 = no zoom). Eases between 1 and the zoom level over the configured
+    * time with the chosen curve. Frame-rate independent.
+    */
+   public static float currentFovMultiplier() {
+      TurtModConfig config = TurtModClient.getConfig();
+      long now = System.nanoTime();
+      float dt = zoomLastNs < 0 ? 0f : Math.min(0.1f, (now - zoomLastNs) / 1e9f);
+      zoomLastNs = now;
+      boolean zooming = isZooming();
+      boolean smooth = config != null && config.misc.enabled && config.visual.zoomSmoothInOut;
+      float target = zooming ? 1f : 0f;
+      if (!smooth) {
+         zoomProgress = target;
+      } else {
+         float dur = Math.max(0.01f, (zooming ? config.visual.zoomTransitionMs : config.visual.zoomOutTransitionMs) / 1000f);
+         float step = dt / dur;
+         zoomProgress = zoomProgress < target ? Math.min(target, zoomProgress + step) : Math.max(target, zoomProgress - step);
+      }
+      if (zoomProgress <= 0f) {
+         return 1f;
+      }
+      float p = zoomProgress;
+      float e;
+      TurtModConfig.ZoomTransition mode = config == null || config.visual.zoomTransition == null ? TurtModConfig.ZoomTransition.SMOOTH : config.visual.zoomTransition;
+      switch (mode) {
+         case LINEAR -> e = p;
+         case SNAPPY -> e = 1f - (float) Math.pow(1f - p, 4);          // fast start, soft landing
+         default -> e = (float) (0.5 - 0.5 * Math.cos(Math.PI * p));   // sine in-out
+      }
+      return 1f + (getFovModifier() - 1f) * e;
+   }
+
+   /** True while zoomed in or still easing (used to hide the HUD / arms). */
+   public static boolean isZoomVisible() {
+      return zoomProgress > 0.001f;
+   }
+
+   private static final net.minecraft.class_2960 SCOPE = net.minecraft.class_2960.method_60656("textures/misc/spyglass_scope.png");
+
+   /** Round 12: vanilla's spyglass scope (same layout as class_329.method_32598) while zooming. */
+   public static void drawScope(net.minecraft.class_332 ctx) {
+      int sw = ctx.method_51421(), sh = ctx.method_51443();
+      int s = Math.min(sw, sh), l = (sw - s) / 2, m = (sh - s) / 2;
+      ctx.method_25290(net.minecraft.class_10799.field_56883, SCOPE, l, m, 0f, 0f, s, s, s, s);
+      ctx.method_25294(0, m + s, sw, sh, 0xFF000000);
+      ctx.method_25294(0, 0, sw, m, 0xFF000000);
+      ctx.method_25294(0, m, l, m + s, 0xFF000000);
+      ctx.method_25294(l + s, m, sw, m + s, 0xFF000000);
    }
 }

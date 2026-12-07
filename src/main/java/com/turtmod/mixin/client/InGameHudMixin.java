@@ -22,7 +22,7 @@ public abstract class InGameHudMixin {
    )
    private void turtmod$hidePortal(class_332 context, float strength, CallbackInfo ci) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config != null && config.misc.enabled && config.visual.hidePortalOverlay) {
+      if (config != null && config.misc.enabled && (config.visual.overlaysEnabled && config.visual.hidePortalOverlay)) {
          ci.cancel();
       }
    }
@@ -41,9 +41,9 @@ public abstract class InGameHudMixin {
          return;
       }
       String path = texture.method_12832();
-      if (config.visual.disablePumpkinBlur && path.contains("pumpkin")) {
+      if ((config.visual.overlaysEnabled && config.visual.disablePumpkinBlur) && path.contains("pumpkin")) {
          ci.cancel();
-      } else if (config.visual.disablePowderSnowOverlay && path.contains("powder_snow")) {
+      } else if ((config.visual.overlaysEnabled && config.visual.disablePowderSnowOverlay) && path.contains("powder_snow")) {
          ci.cancel();
       }
    }
@@ -57,7 +57,7 @@ public abstract class InGameHudMixin {
    )
    private void turtmod$hideSpyglass(class_332 context, float scale, CallbackInfo ci) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config != null && config.misc.enabled && config.visual.disableSpyglassOverlay) {
+      if (config != null && config.misc.enabled && (config.visual.overlaysEnabled && config.visual.disableSpyglassOverlay)) {
          ci.cancel();
       }
    }
@@ -71,7 +71,7 @@ public abstract class InGameHudMixin {
    )
    private void turtmod$hideVignette(class_332 context, class_1297 entity, CallbackInfo ci) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config != null && config.misc.enabled && config.visual.disableVignette) {
+      if (config != null && config.misc.enabled && (config.visual.overlaysEnabled && config.visual.disableVignette)) {
          ci.cancel();
       }
    }

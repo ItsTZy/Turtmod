@@ -18,6 +18,8 @@ public class ClientPlayerInteractionManagerMixin {
       at = {@At("HEAD")}
    )
    private void turtmod$onAttackEntity(class_1657 player, class_1297 target, CallbackInfo ci) {
+      com.turtmod.visual.PixelCrosshair.onAttack(target);
+      com.turtmod.combat.TotemPopCounter.onAttack(target);
       if (target instanceof class_1657 targetPlayer) {
          ShieldTracker.handlePlayerAttack(targetPlayer);
          com.turtmod.combat.ShieldFixFeature.onAttack(targetPlayer);
@@ -28,6 +30,7 @@ public class ClientPlayerInteractionManagerMixin {
       class_310 client = class_310.method_1551();
       if (client != null && player == client.field_1724) {
          ReachDisplayFeature.onAttackEntity(client, target);
+         com.turtmod.visual.CritParticles.onAttack(client, target, com.turtmod.TurtModClient.getConfig());
       }
 
    }

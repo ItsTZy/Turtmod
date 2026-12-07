@@ -16,9 +16,10 @@ public final class FpsPingOverlayFeature {
 
    /** FPS HUD. */
    public static void render(class_332 context, class_310 client, TurtModConfig config) {
+      if (config.hud.fpsShowLows && config.hud.minimalFpsPingOverlay) com.turtmod.utils.FrameTimes.frame();   // only tracked while shown
       if (client.field_1724 != null && config.misc.enabled && config.hud.minimalFpsPingOverlay) {
-         int x = HudEditorFeature.clampToScreenX(client, config.hud.minimalOverlayX, getScaledWidth(config));
-         int y = HudEditorFeature.clampToScreenY(client, config.hud.minimalOverlayY, getScaledHeight(config));
+         int x = HudEditorFeature.placeX(client, config.hud.minimalOverlayX, getScaledWidth(config));
+         int y = HudEditorFeature.placeY(client, config.hud.minimalOverlayY, getScaledHeight(config));
          drawAt(context, client, config, x, y, true, config.hud.overlayScalePercent);
       }
    }
@@ -26,8 +27,8 @@ public final class FpsPingOverlayFeature {
    /** Ping HUD (separate). */
    public static void renderPing(class_332 context, class_310 client, TurtModConfig config) {
       if (client.field_1724 != null && config.misc.enabled && config.hud.pingHudEnabled) {
-         int x = HudEditorFeature.clampToScreenX(client, config.hud.pingHudX, getPingScaledWidth(config));
-         int y = HudEditorFeature.clampToScreenY(client, config.hud.pingHudY, getPingScaledHeight(config));
+         int x = HudEditorFeature.placeX(client, config.hud.pingHudX, getPingScaledWidth(config));
+         int y = HudEditorFeature.placeY(client, config.hud.pingHudY, getPingScaledHeight(config));
          drawAt(context, client, config, x, y, false, config.hud.pingHudScalePercent);
       }
    }
@@ -54,11 +55,20 @@ public final class FpsPingOverlayFeature {
       if (isFps) {
          int fps = client.method_47599();
          text = "Fps " + fps;
+         if (config.hud.fpsShowLows) {   // "1% low": the FPS of your slowest frames (stutters show up here)
+            int low = com.turtmod.utils.FrameTimes.low1();
+            if (low >= 0) text += "  1% " + low;
+         }
          color = config.hud.fpsColorCoded ? fpsColor(fps) : textColor;
       } else {
          int ping = currentPing(client);
          text = ping >= 0 ? "Ping " + ping + "ms" : "Ping --";
          color = textColor;
+         if (config.hud.pingSpikeFlash && ping >= 0) {   // flash red for a moment when ping jumps
+            if (lastPing > 0 && ping > lastPing * 1.5 && ping - lastPing > 40) spikeAt = System.currentTimeMillis();
+            lastPing = ping;
+            if (System.currentTimeMillis() - spikeAt < 800) color = 0xFFFF5555;
+         }
       }
       float scale = CustomThemeRenderer.getHudScale(config, scalePercent);
       boolean transparentText = CustomThemeRenderer.isTransparentTextMode(config) || !config.hud.fpsPingShowBackground;
@@ -75,8 +85,22 @@ public final class FpsPingOverlayFeature {
          int tx = x + Math.max(0, (w - tw) / 2);
          int ty = CustomThemeRenderer.centeredTextY(y, getBaseHeight());
          CustomThemeRenderer.drawHudLabel(context, client.field_1772, text, tx, ty, color, config);
+         if (!isFps && config.hud.pingBars) pingBars(context, tx + tw + 3, ty, currentPing(client));
       }
       context.method_51448().popMatrix();
+   }
+
+   private static int lastPing = -1;
+   private static long spikeAt;
+
+   /** Four signal bars after the ping text: green (<80), yellow (<150), orange (<250), red. */
+   private static void pingBars(class_332 ctx, int x, int y, int ping) {
+      int bars = ping < 0 ? 0 : ping < 80 ? 4 : ping < 150 ? 3 : ping < 250 ? 2 : 1;
+      int col = bars >= 4 ? 0xFF55E08A : bars == 3 ? 0xFFE0C24E : bars == 2 ? 0xFFFF9B42 : 0xFFFF5555;
+      for (int i = 0; i < 4; i++) {
+         int h = 2 + i * 2;
+         ctx.method_25294(x + i * 3, y + 8 - h, x + i * 3 + 2, y + 8, i < bars ? col : 0x55FFFFFF);
+      }
    }
 
    // ── FPS HUD sizing ──
@@ -101,7 +125,7 @@ public final class FpsPingOverlayFeature {
 
    private static int getBaseWidth(class_310 client, TurtModConfig config, boolean isFps) {
       if (client != null && client.field_1772 != null) {
-         String compactStr = isFps ? "Fps 999" : "Ping 999ms";
+         String compactStr = isFps ? (config.hud.fpsShowLows ? "Fps 999  1% 999" : "Fps 999") : (config.hud.pingBars ? "Ping 999ms   " : "Ping 999ms");
          int compact = CustomThemeRenderer.textWidth(client.field_1772, compactStr, config);
          int transparent = CustomThemeRenderer.getBracketedTextWidth(client.field_1772, compactStr, config);
          return Math.max(compact, transparent) + 12;

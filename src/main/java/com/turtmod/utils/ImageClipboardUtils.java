@@ -89,17 +89,20 @@ public final class ImageClipboardUtils {
 
       try {
          if (os.contains("win")) {
-            String script = String.format("powershell -command \"Add-Type -AssemblyName System.Windows.Forms; $img = [System.Drawing.Image]::FromFile('%s'); [System.Windows.Forms.Clipboard]::SetImage($img)\"", imageFile.getAbsolutePath().replace("'", "''"));
-            Runtime.getRuntime().exec(script);
-            return true;
+            // Arguments passed as a list: paths with spaces/quotes survive intact.
+            String ps = "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; "
+               + "$img = [System.Drawing.Image]::FromFile('" + imageFile.getAbsolutePath().replace("'", "''") + "'); "
+               + "[System.Windows.Forms.Clipboard]::SetImage($img)";
+            Process proc = new ProcessBuilder("powershell", "-NoProfile", "-STA", "-Command", ps).start();
+            return proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && proc.exitValue() == 0;
          }
 
          if (os.contains("mac")) {
-            String script = String.format("osascript -e 'set the clipboard to (read (POSIX file \"%s\") as JPEG picture)'", imageFile.getAbsolutePath());
-            Runtime.getRuntime().exec(script);
-            return true;
+            String as = "set the clipboard to (read (POSIX file \"" + imageFile.getAbsolutePath().replace("\\", "\\\\").replace("\"", "\\\"") + "\") as \u00ABclass PNGf\u00BB)";
+            Process proc = new ProcessBuilder("osascript", "-e", as).start();
+            return proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && proc.exitValue() == 0;
          }
-      } catch (IOException e) {
+      } catch (IOException | InterruptedException e) {
          System.err.println("ImageClipboardUtils: OS fallback failed: " + e.getMessage());
       }
 

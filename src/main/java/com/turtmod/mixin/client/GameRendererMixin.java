@@ -33,40 +33,10 @@ public abstract class GameRendererMixin {
       cancellable = true
    )
    private void turtmod$modifyFov(class_4184 camera, float tickProgress, boolean useFovSetting, CallbackInfoReturnable<Float> info) {
-      if (ZoomFeature.isZooming()) {
+      float mul = ZoomFeature.currentFovMultiplier();
+      if (mul != 1.0F) {
          float normalFov = Math.max(1.0F, Math.min(170.0F, (Float)info.getReturnValue()));
-         float modifiedFov = Math.max(1.0F, Math.min(170.0F, normalFov * ZoomFeature.getFovModifier()));
-         if (!ZoomFeature.shouldUseSmoothZoom()) {
-            info.setReturnValue(modifiedFov);
-         }
-      }
-
-   }
-
-   @Inject(
-      method = {"method_3199"},
-      at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void turtmod$handleSmoothZoomFov(CallbackInfo ci) {
-      if (ZoomFeature.shouldUseSmoothZoom()) {
-         ci.cancel();
-         class_310 client = class_310.method_1551();
-         float target = 1.0F;
-         class_1297 cameraEntity = client.method_1560();
-         if (cameraEntity instanceof class_742) {
-            class_742 player = (class_742)cameraEntity;
-            boolean firstPerson = client.field_1690.method_31044().method_31034();
-            float fovEffectScale = ((Double)client.field_1690.method_42454().method_41753()).floatValue();
-            target = player.method_3118(firstPerson, fovEffectScale);
-         }
-
-         if (ZoomFeature.isZooming()) {
-            target *= ZoomFeature.getFovModifier();
-         }
-
-         this.field_3999 = this.field_4019;
-         this.field_4019 += (target - this.field_4019) * 0.5F;
+         info.setReturnValue(Math.max(1.0F, Math.min(170.0F, normalFov * mul)));
       }
    }
 

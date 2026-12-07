@@ -884,6 +884,15 @@ public final class TurtIcons {
       MODULES.put("Ping Display", SIGNAL);
       MODULES.put("CPS Counter", MOUSE);
       MODULES.put("Health Indicator", HEART);
+      MODULES.put("True Health", HEART);
+      MODULES.put("Inventory & Menus", CHEST);
+      MODULES.put("Server Tools", SIGNAL);
+      MODULES.put("Resource Packs", FOLDER);
+      MODULES.put("FPS & Window", BARS);
+      MODULES.put("Colour Filter", PALETTE);
+      MODULES.put("Mounts", BOOT);
+      MODULES.put("Locator Bar", SIGNAL);
+      MODULES.put("Effect Timers", BOTTLE);
       MODULES.put("Fullbright", SUN);
       MODULES.put("Screenshot Tools", CAMERA);
       MODULES.put("Hurt Cam", CAMERA);

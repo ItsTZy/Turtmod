@@ -11,6 +11,10 @@ import net.minecraft.class_310;
 import net.minecraft.class_332;
 
 public final class ReachDisplayFeature {
+   private static final String[] FMT = {"%.0f", "%.1f", "%.2f", "%.3f"};
+
+   private static final double[] RECENT = new double[5];
+   private static int recentIdx, recentCount;
    private static double lastReach = (double)0.0F;
    private static double maxReach = (double)0.0F;
    private static int displayTicks = 0;
@@ -20,8 +24,14 @@ public final class ReachDisplayFeature {
    private ReachDisplayFeature() {
    }
 
-   private static class_243 entityPos(class_1297 e) {
-      return new class_243(e.method_23317(), e.method_23318(), e.method_23321());
+   /** Eye position to the closest point of the target's hitbox (how attack reach is actually measured). */
+   private static double reachTo(class_243 eye, class_1297 target) {
+      net.minecraft.class_238 box = target.method_5829();
+      double cx = Math.max(box.field_1323, Math.min(eye.field_1352, box.field_1320));
+      double cy = Math.max(box.field_1322, Math.min(eye.field_1351, box.field_1325));
+      double cz = Math.max(box.field_1321, Math.min(eye.field_1350, box.field_1324));
+      double dx = eye.field_1352 - cx, dy = eye.field_1351 - cy, dz = eye.field_1350 - cz;
+      return Math.sqrt(dx * dx + dy * dy + dz * dz);
    }
 
    public static void tick(class_310 client, TurtModConfig config) {
@@ -32,7 +42,7 @@ public final class ReachDisplayFeature {
             if (nearest != null) {
                lastHitEntity = nearest;
                lastHitType = "P";
-               lastReach = round2(client.field_1724.method_5836(1.0F).method_1022(entityPos(nearest)) - (double)(nearest.method_17681() / 2.0F));
+               lastReach = round2(reachTo(client.field_1724.method_5836(1.0F), nearest));
                displayTicks = Math.max(10, configTicks());
             }
          }
@@ -52,13 +62,11 @@ public final class ReachDisplayFeature {
    public static void onAttackEntity(class_310 client, class_1297 target) {
       if (client.field_1724 != null && target != null) {
          class_243 cameraPos = client.field_1724.method_5836(1.0F);
-         double distance = cameraPos.method_1022(entityPos(target));
-         if (target instanceof class_1309) {
-            class_1309 living = (class_1309)target;
-            distance -= (double)(living.method_17681() / 2.0F);
-         }
+         double distance = reachTo(cameraPos, target);
 
          lastReach = round2(distance);
+         RECENT[recentIdx++ % RECENT.length] = distance;
+         recentCount = Math.min(RECENT.length, recentCount + 1);
          displayTicks = Math.max(10, configTicks());
          lastHitEntity = target;
          lastHitType = target instanceof class_1657 ? "P" : "E";
@@ -69,9 +77,9 @@ public final class ReachDisplayFeature {
    }
 
    public static void render(class_332 context, class_310 client, TurtModConfig config) {
-      if (client.field_1724 != null && config.misc.enabled && config.hud.reachDisplay) {
-         int x = HudEditorFeature.clampToScreenX(client, config.hud.reachHudX, getScaledWidth(config));
-         int y = HudEditorFeature.clampToScreenY(client, config.hud.reachHudY, getScaledHeight(config));
+      if ((client.field_1724 != null || HudPanelsFeature.previewing) && config.misc.enabled && config.hud.reachDisplay) {
+         int x = HudEditorFeature.placeX(client, config.hud.reachHudX, getScaledWidth(config));
+         int y = HudEditorFeature.placeY(client, config.hud.reachHudY, getScaledHeight(config));
          float scale = CustomThemeRenderer.getHudScale(config, config.hud.reachHudScalePercent);
          boolean transparentText = CustomThemeRenderer.isTransparentTextMode(config) || !config.hud.reachShowBackground;
          context.method_51448().pushMatrix();
@@ -81,7 +89,12 @@ public final class ReachDisplayFeature {
          int decimals = Math.max(0, Math.min(3, config.hud.reachDecimals));
          boolean showDetails = displayTicks > 0 || config.hud.reachTrackNearestPlayer;
          double shownReach = showDetails ? lastReach : (double)0.0F;
-         String number = String.format("%." + decimals + "f", shownReach);
+         String number = com.turtmod.utils.Fmt.num(shownReach, Math.max(0, Math.min(3, decimals)));
+         if (config.hud.reachShowAverage && recentCount > 1 && showDetails) {
+            double sum = 0;
+            for (int k = 0; k < recentCount; k++) sum += RECENT[k];
+            number = number + "  avg " + com.turtmod.utils.Fmt.num(sum / recentCount, Math.max(0, Math.min(3, decimals)));
+         }
          boolean validType = "P".equals(lastHitType) || "E".equals(lastHitType);
          String typeTag = showDetails && config.hud.reachShowTypeTag && validType ? " [" + lastHitType + "]" : "";
          String entityName = "";

@@ -9,10 +9,10 @@ import net.minecraft.class_327;
 import net.minecraft.class_332;
 
 public final class ToggleSprintFeature {
-   // Emoji glyphs (match toggle-sprint-display's lang file).
-   private static final String ICON_SPRINT = "🏃";
-   private static final String ICON_SWIM   = "🏊";
-   private static final String ICON_SNEAK  = "🦵";
+   // Plain glyphs that Minecraft's font can actually draw (emoji rendered as missing-glyph boxes).
+   private static final String ICON_SPRINT = "»";   // »
+   private static final String ICON_SWIM   = "≈";   // ≈
+   private static final String ICON_SNEAK  = "↓";   // ↓
    private static final int LINE_H = 10;
 
    private ToggleSprintFeature() {
@@ -23,13 +23,14 @@ public final class ToggleSprintFeature {
    }
 
    public static void render(class_332 context, class_310 client, TurtModConfig config) {
-      if (client.field_1724 == null || !config.misc.enabled || !config.hud.toggleSprintHud) {
+      if ((client.field_1724 == null && !HudPanelsFeature.previewing) || !config.misc.enabled || !config.hud.toggleSprintHud) {
          return;
       }
 
-      boolean isSprinting = client.field_1724.method_5624();
-      boolean isSwimming = config.hud.sprintShowSwimming && client.field_1724.method_5681();
-      boolean isSneaking = config.hud.sprintShowSneaking && client.field_1724.method_5715();
+      boolean noPlayer = client.field_1724 == null;   // menu preview outside a world: show the sprinting look
+      boolean isSprinting = noPlayer || client.field_1724.method_5624();
+      boolean isSwimming = !noPlayer && config.hud.sprintShowSwimming && client.field_1724.method_5681();
+      boolean isSneaking = !noPlayer && config.hud.sprintShowSneaking && client.field_1724.method_5715();
       boolean toggleMode = isToggleSprintEnabled(client);
       TurtModConfig.SprintDisplayStyle style = config.hud.sprintDisplayStyle;
       boolean transparentText = CustomThemeRenderer.isTransparentTextMode(config) || !config.hud.sprintShowBackground;
@@ -71,8 +72,8 @@ public final class ToggleSprintFeature {
          return;
       }
 
-      int x = HudEditorFeature.clampToScreenX(client, config.hud.toggleSprintHudX, getScaledWidth(config));
-      int y = HudEditorFeature.clampToScreenY(client, config.hud.toggleSprintHudY, getScaledHeight(config));
+      int x = HudEditorFeature.placeX(client, config.hud.toggleSprintHudX, getScaledWidth(config));
+      int y = HudEditorFeature.placeY(client, config.hud.toggleSprintHudY, getScaledHeight(config));
       float scale = CustomThemeRenderer.getHudScale(config, config.hud.toggleSprintHudScalePercent);
       class_327 font = client.field_1772;
 

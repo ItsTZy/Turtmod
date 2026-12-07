@@ -108,6 +108,10 @@ public abstract class EntityRenderDispatcherMixin {
    }
 
    private static int turtmod$getColor(class_1297 entity, class_1297 targeted, TurtModConfig config) {
+      return com.turtmod.visual.HitboxGradientRenderer.fade(turtmod$getColor0(entity, targeted, config), entity, config);
+   }
+
+   private static int turtmod$getColor0(class_1297 entity, class_1297 targeted, TurtModConfig config) {
       // Hurt flash and target highlight take precedence — even for an entity with its own custom colour —
       // so those states still apply to per-entity hitboxes (previously the custom colour won outright and
       // the target/hurt colours never showed on entities you'd added to the list).
@@ -116,6 +120,11 @@ public abstract class EntityRenderDispatcherMixin {
       }
       if (config.hud.hitboxChangeTargetColor && targeted == entity) {
          return config.hud.hitboxTargetColor;
+      }
+      // In reach (vanilla entity interaction range from your eyes): you could hit it right now.
+      if (config.hud.hitboxInRangeOn) {
+         net.minecraft.class_746 me = net.minecraft.class_310.method_1551().field_1724;
+         if (me != null && me != entity && me.method_56094(entity, 0.0)) return config.hud.hitboxInRangeColor;
       }
       // Otherwise a user-picked per-entity colour wins over the default hitbox colour.
       Integer custom = turtmod$customColorFor(entity, config);

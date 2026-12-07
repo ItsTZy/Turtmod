@@ -29,6 +29,12 @@ public abstract class PlayerListPingMixin {
    @Unique
    private static final int TURTMOD_PING_TEXT_OFFSET = 13;
 
+   /** One owner for tab-list ping: when Tab Tweaks draws its own ping numbers (or hides ping), Ping Display steps aside. */
+   @Unique
+   private static boolean turtmod$on(TurtModConfig c) {
+      return c != null && c.misc.enabled && c.hud.pingInTab && !(c.hud.tabTweaks && (c.hud.tabPingNumbers || c.hud.tabHidePing));
+   }
+
    @ModifyConstant(
       method = {"method_1919"},
       constant = {@Constant(intValue = 13)},
@@ -36,7 +42,7 @@ public abstract class PlayerListPingMixin {
    )
    private int turtmod$widenSlot(int original) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config != null && config.misc.enabled && config.hud.pingInTab) {
+      if (turtmod$on(config)) {
          return original + TURTMOD_PING_SLOT_EXTRA;
       }
       return original;
@@ -53,16 +59,17 @@ public abstract class PlayerListPingMixin {
    private void turtmod$pingIcon(class_355 instance, class_332 context, int width, int x, int y, class_640 entry) {
       TurtModConfig config = TurtModClient.getConfig();
       class_310 client = class_310.method_1551();
-      if (config == null || !config.misc.enabled || !config.hud.pingInTab || client == null) {
+      if (!turtmod$on(config) || client == null) {
          ((PlayerListPingInvoker)instance).turtmod$renderLatencyIcon(context, width, x, y, entry);
          return;
       }
       int latency = entry.method_2959();
-      String pingString = String.format(config.hud.pingTabFormat, latency);
+      String pingString = com.turtmod.utils.PingColors.safeFormat(config.hud.pingTabFormat, latency);
       int textWidth = client.field_1772.method_1727(pingString);
       int color = config.hud.pingTabAutoColor ? 0xFF000000 | PingColors.getColor(latency) : config.hud.pingTabColor;
       int textX = width + x - textWidth - TURTMOD_PING_TEXT_OFFSET;
-      context.method_25303(client.field_1772, pingString, textX, y, color);
+      if (config.hud.pingTabAutoColor) context.method_25303(client.field_1772, pingString, textX, y, color);
+      else com.turtmod.hud.CustomThemeRenderer.drawGradientString(context, client.field_1772, pingString, textX, y, color, config, com.turtmod.config.GradientKeys.PING_TAB, true);
       ((PlayerListPingInvoker)instance).turtmod$renderLatencyIcon(context, width, x, y, entry);
    }
 }

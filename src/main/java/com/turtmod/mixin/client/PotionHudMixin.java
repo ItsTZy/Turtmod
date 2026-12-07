@@ -20,7 +20,7 @@ public abstract class PotionHudMixin {
    private void turtmod$hideVanillaPotionHud(class_332 context, class_9779 tickCounter, CallbackInfo ci) {
       TurtModConfig config = TurtModClient.getConfig();
       if (config != null && config.misc.enabled) {
-         if (config.hud.movablePotionHud && config.hud.hideVanillaPotionHud) {
+         if (config.hud.movablePotionHud) {   // one potion HUD: TurtMod's replaces the vanilla icons
             ci.cancel();
          }
 

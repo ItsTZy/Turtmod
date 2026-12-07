@@ -17,6 +17,9 @@ public final class KitManager {
    private static class_1934 originalGameMode = null;
    private static String pendingData = null;
    private static int restoreTimer = 0;
+   /** Ticks spent waiting for the server to put us in creative; gives up after ~5 s. */
+   private static int waitTicks = 0;
+   private static final int CREATIVE_TIMEOUT_TICKS = 100;
 
    private KitManager() {
    }
@@ -57,6 +60,7 @@ public final class KitManager {
       pendingData = data;
       originalGameMode = mc.field_1761.method_2920();
       state = State.SWITCHING_TO_CREATIVE;
+      waitTicks = 0;
       mc.field_1724.field_3944.method_45730("gamemode creative");
       return null;
    }
@@ -77,6 +81,11 @@ public final class KitManager {
                pendingData = null;
                restoreTimer = 3;
                state = State.RESTORING_GAMEMODE;
+            } else if (++waitTicks > CREATIVE_TIMEOUT_TICKS) {
+               // Server refused /gamemode (no permission). Cancel so a LATER creative switch
+               // can never silently overwrite the inventory with this kit.
+               mc.field_1724.method_7353(net.minecraft.class_2561.method_43470("\u00A7cKit not loaded: couldn't switch to creative (no permission?)"), false);
+               reset();
             }
          }
          case RESTORING_GAMEMODE -> {
@@ -101,7 +110,9 @@ public final class KitManager {
          class_310 mc = class_310.method_1551();
          class_1661 loaded = KitSerializer.deserialize(data);
          class_1661 playerInv = mc.field_1724.method_31548();
-         class_1703 menu = mc.field_1724.field_7512;
+         // The player's own inventory menu (creative set-slot packets use its slot indices),
+         // NOT field_7512 which is whatever container happens to be open.
+         class_1703 menu = mc.field_1724.field_7498;
 
          for (int i = 0; i < playerInv.method_5439(); i++) {
             playerInv.method_5447(i, class_1799.field_8037);
@@ -125,6 +136,7 @@ public final class KitManager {
       originalGameMode = null;
       pendingData = null;
       restoreTimer = 0;
+      waitTicks = 0;
    }
 
    private enum State {

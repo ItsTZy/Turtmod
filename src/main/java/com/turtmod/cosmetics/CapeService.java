@@ -55,10 +55,7 @@ public final class CapeService {
    }
 
    private static HttpClient http() {
-      return HttpClient.newBuilder()
-         .connectTimeout(Duration.ofSeconds(10))
-         .followRedirects(HttpClient.Redirect.NORMAL)
-         .build();
+      return com.turtmod.utils.TurtAsync.HTTP;
    }
 
    /**
@@ -72,12 +69,13 @@ public final class CapeService {
       }
       try {
          HttpResponse<String> res = http().send(
-            HttpRequest.newBuilder(URI.create(PROFILE))
+            HttpRequest.newBuilder(URI.create(PROFILE)).timeout(com.turtmod.utils.TurtAsync.REQUEST_TIMEOUT)
                .header("Authorization", "Bearer " + tok)
                .header("Accept", "application/json")
                .GET().build(),
             HttpResponse.BodyHandlers.ofString());
          if (res.statusCode() / 100 != 2) {
+            com.turtmod.utils.TurtLogger.warning("Cape list: HTTP " + res.statusCode());
             return null;
          }
          JsonObject root = JsonParser.parseString(res.body()).getAsJsonObject();
@@ -96,8 +94,12 @@ public final class CapeService {
                out.add(new Cape(id, alias != null ? alias : "Cape", url, active));
             }
          }
+         StringBuilder names = new StringBuilder();
+         for (Cape c : out) names.append(names.length() > 0 ? ", " : "").append(c.alias);
+         com.turtmod.utils.TurtLogger.info("Mojang returned " + out.size() + " cape(s): " + names);
          return out;
       } catch (Exception e) {
+         com.turtmod.utils.TurtLogger.warning("Cape list failed: " + e);
          return null;
       }
    }
@@ -111,7 +113,7 @@ public final class CapeService {
       try {
          String body = "{\"capeId\":\"" + capeId.replace("\"", "") + "\"}";
          HttpResponse<String> res = http().send(
-            HttpRequest.newBuilder(URI.create(ACTIVE_CAPE))
+            HttpRequest.newBuilder(URI.create(ACTIVE_CAPE)).timeout(com.turtmod.utils.TurtAsync.REQUEST_TIMEOUT)
                .header("Authorization", "Bearer " + tok)
                .header("Content-Type", "application/json")
                .PUT(HttpRequest.BodyPublishers.ofString(body)).build(),
@@ -130,7 +132,7 @@ public final class CapeService {
       }
       try {
          HttpResponse<String> res = http().send(
-            HttpRequest.newBuilder(URI.create(ACTIVE_CAPE))
+            HttpRequest.newBuilder(URI.create(ACTIVE_CAPE)).timeout(com.turtmod.utils.TurtAsync.REQUEST_TIMEOUT)
                .header("Authorization", "Bearer " + tok)
                .DELETE().build(),
             HttpResponse.BodyHandlers.ofString());

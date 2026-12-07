@@ -25,40 +25,71 @@ public final class CoordinatesHudFeature {
    private CoordinatesHudFeature() {
    }
 
-   public static void render(class_332 context, class_310 client, TurtModConfig config) {
-      if (!config.hud.coordinatesHud || client.field_1724 == null || client.field_1687 == null) {
-         return;
-      }
-      if (client.field_1690 != null && client.field_1690.field_1842) {
-         return; // hideGui
-      }
+   // rebuilt once per game tick (position only changes per tick), not every frame
+   private static List<String[]> cachedLines;
+   private static long cachedTick = Long.MIN_VALUE;
+   private static int cachedKey;
 
+   private static List<String[]> sampleLines(TurtModConfig config) {
+      List<String[]> l = new ArrayList<>();
+      TurtModConfig.CoordinatesHudMode mode = config.hud.coordinatesHudMode;
+      if (mode == TurtModConfig.CoordinatesHudMode.LINE) {
+         l.add(new String[]{"", "120, 64, -340" + (config.hud.coordsShowDirection ? "  NORTH" : "")});
+         return l;
+      }
+      l.add(new String[]{"XYZ ", mode == TurtModConfig.CoordinatesHudMode.COMPACT ? "120.5 / 64.0 / -340.2" : "120.50 / 64.00 / -340.20"});
+      if (mode != TurtModConfig.CoordinatesHudMode.COMPACT) {
+         if (config.hud.coordsShowChunk) l.add(new String[]{"Chunk ", "7, -22   Local 8 0 12"});
+         if (config.hud.coordsShowDirection) l.add(new String[]{"Facing ", "NORTH  (180.0 / 0.0)"});
+         if (config.hud.coordsShowBiome || config.hud.coordsShowDimension) l.add(new String[]{"", "overworld  plains"});
+         if (config.hud.coordsShowDay) l.add(new String[]{"Day ", "12"});
+      }
+      return l;
+   }
+
+   private static List<String[]> linesForTick(class_310 client, TurtModConfig config) {
+      if (client.field_1724 == null || client.field_1687 == null) return sampleLines(config);   // menu preview outside a world
+      long tick = client.field_1724.field_6012;
+      int key = java.util.Objects.hash(config.hud.coordinatesHudMode, config.hud.coordsShowDirection, config.hud.coordsShowChunk,
+         config.hud.coordsShowBiome, config.hud.coordsShowDimension, config.hud.coordsShowNetherConversion, config.hud.coordsShowDay,
+         config.hud.coordsShowSpeed, config.hud.coordsShowLight, config.hud.coordsShowClock, config.hud.coordsShowSession,
+         config.hud.coordsShowServer, config.hud.coordsShowMemory, config.hud.coordsShowTps, config.hud.coordsShowCompass, System.identityHashCode(client.field_1687));
+      if (cachedLines != null && tick == cachedTick && key == cachedKey) {
+         return cachedLines;
+      }
+      cachedTick = tick;
+      cachedKey = key;
+      cachedLines = buildLines(client, config);
+      return cachedLines;
+   }
+
+   private static List<String[]> buildLines(class_310 client, TurtModConfig config) {
       double px = client.field_1724.method_23317();
       double py = client.field_1724.method_23318();
       double pz = client.field_1724.method_23321();
       class_2338 block = client.field_1724.method_24515();
       class_1923 chunk = new class_1923(block);
 
-      List<String[]> lines = new ArrayList();
+      List<String[]> lines = new ArrayList<>();
       TurtModConfig.CoordinatesHudMode mode = config.hud.coordinatesHudMode;
 
       if (mode == TurtModConfig.CoordinatesHudMode.LINE) {
          StringBuilder sb = new StringBuilder();
-         sb.append(String.format("%.0f, %.0f, %.0f", px, py, pz));
+         sb.append(block.method_10263()).append(", ").append(block.method_10264()).append(", ").append(block.method_10260());   // the block you stand in (floor, not round)
          if (config.hud.coordsShowDirection) {
             sb.append("  ").append(facing(client));
          }
          lines.add(new String[]{"", sb.toString()});
       } else if (mode == TurtModConfig.CoordinatesHudMode.COMPACT) {
-         lines.add(new String[]{"XYZ ", String.format("%.1f / %.1f / %.1f", px, py, pz)});
+         lines.add(new String[]{"XYZ ", com.turtmod.utils.Fmt.triple(px, py, pz, 1)});
       } else {
-         lines.add(new String[]{"XYZ ", String.format("%.2f / %.2f / %.2f", px, py, pz)});
+         lines.add(new String[]{"XYZ ", com.turtmod.utils.Fmt.triple(px, py, pz, 2)});
          if (config.hud.coordsShowChunk) {
             lines.add(new String[]{"Chunk ", chunk.field_9181 + ", " + chunk.field_9180
                + "   Local " + (block.method_10263() & 15) + " " + (block.method_10264() & 15) + " " + (block.method_10260() & 15)});
          }
          if (config.hud.coordsShowDirection) {
-            lines.add(new String[]{"Facing ", facing(client) + String.format("  (%.1f / %.1f)", client.field_1724.method_36454(), client.field_1724.method_36455())});
+            lines.add(new String[]{"Facing ", facing(client) + "  (" + com.turtmod.utils.Fmt.num(client.field_1724.method_36454(), 1) + " / " + com.turtmod.utils.Fmt.num(client.field_1724.method_36455(), 1) + ")"});
          }
          if (config.hud.coordsShowBiome || config.hud.coordsShowDimension) {
             StringBuilder sb = new StringBuilder();
@@ -71,11 +102,92 @@ public final class CoordinatesHudFeature {
             }
             lines.add(new String[]{config.hud.coordsShowDimension ? "Dim " : "Biome ", sb.toString()});
          }
+         if (config.hud.coordsShowNetherConversion) {
+            String dim = client.field_1687.method_27983().method_29177().method_12832();
+            if (dim.equals("the_nether")) {
+               lines.add(new String[]{"Overworld ", (long) Math.floor(px * 8) + ", " + (long) Math.floor(pz * 8)});
+            } else if (dim.equals("overworld")) {
+               lines.add(new String[]{"Nether ", (long) Math.floor(px / 8) + ", " + (long) Math.floor(pz / 8)});
+            }
+         }
          if (config.hud.coordsShowDay) {
             lines.add(new String[]{"Day ", Long.toString(client.field_1687.method_8532() / 24000L)});
          }
       }
+      addInfoLines(client, config, lines, px, pz, block);
+      return lines;
+   }
 
+   // ── extra info lines (round 9): speed, light, clock, session, server, memory ──
+   private static double lastX = Double.NaN, lastZ, speed;
+   private static long joinedAt = -1;
+   private static Object joinedWorld;
+
+   private static void addInfoLines(class_310 client, TurtModConfig config, List<String[]> lines, double px, double pz, class_2338 block) {
+      if (config.hud.coordsShowSpeed) {
+         // horizontal blocks per second, from the per-tick move (lines are rebuilt once per tick), smoothed
+         if (!Double.isNaN(lastX)) {
+            double d = Math.hypot(px - lastX, pz - lastZ) * 20.0;
+            speed = d > 100 ? speed : speed * 0.6 + d * 0.4;   // ignore teleports
+         }
+         lastX = px;
+         lastZ = pz;
+         lines.add(new String[]{"Speed ", com.turtmod.utils.Fmt.num(speed, 2) + " b/s"});
+      }
+      if (config.hud.coordsShowLight) {
+         int bl = client.field_1687.method_8314(net.minecraft.class_1944.field_9282, block);
+         int sl = client.field_1687.method_8314(net.minecraft.class_1944.field_9284, block);
+         lines.add(new String[]{"Light ", bl + " block  " + sl + " sky"});
+      }
+      if (config.hud.coordsShowClock) {
+         lines.add(new String[]{"Time ", java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))});
+      }
+      if (config.hud.coordsShowSession) {
+         if (joinedWorld != client.field_1687) {   // a new world / server: restart the session clock
+            joinedWorld = client.field_1687;
+            joinedAt = System.currentTimeMillis();
+         }
+         long s = (System.currentTimeMillis() - joinedAt) / 1000;
+         lines.add(new String[]{"Session ", s >= 3600 ? com.turtmod.utils.Fmt.two(com.turtmod.utils.Fmt.two(new StringBuilder().append(s / 3600).append(':'), s / 60 % 60).append(':'), s % 60).toString()
+            : com.turtmod.utils.Fmt.two(new StringBuilder().append(s / 60).append(':'), s % 60).toString()});
+      }
+      if (config.hud.coordsShowServer) {
+         net.minecraft.class_642 info = client.method_1558();
+         lines.add(new String[]{"Server ", info != null && info.field_3761 != null ? info.field_3761 : "Singleplayer"});
+      }
+      if (config.hud.coordsShowCompass) {   // a small compass strip: where you look in the middle, every 15 deg a mark
+         float yaw = net.minecraft.class_3532.method_15393(client.field_1724.method_36454());   // -180..180, 0 = south
+         float heading = (yaw + 180f) % 360f;                                                   // 0 = north
+         String[] names = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+         StringBuilder sb = new StringBuilder();
+         for (int i = -6; i <= 6; i++) {
+            float deg = ((Math.round(heading / 15f) + i) * 15f % 360f + 360f) % 360f;
+            String mark = deg % 45f == 0 ? names[Math.round(deg / 45f) % 8] : "·";
+            sb.append(i == 0 ? "[" + mark + "]" : mark).append(' ');
+         }
+         lines.add(new String[]{"", sb.toString().trim()});
+      }
+      if (config.hud.coordsShowTps) {
+         float tps = com.turtmod.utils.Tps.tps();
+         lines.add(new String[]{"TPS ", tps < 0 ? "..." : com.turtmod.utils.Fmt.num(tps, 1)});
+      }
+      if (config.hud.coordsShowMemory) {
+         Runtime rt = Runtime.getRuntime();
+         long used = (rt.totalMemory() - rt.freeMemory()) >> 20, max = rt.maxMemory() >> 20;
+         lines.add(new String[]{"Memory ", used + " / " + max + " MB (" + (max > 0 ? used * 100 / max : 0) + "%)"});
+      }
+   }
+
+   public static void render(class_332 context, class_310 client, TurtModConfig config) {
+      if (!config.misc.enabled || !config.hud.coordinatesHud
+         || ((client.field_1724 == null || client.field_1687 == null) && !HudPanelsFeature.previewing)) {
+         return;
+      }
+      if (client.field_1690 != null && client.field_1690.field_1842) {
+         return; // hideGui
+      }
+
+      List<String[]> lines = linesForTick(client, config);
       if (lines.isEmpty()) {
          return;
       }
@@ -94,8 +206,8 @@ public final class CoordinatesHudFeature {
       lastWidth = Math.round(panelW * scale);
       lastHeight = Math.round(panelH * scale);
 
-      int x = HudEditorFeature.clampToScreenX(client, config.hud.coordinatesHudX, lastWidth);
-      int y = HudEditorFeature.clampToScreenY(client, config.hud.coordinatesHudY, lastHeight);
+      int x = HudEditorFeature.placeX(client, config.hud.coordinatesHudX, lastWidth);
+      int y = HudEditorFeature.placeY(client, config.hud.coordinatesHudY, lastHeight);
 
       int muted = CustomThemeRenderer.getMutedTextColor(config);
       int main = CustomThemeRenderer.getTextColor(config);
@@ -129,7 +241,12 @@ public final class CoordinatesHudFeature {
    }
 
    private static String biome(class_310 client, class_2338 pos) {
-      Optional<String> b = client.field_1687.method_23753(pos).method_40230().map((key) -> key.method_29177().method_12832());
+      Optional<String> b = client.field_1687.method_23753(pos).method_40230().map((key) -> {
+         net.minecraft.class_2960 id = key.method_29177();
+         String tk = "biome." + id.method_12836() + "." + id.method_12832();
+         String name = net.minecraft.class_2561.method_43471(tk).getString();   // the game's own (translated) biome name
+         return name.equals(tk) ? id.method_12832() : name;
+      });
       return b.orElse("unknown");
    }
 

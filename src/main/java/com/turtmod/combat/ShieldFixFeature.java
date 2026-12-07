@@ -48,7 +48,7 @@ public final class ShieldFixFeature {
     *  (which would disable the shield instead), play the block sound the client normally skips. */
    public static void onAttack(class_1657 target) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config == null || !config.misc.enabled || !config.visual.shieldFixSounds) {
+      if (config == null || !config.misc.enabled || !config.visual.shieldTweaksEnabled || !config.visual.shieldFixSounds) {
          return;
       }
       class_310 mc = class_310.method_1551();
@@ -64,7 +64,7 @@ public final class ShieldFixFeature {
    /** A player's shield was disabled (entity status 30): play the break sound. */
    public static void onDisable(class_1657 entity) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config == null || !config.misc.enabled || !config.visual.shieldFixSounds) {
+      if (config == null || !config.misc.enabled || !config.visual.shieldTweaksEnabled || !config.visual.shieldFixSounds) {
          return;
       }
       playSound(entity, class_3417.field_15239);

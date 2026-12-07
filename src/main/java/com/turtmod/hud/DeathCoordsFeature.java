@@ -33,12 +33,37 @@ public final class DeathCoordsFeature {
    private static String deathInvData = "";   // SNBT of inventory at death
 
    private static String liveInvSnapshot = ""; // rolling snapshot while alive (~every 10 ticks)
+   private static float lastHealth = Float.MAX_VALUE;
    private static int snapTimer = 0;
 
    private static boolean pendingTp = false;
    private static int pendingTpDelay = 0;
 
    private DeathCoordsFeature() {
+   }
+
+   private static boolean reached;
+   private static final String[] ARROWS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
+
+   /** "Death 123m ↗" at the top of the screen until you get back to where you died (same dimension only). */
+   public static void renderCompass(net.minecraft.class_332 ctx, class_310 mc, TurtModConfig cfg) {
+      if (cfg == null || !cfg.misc.enabled || !cfg.misc.deathCoords || !cfg.misc.deathCompass || !haveDeath || reached) return;
+      if (mc.field_1724 == null || mc.field_1687 == null || !mc.field_1724.method_5805() || mc.field_1690.field_1842) return;
+      if (!mc.field_1687.method_27983().method_29177().toString().equals(deathDimId)) return;
+      double dx = deathX - mc.field_1724.method_23317(), dz = deathZ - mc.field_1724.method_23321();
+      double dist = Math.sqrt(dx * dx + dz * dz);
+      if (dist < 4) {
+         reached = true;
+         return;
+      }
+      double target = Math.toDegrees(Math.atan2(-dx, dz));                 // Minecraft yaw of the direction to the death point
+      double rel = net.minecraft.class_3532.method_15338(target - mc.field_1724.method_36454());   // wrap to -180..180
+      int idx = (int) Math.floorMod(Math.round(rel / 45.0), 8L);
+      String s = "☠ " + Math.round(dist) + "m " + ARROWS[idx];
+      var f = mc.field_1772;
+      int x = ctx.method_51421() / 2 - f.method_1727(s) / 2;
+      ctx.method_25294(x - 3, 3, x + f.method_1727(s) + 3, 15, 0x88000000);
+      ctx.method_51433(f, s, x, 5, 0xFFFF7070, true);
    }
 
    public static void tick(class_310 client, TurtModConfig config) {
@@ -58,9 +83,14 @@ public final class DeathCoordsFeature {
          return;
       }
       boolean alive = client.field_1724.method_5805() && client.field_1724.method_6032() > 0.0F;
-      if (alive) {
-         // Keep a recent snapshot of the inventory so we can show what the player had at death.
-         if (++snapTimer >= 10) {
+      if (alive && config != null && config.misc.enabled && config.misc.deathCoords) {
+         // Keep a recent snapshot of the inventory for the "items at death" view: right after taking damage
+         // (that's when death can happen) and otherwise only every 5 s. Nothing at all while the module is off.
+         float hp = client.field_1724.method_6032();
+         boolean hurt = hp < lastHealth;
+         lastHealth = hp;
+         ++snapTimer;
+         if ((hurt && snapTimer >= 20) || snapTimer >= 100) {   // at most once a second while fighting (was every hit tick)
             snapTimer = 0;
             try {
                liveInvSnapshot = KitSerializer.serialize(client.field_1724.method_31548());
@@ -82,6 +112,7 @@ public final class DeathCoordsFeature {
          }
          deathInvData = hasItems(now) ? now : liveInvSnapshot;
          haveDeath = true;
+         reached = false;
          postDeathChat(client);
       }
       wasDead = dead;
@@ -143,14 +174,32 @@ public final class DeathCoordsFeature {
       if (cfg == null || !cfg.misc.enabled || !cfg.misc.deathCoords || !haveDeath || client.field_1772 == null) {
          return;
       }
-      class_327 font = client.field_1772;
-      String text = String.format(Locale.ROOT, "☠ %.0f, %.0f, %.0f  ·  %s", deathX, deathY, deathZ, dimName());
-      int w = font.method_1727(text) + 16;
+      drawPanel(ctx, client.field_1772, previewText(), screenWidth, screenHeight);
+   }
+
+   /** Menu preview: your last death this session, or a sample. "coords|dimension", same as the death screen. */
+   public static String previewText() {
+      return haveDeath ? String.format(Locale.ROOT, "%.0f, %.0f, %.0f|%s", deathX, deathY, deathZ, dimName()) : "120, 64, -340|Overworld";
+   }
+
+   /**
+    * One plain line like vanilla's "Score: 0" under it: white label, coords in the score's yellow, dimension in grey,
+    * vanilla text shadow, no box. {@code text} is "coords|dimension".
+    */
+   public static void drawPanel(class_332 ctx, class_327 font, String text, int screenWidth, int screenHeight) {
+      int bar = text.indexOf('|');
+      String label = "Died at ", coords = bar < 0 ? text : text.substring(0, bar), dim = bar < 0 ? "" : "  (" + text.substring(bar + 1) + ")";
+      int w = font.method_1727(label) + font.method_1727(coords) + font.method_1727(dim);
+      // vanilla (class_418): score at y 100 (fixed), Respawn button at h/4 + 72 (moves with height). Centre the line
+      // in that gap; small windows have no gap, so then it goes to the top edge above the big title.
+      int top = 111, bottom = screenHeight / 4 + 72 - 2;
+      int y = bottom - top >= 9 ? top + (bottom - top - 9) / 2 : 6;
       int x = (screenWidth - w) / 2;
-      int y = screenHeight / 4 + 30; // below the score (y=100), above the Respawn button (h/4+72)
-      TurtUIUtils.drawRoundedRect(ctx, x, y, w, 15, 4, new Color(8, 12, 16, 200));
-      TurtUIUtils.drawBorder(ctx, x, y, w, 15, Palette.GREEN);
-      ctx.method_25300(font, text, screenWidth / 2, y + 4, Palette.GREEN.getRGB());
+      ctx.method_51433(font, label, x, y, 0xFFFFFFFF, true);
+      x += font.method_1727(label);
+      ctx.method_51433(font, coords, x, y, 0xFFFFFF55, true);
+      x += font.method_1727(coords);
+      ctx.method_51433(font, dim, x, y, 0xFFAAAAAA, true);
    }
 
    /** Add the death-screen action buttons (called from TurtModClient on the death screen). */
@@ -230,5 +279,11 @@ public final class DeathCoordsFeature {
       // /execute in <dim> run tp @s x y z — handles cross-dimension. Needs /tp permission.
       String cmd = String.format(Locale.ROOT, "execute in %s run tp @s %.2f %.2f %.2f", deathDimId, deathX, deathY, deathZ);
       client.field_1724.field_3944.method_45730(cmd);
+   }
+
+   /** Clears any pending respawn-teleport state (called on disconnect). */
+   public static void resetPending() {
+      pendingTp = false;
+      pendingTpDelay = 0;
    }
 }

@@ -25,6 +25,7 @@ public final class CapeTextureCache {
       public volatile int texH = 32;
       volatile boolean loading;
       volatile boolean done;
+      volatile long failedAt;   // a failed download is retried after a few seconds instead of staying blank
    }
 
    private static final Map<String, Entry> CACHE = new ConcurrentHashMap<>();
@@ -35,9 +36,10 @@ public final class CapeTextureCache {
    /** The texture entry for a cape URL; kicks off a download on first request. Never null. */
    public static Entry get(String url) {
       Entry e = CACHE.computeIfAbsent(url, u -> new Entry());
+      if (e.done && e.id == null && !e.loading && System.currentTimeMillis() - e.failedAt > 5000) e.done = false;   // retry
       if (!e.done && !e.loading && url != null && !url.isEmpty()) {
          e.loading = true;
-         new Thread(() -> download(url, e), "turtmod-cape-tex").start();
+         com.turtmod.utils.TurtAsync.NET.execute(() -> download(url, e));
       }
       return e;
    }
@@ -45,8 +47,8 @@ public final class CapeTextureCache {
    private static void download(String url, Entry e) {
       byte[] bytes = null;
       try {
-         HttpResponse<byte[]> res = HttpClient.newHttpClient().send(
-            HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "TurtMod").GET().build(),
+         HttpResponse<byte[]> res = com.turtmod.utils.TurtAsync.HTTP.send(
+            HttpRequest.newBuilder(URI.create(url)).timeout(com.turtmod.utils.TurtAsync.REQUEST_TIMEOUT).header("User-Agent", "TurtMod").GET().build(),
             HttpResponse.BodyHandlers.ofByteArray());
          if (res.statusCode() / 100 == 2) {
             bytes = res.body();
@@ -56,6 +58,7 @@ public final class CapeTextureCache {
       final byte[] data = bytes;
       class_310 client = class_310.method_1551();
       if (client == null || data == null) {
+         e.failedAt = System.currentTimeMillis();
          e.done = true;
          e.loading = false;
          return;
@@ -71,6 +74,7 @@ public final class CapeTextureCache {
                e.id = id;
             }
          } catch (Exception ignored) {
+            e.failedAt = System.currentTimeMillis();
          } finally {
             e.done = true;
             e.loading = false;

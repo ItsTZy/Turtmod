@@ -18,12 +18,12 @@ public abstract class TotemPopScaleMixin {
    // Disable the spinning/wobble rotations of the totem pop animation
    @WrapOperation(
       method = {"method_70939"},
-      at = @At(value = "INVOKE", target = "Lnet/minecraft/class_4587;method_22907(Lorg/joml/Quaternionf;)V"),
+      at = @At(value = "INVOKE", target = "Lnet/minecraft/class_4587;method_22907(Lorg/joml/Quaternionfc;)V"),
       require = 0
    )
-   private void turtmod$maybeRotate(class_4587 matrices, Quaternionf q, Operation<Void> original) {
+   private void turtmod$maybeRotate(class_4587 matrices, org.joml.Quaternionfc q, Operation<Void> original) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config != null && config.misc.enabled && config.visual.disableTotemPopRotation) {
+      if (config != null && config.misc.enabled && config.visual.totemPopTweaks && config.visual.disableTotemPopRotation) {
          return; // skip rotation
       }
       original.call(matrices, q);
@@ -38,7 +38,7 @@ public abstract class TotemPopScaleMixin {
    )
    private void turtmod$offsetTotemPop(Args args) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config != null && config.misc.enabled) {
+      if (config != null && config.misc.enabled && config.visual.totemPopTweaks) {
          float ox = (float)config.visual.totemPopOffsetX / 100.0F;
          float oy = (float)config.visual.totemPopOffsetY / 100.0F;
          float oz = (float)config.visual.totemPopOffsetZ / 100.0F;
@@ -60,7 +60,7 @@ public abstract class TotemPopScaleMixin {
    )
    private void turtmod$scaleTotemPop(Args args) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config != null && config.misc.enabled) {
+      if (config != null && config.misc.enabled && config.visual.totemPopTweaks) {
          float cfgScale = (float)Math.max(25, Math.min(200, config.visual.totemPopScalePercent)) / 100.0F;
          if (cfgScale != 1.0F) {
             args.set(0, (Float)args.get(0) * cfgScale);

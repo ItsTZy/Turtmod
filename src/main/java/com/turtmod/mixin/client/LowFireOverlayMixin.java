@@ -38,11 +38,30 @@ public abstract class LowFireOverlayMixin {
    private static float turtmod$offsetFireY(float originalY) {
       TurtModConfig config = TurtModClient.getConfig();
       // Lower/raise the fire only when the Low Fire module is enabled.
-      if (config != null && config.misc.enabled && config.visual.disableFireOverlay) {
+      if (turtmod$lowFireActive(config)) {
          float dy = (float)config.visual.fireYOffset / 100.0F;
          return originalY + dy;
       } else {
          return originalY;
       }
+   }
+
+   @org.spongepowered.asm.mixin.Unique
+   private static boolean turtmod$lowFireActive(TurtModConfig config) {
+      if (config == null || !config.misc.enabled || !config.visual.disableFireOverlay) return false;
+      if (!config.visual.fireOnlyWithFireRes) return true;
+      net.minecraft.class_746 p = net.minecraft.class_310.method_1551().field_1724;
+      return p != null && p.method_6059(net.minecraft.class_1294.field_5918);
+   }
+
+   @ModifyArg(
+      method = {"method_23070"},
+      at = @At(value = "INVOKE", target = "Lnet/minecraft/class_4588;method_22915(FFFF)Lnet/minecraft/class_4588;"),
+      index = 3,
+      require = 0
+   )
+   private static float turtmod$fireOpacity(float alpha) {
+      TurtModConfig config = TurtModClient.getConfig();
+      return turtmod$lowFireActive(config) ? Math.max(0, Math.min(100, config.visual.fireOpacity)) / 100.0F : alpha;
    }
 }

@@ -233,7 +233,13 @@ public final class EditorRasterizer {
 
    /** Write the baked image to a PNG file. */
    public static void save(BufferedImage img, File out) throws Exception {
-      ImageIO.write(img, "png", out);
+      // Atomic: write a temp file next to the target, then move it over (a crash can't corrupt the PNG).
+      File tmp = new File(out.getParentFile(), out.getName() + ".tmp");
+      if (!ImageIO.write(img, "png", tmp)) {
+         tmp.delete();
+         throw new java.io.IOException("No PNG writer available");
+      }
+      java.nio.file.Files.move(tmp.toPath(), out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
    }
 
    /** Bake, write to a temp PNG, and copy it to the system clipboard. */

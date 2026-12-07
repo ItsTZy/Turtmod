@@ -34,11 +34,15 @@ public final class PlayerHeartSpriteRenderer {
    }
 
    public static void clear(class_10042 state) {
-      DATA.remove(state);
+      if (!DATA.isEmpty()) DATA.remove(state);   // called for every player every frame: skip the map when empty
    }
 
    public static void render(class_10042 state, class_4587 matrices, class_12075 camera) {
       float[] data = (float[])DATA.get(state);
+      com.turtmod.config.TurtModConfig master = com.turtmod.TurtModClient.getConfig();
+      if (master != null && !master.misc.enabled) {
+         return;
+      }
       if (data != null) {
          class_310 client = class_310.method_1551();
          if (client != null && camera != null) {

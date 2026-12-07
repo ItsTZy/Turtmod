@@ -1,18 +1,22 @@
 package com.turtmod.ui;
 
+import com.turtmod.TurtModClient;
+import com.turtmod.config.ConfigManager;
 import com.turtmod.ui.config.model.ConfigColor;
+import com.turtmod.ui.menu.Paint;
+import com.turtmod.ui.menu.TurtMenuScreen;
 import java.awt.Color;
+import java.util.List;
 import java.util.function.IntConsumer;
+import net.minecraft.class_310;
 import net.minecraft.class_327;
 import net.minecraft.class_332;
 
 /**
- * A reusable, Photoshop-style colour picker rendered as a self-contained modal panel. Used anywhere the
- * mod edits a colour so every picker looks and behaves identically (SV square, hue bar, alpha bar with a
- * transparency checker, a live preview showing new-vs-original, editable Hex / R,G,B / H,S,B / A fields,
- * preset + saved swatches). The host screen converts raw mouse coords to its own logical space, pushes its
- * UI scale, then forwards events here; the widget centres itself in the logical screen size passed to
- * {@link #render}.
+ * TurtMod colour picker (menu style). One calm panel: saturation/brightness square with a ring cursor, hue and
+ * alpha sliders with round knobs, a big new-vs-original preview (click the original to go back), Hex + RGB/HSB
+ * fields, copy/paste hex, preset + saved swatches, and Cancel / Done. Every change is applied live.
+ * The host converts mouse coords to its logical space and forwards events; the panel centres itself.
  */
 public final class TurtColorPicker {
    private float h, s, b;   // 0..1
@@ -20,8 +24,52 @@ public final class TurtColorPicker {
    private final int originalArgb;
    private final String title;
    private final boolean allowAlpha;
-   private final IntConsumer onChange;   // argb, called live on every change
+   private final IntConsumer onChange;
    private final Runnable onDone;
+   private boolean hsbMode;
+   private long openedAt = System.currentTimeMillis();
+   private String toast;
+   private long toastAt;
+
+   // ── gradient (round 9): for options that support it, the picker can switch between one colour and a
+   // gradient of 2-5 stops; the stop you click is the one the picker edits. Saved to config.gradients[key].
+   private String gradientKey;
+   private int[] stops;      // null = solid colour
+   private int active;
+   private int gradX, gradY, gradW;
+   private final int[] stopX = new int[5];
+
+   /** A picker that can also make gradients (stored under {@code gradientKey} in the config). */
+   public TurtColorPicker(int argb, String title, boolean allowAlpha, IntConsumer onChange, Runnable onDone, String gradientKey) {
+      this(argb, title, allowAlpha, onChange, onDone);
+      this.gradientKey = gradientKey;
+      if (gradientKey != null) {
+         com.turtmod.config.TurtModConfig.GradientDef d = TurtModClient.getConfig().gradients.get(gradientKey);
+         if (d != null && d.isGradient()) {
+            this.stops = java.util.Arrays.copyOf(d.stops, Math.min(5, d.stops.length));
+            this.active = 0;
+            this.loadStop();
+         }
+      }
+   }
+
+   private void loadStop() {
+      int c = this.stops[this.active];
+      float[] hsb = Color.RGBtoHSB((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, null);
+      this.h = hsb[0]; this.s = hsb[1]; this.b = hsb[2];
+      this.a = this.allowAlpha ? ((c >>> 24) & 0xFF) : 255;
+   }
+
+   private void saveGradient() {
+      var cfg = TurtModClient.getConfig();
+      if (this.stops == null) cfg.gradients.remove(this.gradientKey);
+      else cfg.gradients.put(this.gradientKey, new com.turtmod.config.TurtModConfig.GradientDef(this.stops.clone(), false, 1.0f));
+      com.turtmod.config.ConfigManager.changed();
+   }
+
+   private int extraH() {
+      return this.gradientKey != null ? 36 : 0;
+   }
 
    public TurtColorPicker(int argb, String title, boolean allowAlpha, IntConsumer onChange, Runnable onDone) {
       this.originalArgb = argb;
@@ -39,210 +87,410 @@ public final class TurtColorPicker {
    }
 
    private void changed() {
+      if (this.stops != null) {   // editing one stop of a gradient
+         this.stops[this.active] = argb();
+         this.saveGradient();
+         if (this.onChange != null) this.onChange.accept(this.stops[0]);
+         return;
+      }
       if (this.onChange != null) this.onChange.accept(argb());
    }
 
-   // ── Layout (recomputed each frame in render) ──
+   // ── layout (recomputed every frame) ──
    private int panelX, panelY, panelW, panelH;
    private int svX, svY, svW, svH;
-   private int hueX, hueW;
+   private int hueX, hueY, hueW, hueH;
    private int alphaX, alphaY, alphaW, alphaH;
-   private int doneX, doneY, doneW, doneH;
-   private int presetY, savedY, presetSize = 15, presetGap = 4, presetX0;
+   private int prevX, prevY, prevW, prevH;
+   private int recentY, presetY, savedY, sw = 14, sgap = 4, swX0;
    private int savedAddX;
    private int dragMode = 0;   // 1 SV, 2 hue, 3 alpha
+   private final int[] bx = new int[10], by = new int[10], bw = new int[10];   // buttons: 0 done 1 cancel 2 copy 3 paste 4 rgb 5 hsb
+   private int btnH = 15;
 
-   // Numeric fields: 0 hex, 1 R, 2 G, 3 B, 4 H, 5 S, 6 Bri, 7 A
-   private static final int F_HEX = 0, F_R = 1, F_G = 2, F_B = 3, F_H = 4, F_S = 5, F_BRI = 6, F_A = 7;
-   private final int[] fx = new int[8], fy = new int[8], fw = new int[8], fh = new int[8];
+   private static final int F_HEX = 0, F_1 = 1, F_2 = 2, F_3 = 3, F_A = 4;
+   private final int[] fx = new int[5], fy = new int[5], fw = new int[5], fh = new int[5];
    private int editingField = -1;
    private String buf = "";
 
    private static final int[] PRESETS = {
-      0xFFFFFF, 0x000000, 0xFF5555, 0xFFA640, 0xFFE03B,
-      0x8DC95F, 0x3BE0C8, 0x5599FF, 0xB36BFF, 0xFF6BB0
+      0xFFFFFF, 0xA0A7B2, 0x1A1E25, 0xE5574D, 0xFF9B42, 0xFFD54A,
+      0x7CC35A, 0x3FD1B8, 0x4F9DFF, 0x8E6BFF, 0xE36BD0, 0xFF6B8B
    };
 
+   // fit-to-screen: the panel shrinks on small windows; input is mapped back into panel space
+   private float fit = 1f, fitCx, fitCy;
+
+   private double lx(double mx) { return (mx - this.fitCx) / this.fit + this.fitCx; }
+   private double ly(double my) { return (my - this.fitCy) / this.fit + this.fitCy; }
+
    public void render(class_332 ctx, class_327 font, int screenW, int screenH, int mx, int my) {
-      this.panelW = 344;
-      this.panelH = this.allowAlpha ? 292 : 276;
+      float open = Math.min(1f, (System.currentTimeMillis() - this.openedAt) / 140f);
+      ctx.method_25294(-4000, -4000, screenW + 4000, screenH + 4000, Paint.alpha(0x99000000, 1f - (1f - open) * (1f - open)));
+      int fullH = (this.allowAlpha ? 314 : 296) + this.extraH();
+      this.fit = Math.min(1f, Math.min((screenH - 8) / (float) fullH, (screenW - 8) / 336f));
+      this.fitCx = screenW / 2f;
+      this.fitCy = screenH / 2f;
+      ctx.method_51448().pushMatrix();
+      ctx.method_51448().translate(this.fitCx, this.fitCy);
+      ctx.method_51448().scale(this.fit, this.fit);
+      ctx.method_51448().translate(-this.fitCx, -this.fitCy);
+      this.renderInner(ctx, font, screenW, screenH, (int) Math.round(lx(mx)), (int) Math.round(ly(my)));
+      ctx.method_51448().popMatrix();
+   }
+
+   private void renderInner(class_332 ctx, class_327 font, int screenW, int screenH, int mx, int my) {
+      float open = Math.min(1f, (System.currentTimeMillis() - this.openedAt) / 140f);
+      float ease = 1f - (1f - open) * (1f - open);
+      this.panelW = 336;
+      this.panelH = (this.allowAlpha ? 314 : 296) + this.extraH();
       this.panelX = (screenW - this.panelW) / 2;
-      this.panelY = (screenH - this.panelH) / 2;
+      this.panelY = Math.round((screenH - this.panelH) / 2f + (1f - ease) * 6f);
+      Paint.shadow(ctx, panelX, panelY, panelW, panelH, 10, 10, 0xFF000000);
+      com.turtmod.ui.kit.PixelBox.round(ctx, panelX, panelY, panelW, panelH, 10, 0xFC121519);
 
-      // Dim behind + panel surface.
-      ctx.method_25294(-4000, -4000, screenW + 4000, screenH + 4000, 0xB4000000);
-      TurtUIUtils.drawRoundedRect(ctx, this.panelX + 2, this.panelY + 3, this.panelW, this.panelH, 8, new Color(0, 0, 0, 90));
-      TurtUIUtils.drawRoundedRect(ctx, this.panelX, this.panelY, this.panelW, this.panelH, 8, new Color(13, 16, 23, 252));
-      TurtUIUtils.drawRoundedBorder(ctx, this.panelX, this.panelY, this.panelW, this.panelH, 8, Palette.alpha(Palette.GREEN, 140));
-      TurtUIUtils.drawGradientText(ctx, font, this.title, this.panelX + 14, this.panelY + 11, Palette.GREEN, Palette.PINK, false, true);
-      ctx.method_25294(this.panelX + 12, this.panelY + 24, this.panelX + this.panelW - 12, this.panelY + 25, Palette.alpha(Palette.GREEN, 40).getRGB());
-
-      // SV square.
-      this.svX = this.panelX + 14;
-      this.svY = this.panelY + 32;
-      this.svW = 150;
-      this.svH = 150;
-      int hueRgb = ConfigColor.HSBtoRGB(this.h, 1f, 1f);
-      TurtUIUtils.drawHorizontalGradient(ctx, this.svX, this.svY, this.svW, this.svH, Color.WHITE, new Color(hueRgb));
-      TurtUIUtils.drawGradientRectangle(ctx, this.svX, this.svY, this.svW, this.svH, new Color(0, 0, 0, 0), new Color(0, 0, 0, 255));
-      TurtUIUtils.drawBorder(ctx, this.svX, this.svY, this.svW, this.svH, new Color(0, 0, 0, 120));
-      drawRing(ctx, this.svX + Math.round(this.s * this.svW), this.svY + Math.round((1f - this.b) * this.svH), 4);
-
-      // Hue bar.
-      this.hueX = this.svX + this.svW + 10;
-      this.hueW = 14;
-      for (int i = 0; i < this.svH; i++) {
-         int rgb = ConfigColor.HSBtoRGB((float) i / this.svH, 1f, 1f);
-         ctx.method_25294(this.hueX, this.svY + i, this.hueX + this.hueW, this.svY + i + 1, 0xFF000000 | rgb);
-      }
-      TurtUIUtils.drawBorder(ctx, this.hueX, this.svY, this.hueW, this.svH, new Color(0, 0, 0, 120));
-      drawMarkerH(ctx, this.hueX, this.svY + Math.round(this.h * this.svH), this.hueW);
-
-      // Alpha bar under the SV square (with checker).
-      this.alphaX = this.svX;
-      this.alphaW = this.hueX + this.hueW - this.svX;
-      this.alphaY = this.svY + this.svH + 16;
-      this.alphaH = 12;
-      int baseRgb = ConfigColor.HSBtoRGB(this.h, this.s, this.b) & 0xFFFFFF;
-      if (this.allowAlpha) {
-         ctx.method_51433(font, "Alpha", this.alphaX, this.alphaY - 10, Palette.TEXT_MUTED.getRGB(), false);
-         drawChecker(ctx, this.alphaX, this.alphaY, this.alphaW, this.alphaH);
-         TurtUIUtils.drawHorizontalGradient(ctx, this.alphaX, this.alphaY, this.alphaW, this.alphaH, new Color(baseRgb, false), new Color(0xFF000000 | baseRgb));
-         TurtUIUtils.drawBorder(ctx, this.alphaX, this.alphaY, this.alphaW, this.alphaH, new Color(0, 0, 0, 120));
-         drawMarkerV(ctx, this.alphaX + Math.round(this.a / 255f * this.alphaW), this.alphaY, this.alphaH);
-      }
-
-      // ── Right column: preview + numeric fields (Photoshop-style) ──
-      int colX = this.hueX + this.hueW + 12;
-      int colW = this.panelX + this.panelW - 14 - colX;
-      int y = this.svY;
       int argb = argb();
-      // New-over-original preview swatch.
-      drawChecker(ctx, colX, y, colW, 22);
-      TurtUIUtils.drawRoundedRect(ctx, colX, y, colW / 2, 22, 0, new Color(argb, true));
-      TurtUIUtils.drawRoundedRect(ctx, colX + colW / 2, y, colW - colW / 2, 22, 0, new Color(this.originalArgb, true));
-      TurtUIUtils.drawBorder(ctx, colX, y, colW, 22, new Color(255, 255, 255, 90));
-      ctx.method_51433(font, "new", colX + 2, y - 9, Palette.TEXT_MUTED.getRGB(), false);
-      ctx.method_51433(font, "old", colX + colW / 2 + 2, y - 9, Palette.TEXT_MUTED.getRGB(), false);
-      y += 34;
+      int rgb = argb & 0xFFFFFF;
 
-      int r = (baseRgb >> 16) & 0xFF, g = (baseRgb >> 8) & 0xFF, bl = baseRgb & 0xFF;
-      int fieldH = 15;
-      // Hex spans the full column.
-      drawField(ctx, font, F_HEX, colX, y, colW, fieldH, "Hex", "#" + String.format(this.allowAlpha ? "%08X" : "%06X", this.allowAlpha ? argb : (argb & 0xFFFFFF)));
-      y += fieldH + 5;
-      // R G B on one row.
-      int third = (colW - 8) / 3;
-      drawField(ctx, font, F_R, colX, y, third, fieldH, "R", String.valueOf(r));
-      drawField(ctx, font, F_G, colX + third + 4, y, third, fieldH, "G", String.valueOf(g));
-      drawField(ctx, font, F_B, colX + (third + 4) * 2, y, third, fieldH, "B", String.valueOf(bl));
-      y += fieldH + 5;
-      // H S B on one row (H in degrees, S/B in %).
-      drawField(ctx, font, F_H, colX, y, third, fieldH, "H", String.valueOf(Math.round(this.h * 360f)));
-      drawField(ctx, font, F_S, colX + third + 4, y, third, fieldH, "S", String.valueOf(Math.round(this.s * 100f)));
-      drawField(ctx, font, F_BRI, colX + (third + 4) * 2, y, third, fieldH, "B", String.valueOf(Math.round(this.b * 100f)));
-      y += fieldH + 5;
+      // header: swatch chip · title
+      com.turtmod.ui.kit.PixelBox.round(ctx, panelX + 10, panelY + 8, 14, 14, 4, 0xFF000000 | rgb);
+      Paint.text(ctx, font, Paint.fit(font, this.title, panelW - 60, 1f), panelX + 30, panelY + 11, TurtMenuScreen.TEXT);
+      Paint.rect(ctx, panelX, panelY + 29, panelW, 1, TurtMenuScreen.LINE);
+
+      // SV square
+      this.svX = panelX + 12;
+      this.svY = panelY + 38;
+      this.svW = 170;
+      this.svH = 118;
+      int hueRgb = ConfigColor.HSBtoRGB(this.h, 1f, 1f);
+      TurtUIUtils.drawHorizontalGradient(ctx, svX, svY, svW, svH, Color.WHITE, new Color(hueRgb));
+      TurtUIUtils.drawGradientRectangle(ctx, svX, svY, svW, svH, new Color(0, 0, 0, 0), new Color(0, 0, 0, 255));
+      this.corners(ctx, svX, svY, svW, svH);
+      float cx = svX + this.s * svW, cy = svY + (1f - this.b) * svH;
+      com.turtmod.ui.kit.PixelBox.round(ctx, cx - 6, cy - 6, 12, 12, 6, 0x66000000);
+      com.turtmod.ui.kit.PixelBox.round(ctx, cx - 5, cy - 5, 10, 10, 5, 0xFFFFFFFF);
+      com.turtmod.ui.kit.PixelBox.round(ctx, cx - 3.5f, cy - 3.5f, 7, 7, 3.5f, 0xFF000000 | rgb);
+
+      // hue slider
+      this.hueX = svX;
+      this.hueW = svW;
+      this.hueY = svY + svH + 12;
+      this.hueH = 8;
+      for (int i = 0; i < hueW; i++) {
+         ctx.method_25294(hueX + i, hueY, hueX + i + 1, hueY + hueH, 0xFF000000 | ConfigColor.HSBtoRGB((float) i / hueW, 1f, 1f));
+      }
+      this.corners(ctx, hueX, hueY, hueW, hueH);
+      this.knob(ctx, hueX + this.h * hueW, hueY + hueH / 2f, 0xFF000000 | hueRgb);
+
+      // alpha slider
       if (this.allowAlpha) {
-         drawField(ctx, font, F_A, colX, y, third, fieldH, "A%", String.valueOf(Math.round(this.a / 255f * 100f)));
+         this.alphaX = svX;
+         this.alphaW = svW;
+         this.alphaY = hueY + hueH + 12;
+         this.alphaH = 8;
+         drawChecker(ctx, alphaX, alphaY, alphaW, alphaH);
+         TurtUIUtils.drawHorizontalGradient(ctx, alphaX, alphaY, alphaW, alphaH, new Color(rgb & 0xFFFFFF, true), new Color(0xFF000000 | rgb, true));
+         this.corners(ctx, alphaX, alphaY, alphaW, alphaH);
+         this.knob(ctx, alphaX + this.a / 255f * alphaW, alphaY + alphaH / 2f, argb);
+      } else {
+         this.alphaY = hueY;
+         this.alphaH = hueH;
+      }
+
+      // right column
+      int colX = svX + svW + 12, colW = panelX + panelW - 12 - colX;
+      this.prevX = colX;
+      this.prevY = svY;
+      this.prevW = colW;
+      this.prevH = 34;
+      drawChecker(ctx, prevX, prevY, prevW, prevH);
+      ctx.method_25294(prevX, prevY, prevX + prevW * 2 / 3, prevY + prevH, argb);
+      ctx.method_25294(prevX + prevW * 2 / 3, prevY, prevX + prevW, prevY + prevH, this.originalArgb);
+      this.corners(ctx, prevX, prevY, prevW, prevH);
+      boolean revertHov = in(mx, my, prevX + prevW * 2 / 3, prevY, prevW - prevW * 2 / 3, prevH);
+      Paint.textScaled(ctx, font, "new", prevX + 4, prevY + prevH + 3, 0.75f, TurtMenuScreen.FAINT);
+      Paint.textScaled(ctx, font, revertHov ? "undo" : "was", prevX + prevW * 2 / 3 + 3, prevY + prevH + 3, 0.75f, revertHov ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
+
+      int y = prevY + prevH + 14;
+      int fH = 15;
+      String hex = String.format(this.allowAlpha ? "%08X" : "%06X", this.allowAlpha ? argb : rgb);
+      this.field(ctx, font, F_HEX, colX, y, colW, fH, "#", hex);
+      y += fH + 6;
+      // RGB / HSB switch
+      int half = (colW - 2) / 2;
+      this.button(ctx, font, mx, my, 4, colX, y, half, "RGB", !this.hsbMode ? TurtMenuScreen.ACCENT : TurtMenuScreen.SURFACE, !this.hsbMode ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
+      this.button(ctx, font, mx, my, 5, colX + half + 2, y, colW - half - 2, "HSB", this.hsbMode ? TurtMenuScreen.ACCENT : TurtMenuScreen.SURFACE, this.hsbMode ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
+      y += btnH + 5;
+      int third = (colW - 6) / 3;
+      if (this.hsbMode) {
+         this.field(ctx, font, F_1, colX, y, third, fH, "", String.valueOf(Math.round(this.h * 360f)));
+         this.field(ctx, font, F_2, colX + third + 3, y, third, fH, "", String.valueOf(Math.round(this.s * 100f)));
+         this.field(ctx, font, F_3, colX + (third + 3) * 2, y, third, fH, "", String.valueOf(Math.round(this.b * 100f)));
+      } else {
+         this.field(ctx, font, F_1, colX, y, third, fH, "", String.valueOf((rgb >> 16) & 0xFF));
+         this.field(ctx, font, F_2, colX + third + 3, y, third, fH, "", String.valueOf((rgb >> 8) & 0xFF));
+         this.field(ctx, font, F_3, colX + (third + 3) * 2, y, third, fH, "", String.valueOf(rgb & 0xFF));
+      }
+      String[] lab = this.hsbMode ? new String[]{"H°", "S%", "B%"} : new String[]{"R", "G", "B"};
+      for (int i = 0; i < 3; i++) {
+         Paint.textScaled(ctx, font, lab[i], colX + i * (third + 3) + 2, y + fH + 2, 0.75f, TurtMenuScreen.FAINT);
+      }
+      y += fH + 12;
+      if (this.allowAlpha) {
+         this.field(ctx, font, F_A, colX, y, third, fH, "", String.valueOf(Math.round(this.a / 255f * 100f)));
+         Paint.textScaled(ctx, font, "opacity %", colX + third + 5, y + 5, 0.75f, TurtMenuScreen.FAINT);
+         y += fH + 6;
       } else {
          this.fw[F_A] = 0;
       }
+      this.button(ctx, font, mx, my, 2, colX, y, half, "Copy", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
+      this.button(ctx, font, mx, my, 3, colX + half + 2, y, colW - half - 2, "Paste", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
 
-      // ── Preset + saved swatches under the SV square ──
-      this.presetX0 = this.svX;
-      this.presetY = this.alphaY + (this.allowAlpha ? this.alphaH + 14 : 6);
-      ctx.method_51433(font, "Presets", this.svX, this.presetY - 9, Palette.TEXT_MUTED.getRGB(), false);
+      // swatches (full width)
+      this.swX0 = panelX + 12;
+      this.recentY = (this.allowAlpha ? alphaY + alphaH : hueY + hueH) + 18;
+      List<Integer> recent = TurtModClient.getConfig().recentPickerColors;
+      Paint.textScaled(ctx, font, "Recent", swX0, recentY - 8, 0.75f, TurtMenuScreen.FAINT);
+      if (recent.isEmpty()) {
+         Paint.textScaled(ctx, font, "colors you pick show up here", swX0 + 30, recentY - 8, 0.75f, TurtMenuScreen.FAINT);
+      }
+      for (int i = 0; i < recent.size() && i < 12; i++) {
+         this.swatch(ctx, mx, my, swX0 + i * (sw + sgap), recentY, recent.get(i), recent.get(i) == argb);
+      }
+      this.presetY = recentY + sw + 14;
+      Paint.textScaled(ctx, font, "Presets", swX0, presetY - 8, 0.75f, TurtMenuScreen.FAINT);
       for (int i = 0; i < PRESETS.length; i++) {
-         int px = this.presetX0 + i * (this.presetSize + this.presetGap);
-         boolean ph = TurtUIUtils.isHovered(mx, my, px, this.presetY, this.presetSize, this.presetSize);
-         TurtUIUtils.drawRoundedRect(ctx, px, this.presetY, this.presetSize, this.presetSize, 3, new Color(0xFF000000 | PRESETS[i]));
-         TurtUIUtils.drawRoundedBorder(ctx, px, this.presetY, this.presetSize, this.presetSize, 3, ph ? Palette.PINK : new Color(255, 255, 255, 70));
+         int px = swX0 + i * (sw + sgap);
+         this.swatch(ctx, mx, my, px, presetY, 0xFF000000 | PRESETS[i], (rgb == PRESETS[i]));
       }
-      java.util.List<Integer> saved = com.turtmod.TurtModClient.getConfig().savedPickerColors;
-      this.savedY = this.presetY + this.presetSize + 14;
-      ctx.method_51433(font, "Saved", this.svX, this.savedY - 9, Palette.TEXT_MUTED.getRGB(), false);
+      List<Integer> saved = TurtModClient.getConfig().savedPickerColors;
+      this.savedY = presetY + sw + 14;
+      Paint.textScaled(ctx, font, "Saved  ·  right-click to remove", swX0, savedY - 8, 0.75f, TurtMenuScreen.FAINT);
       int si = 0;
-      for (; si < saved.size() && si < 8; si++) {
-         int px = this.presetX0 + si * (this.presetSize + this.presetGap);
-         boolean ph = TurtUIUtils.isHovered(mx, my, px, this.savedY, this.presetSize, this.presetSize);
-         drawChecker(ctx, px, this.savedY, this.presetSize, this.presetSize);
-         TurtUIUtils.drawRoundedRect(ctx, px, this.savedY, this.presetSize, this.presetSize, 3, new Color(saved.get(si), true));
-         TurtUIUtils.drawRoundedBorder(ctx, px, this.savedY, this.presetSize, this.presetSize, 3, ph ? Palette.PINK : new Color(255, 255, 255, 70));
+      for (; si < saved.size() && si < 12; si++) {
+         int px = swX0 + si * (sw + sgap);
+         this.swatch(ctx, mx, my, px, savedY, saved.get(si), saved.get(si) == argb);
       }
-      this.savedAddX = this.presetX0 + si * (this.presetSize + this.presetGap);
-      boolean addHov = TurtUIUtils.isHovered(mx, my, this.savedAddX, this.savedY, this.presetSize, this.presetSize);
-      TurtUIUtils.drawRoundedRect(ctx, this.savedAddX, this.savedY, this.presetSize, this.presetSize, 3, Palette.alpha(Palette.GREEN, addHov ? 90 : 45));
-      TurtUIUtils.drawRoundedBorder(ctx, this.savedAddX, this.savedY, this.presetSize, this.presetSize, 3, Palette.alpha(Palette.GREEN, 150));
-      ctx.method_25300(font, "+", this.savedAddX + this.presetSize / 2, this.savedY + 4, Palette.GREEN.getRGB());
+      this.savedAddX = swX0 + si * (sw + sgap);
+      if (si < 12) {
+         boolean ah = in(mx, my, savedAddX, savedY, sw, sw);
+         com.turtmod.ui.kit.PixelBox.round(ctx, savedAddX, savedY, sw, sw, 4, ah ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
+         Paint.text(ctx, font, "+", savedAddX + 4, savedY + 3, TurtMenuScreen.ACCENT);
+      }
 
-      // Done.
-      this.doneW = 52; this.doneH = 18;
-      this.doneX = this.panelX + this.panelW - this.doneW - 12;
-      this.doneY = this.panelY + this.panelH - this.doneH - 10;
-      boolean dh = TurtUIUtils.isHovered(mx, my, this.doneX, this.doneY, this.doneW, this.doneH);
-      TurtUIUtils.drawRoundedRect(ctx, this.doneX, this.doneY, this.doneW, this.doneH, 5, Palette.alpha(Palette.GREEN, dh ? 235 : 165));
-      ctx.method_25300(font, "Done", this.doneX + this.doneW / 2, this.doneY + 5, new Color(8, 12, 10).getRGB());
+      // gradient row: Solid | Gradient, the gradient bar with its stops (click one to edit it), + / -
+      if (this.gradientKey != null) {
+         int gy = savedY + sw + 12;
+         Paint.rect(ctx, panelX, gy - 5, panelW, 1, TurtMenuScreen.LINE);
+         boolean grad = this.stops != null;
+         this.button(ctx, font, mx, my, 6, swX0, gy + 2, 40, "Solid", !grad ? TurtMenuScreen.ACCENT : TurtMenuScreen.SURFACE, !grad ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
+         this.button(ctx, font, mx, my, 7, swX0 + 42, gy + 2, 56, "Gradient", grad ? TurtMenuScreen.ACCENT : TurtMenuScreen.SURFACE, grad ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
+         if (grad) {
+            this.gradX = swX0 + 106;
+            this.gradW = panelX + panelW - 12 - 36 - this.gradX;
+            this.gradY = gy + 2;
+            for (int i = 0; i < this.gradW; i++) {   // the gradient itself
+               float t = i / (float) Math.max(1, this.gradW - 1);
+               ctx.method_25294(gradX + i, gradY, gradX + i + 1, gradY + 9, 0xFF000000 | (sample(t) & 0xFFFFFF));
+            }
+            this.corners(ctx, gradX, gradY, gradW, 9);
+            for (int i = 0; i < this.stops.length; i++) {   // stop markers
+               int sx = gradX + Math.round(i / (float) (this.stops.length - 1) * (gradW - 1));
+               this.stopX[i] = sx;
+               boolean act = i == this.active;
+               com.turtmod.ui.kit.PixelBox.round(ctx, sx - 4, gradY + 10, 8, 8, 2, act ? 0xFFFFFFFF : 0x99FFFFFF);
+               com.turtmod.ui.kit.PixelBox.round(ctx, sx - 3, gradY + 11, 6, 6, 1.5f, 0xFF000000 | (this.stops[i] & 0xFFFFFF));
+            }
+            this.button(ctx, font, mx, my, 8, panelX + panelW - 12 - 34, gy + 2, 16, "+", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
+            this.button(ctx, font, mx, my, 9, panelX + panelW - 12 - 16, gy + 2, 16, "-", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
+         } else {
+            this.bw[8] = this.bw[9] = 0;
+            Paint.textScaled(ctx, font, "Gradient = 2 to 5 colours blended", swX0 + 106, gy + 6, 0.75f, TurtMenuScreen.FAINT);
+         }
+      }
+
+      // footer
+      int fy = panelY + panelH - 23;
+      Paint.rect(ctx, panelX, fy - 6, panelW, 1, TurtMenuScreen.LINE);
+      boolean showToast = this.toast != null && System.currentTimeMillis() - this.toastAt < 1600;
+      Paint.text(ctx, font, showToast ? this.toast : "Arrows nudge · Enter = done", panelX + 12, fy + 4, showToast ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
+      int doneW = font.method_1727("Done") + 16, cancelW = font.method_1727("Cancel") + 16;
+      this.button(ctx, font, mx, my, 0, panelX + panelW - 12 - doneW, fy, doneW, "Done", TurtMenuScreen.ACCENT, TurtMenuScreen.ACCENT_INK);
+      this.button(ctx, font, mx, my, 1, panelX + panelW - 12 - doneW - 4 - cancelW, fy, cancelW, "Cancel", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
    }
 
-   private void drawField(class_332 ctx, class_327 font, int id, int x, int y, int w, int h, String label, String value) {
+   /** Colour at t (0..1) across the stops. */
+   private int sample(float t) {
+      if (this.stops.length == 1) return this.stops[0];
+      float sc = t * (this.stops.length - 1);
+      int i = Math.min(this.stops.length - 2, (int) Math.floor(sc));
+      float f = sc - i;
+      int a = this.stops[i], c = this.stops[i + 1];
+      int r = Math.round(((a >> 16) & 255) + (((c >> 16) & 255) - ((a >> 16) & 255)) * f);
+      int g = Math.round(((a >> 8) & 255) + (((c >> 8) & 255) - ((a >> 8) & 255)) * f);
+      int bl = Math.round((a & 255) + ((c & 255) - (a & 255)) * f);
+      return 0xFF000000 | (r << 16) | (g << 8) | bl;
+   }
+
+   private void corners(class_332 ctx, int x, int y, int w, int h) {
+      // soft 1px frame so gradients sit cleanly on the panel
+      Paint.rect(ctx, x, y, w, 1, 0x30FFFFFF);
+      Paint.rect(ctx, x, y + h - 1, w, 1, 0x30000000);
+      Paint.rect(ctx, x, y, 1, h, 0x20FFFFFF);
+      Paint.rect(ctx, x + w - 1, y, 1, h, 0x20000000);
+   }
+
+   private void knob(class_332 ctx, float x, float y, int fill) {
+      com.turtmod.ui.kit.PixelBox.round(ctx, x - 6, y - 6, 12, 12, 6, 0x66000000);
+      com.turtmod.ui.kit.PixelBox.round(ctx, x - 5, y - 5, 10, 10, 5, 0xFFFFFFFF);
+      com.turtmod.ui.kit.PixelBox.round(ctx, x - 3.5f, y - 3.5f, 7, 7, 3.5f, 0xFF000000 | (fill & 0xFFFFFF));
+   }
+
+   private void swatch(class_332 ctx, int mx, int my, int x, int y, int color, boolean current) {
+      boolean hov = in(mx, my, x, y, sw, sw);
+      if (current || hov) com.turtmod.ui.kit.PixelBox.round(ctx, x - 1.5f, y - 1.5f, sw + 3, sw + 3, 5, current ? TurtMenuScreen.ACCENT : 0x80FFFFFF);
+      drawChecker(ctx, x, y, sw, sw);
+      com.turtmod.ui.kit.PixelBox.round(ctx, x, y, sw, sw, 4, color);
+   }
+
+   private void button(class_332 ctx, class_327 font, int mx, int my, int id, int x, int y, int w, String label, int fill, int text) {
+      this.bx[id] = x; this.by[id] = y; this.bw[id] = w;
+      boolean hov = in(mx, my, x, y, w, btnH);
+      com.turtmod.ui.kit.TurtButton.legacy(ctx, font, x, y, w, btnH, label, fill, mx, my, 1f);
+   }
+
+   private void field(class_332 ctx, class_327 font, int id, int x, int y, int w, int h, String prefix, String value) {
       this.fx[id] = x; this.fy[id] = y; this.fw[id] = w; this.fh[id] = h;
       boolean editing = this.editingField == id;
-      int labW = font.method_1727(label) + 3;
-      ctx.method_51433(font, label, x, y + (h - 8) / 2, Palette.TEXT_MUTED.getRGB(), false);
-      int bx = x + labW, bw = w - labW;
-      TurtUIUtils.drawRoundedRect(ctx, bx, y, bw, h, 3, Palette.SEARCH_BG);
-      TurtUIUtils.drawRoundedBorder(ctx, bx, y, bw, h, 3, editing ? Palette.PINK : Palette.alpha(Palette.GREEN, 60));
+      com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, h, 4, editing ? Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.2f) : TurtMenuScreen.SURFACE);
+      int tx = x + 5;
+      if (!prefix.isEmpty()) {
+         Paint.text(ctx, font, prefix, tx, y + (h - 8) / 2f, TurtMenuScreen.FAINT);
+         tx += font.method_1727(prefix) + 2;
+      }
       String shown = editing ? this.buf : value;
-      ctx.method_51433(font, shown, bx + 4, y + (h - 8) / 2, Palette.TEXT.getRGB(), false);
+      Paint.text(ctx, font, shown, tx, y + (h - 8) / 2f, TurtMenuScreen.TEXT);
       if (editing && System.currentTimeMillis() / 500L % 2L == 0L) {
-         int cx = bx + 4 + font.method_1727(shown);
-         ctx.method_25294(cx, y + 3, cx + 1, y + h - 3, -1);
+         int cx = tx + font.method_1727(shown);
+         ctx.method_25294(cx, y + 3, cx + 1, y + h - 3, TurtMenuScreen.ACCENT);
       }
    }
 
-   // ── Input (host passes logical coords) ──
-   public boolean mouseClicked(double mx, double my, int button) {
-      // Done.
-      if (in(mx, my, this.doneX, this.doneY, this.doneW, this.doneH)) { commitField(); if (this.onDone != null) this.onDone.run(); return true; }
-      // Numeric fields.
-      for (int id = 0; id < 8; id++) {
+   private void flash(String msg) {
+      this.toast = msg;
+      this.toastAt = System.currentTimeMillis();
+   }
+
+   // ── input (host passes logical coords) ──
+   public boolean mouseClicked(double rawX, double rawY, int button) {
+      double mx = lx(rawX), my = ly(rawY);
+      if (this.stops != null) {   // click a stop marker (or the bar) to edit that stop
+         for (int i = 0; i < this.stops.length; i++) {
+            if (in(mx, my, this.stopX[i] - 5, this.gradY - 1, 10, 21)) {
+               this.active = i;
+               this.loadStop();
+               return true;
+            }
+         }
+      }
+      for (int id = 0; id < 10; id++) {
+         if (this.bw[id] > 0 && in(mx, my, this.bx[id], this.by[id], this.bw[id], btnH)) {
+            commitField();
+            switch (id) {
+               case 0 -> { this.remember(); if (this.onDone != null) this.onDone.run(); }
+               case 1 -> { setArgb(this.originalArgb); if (this.onDone != null) this.onDone.run(); }
+               case 2 -> {
+                  class_310.method_1551().field_1774.method_1455("#" + String.format(this.allowAlpha ? "%08X" : "%06X", this.allowAlpha ? argb() : argb() & 0xFFFFFF));
+                  flash("Copied");
+               }
+               case 3 -> {
+                  String clip = class_310.method_1551().field_1774.method_1460();
+                  if (clip != null && applyHex(clip.trim())) flash("Pasted"); else flash("No color in clipboard");
+               }
+               case 4 -> this.hsbMode = false;
+               case 5 -> this.hsbMode = true;
+               case 6 -> {   // back to one colour (the stop you're on)
+                  if (this.stops != null) {
+                     int keep = this.stops[this.active];
+                     this.stops = null;
+                     this.saveGradient();
+                     setArgb(keep);
+                  }
+               }
+               case 7 -> {   // start a gradient: this colour -> a lighter/shifted second colour
+                  if (this.stops == null) {
+                     int c = argb();
+                     int second = (c & 0xFF000000) | (ConfigColor.HSBtoRGB((this.h + 0.12f) % 1f, Math.max(0.35f, this.s), Math.min(1f, this.b + 0.2f)) & 0xFFFFFF);
+                     this.stops = new int[]{c, second};
+                     this.active = 1;
+                     this.loadStop();
+                     this.saveGradient();
+                     flash("Click a stop to change it");
+                  }
+               }
+               case 8 -> {   // add a stop at the end
+                  if (this.stops != null && this.stops.length < 5) {
+                     this.stops = java.util.Arrays.copyOf(this.stops, this.stops.length + 1);
+                     this.stops[this.stops.length - 1] = this.stops[this.stops.length - 2];
+                     this.active = this.stops.length - 1;
+                     this.loadStop();
+                     this.saveGradient();
+                  }
+               }
+               case 9 -> {   // remove the selected stop (at least 2 stay)
+                  if (this.stops != null && this.stops.length > 2) {
+                     int[] n = new int[this.stops.length - 1];
+                     for (int i = 0, j = 0; i < this.stops.length; i++) if (i != this.active) n[j++] = this.stops[i];
+                     this.stops = n;
+                     this.active = Math.min(this.active, n.length - 1);
+                     this.loadStop();
+                     this.saveGradient();
+                  }
+               }
+            }
+            return true;
+         }
+      }
+      for (int id = 0; id < 5; id++) {
          if (this.fw[id] <= 0) continue;
          if (in(mx, my, this.fx[id], this.fy[id], this.fw[id], this.fh[id])) { beginEdit(id); return true; }
       }
       commitField();
-      // SV square.
-      if (in(mx, my, this.svX, this.svY, this.svW, this.svH)) { this.dragMode = 1; updateSV(mx, my); return true; }
-      // Hue bar.
-      if (in(mx, my, this.hueX, this.svY, this.hueW, this.svH)) { this.dragMode = 2; updateHue(my); return true; }
-      // Alpha bar.
-      if (this.allowAlpha && in(mx, my, this.alphaX, this.alphaY, this.alphaW, this.alphaH)) { this.dragMode = 3; updateAlpha(mx); return true; }
-      // Presets.
-      for (int i = 0; i < PRESETS.length; i++) {
-         int px = this.presetX0 + i * (this.presetSize + this.presetGap);
-         if (in(mx, my, px, this.presetY, this.presetSize, this.presetSize)) { setRgbKeepAlpha(PRESETS[i]); return true; }
+      if (in(mx, my, svX - 3, svY - 3, svW + 6, svH + 6)) { this.dragMode = 1; updateSV(mx, my); return true; }
+      if (in(mx, my, hueX - 4, hueY - 5, hueW + 8, hueH + 10)) { this.dragMode = 2; updateHue(mx); return true; }
+      if (this.allowAlpha && in(mx, my, alphaX - 4, alphaY - 5, alphaW + 8, alphaH + 10)) { this.dragMode = 3; updateAlpha(mx); return true; }
+      if (in(mx, my, prevX + prevW * 2 / 3, prevY, prevW - prevW * 2 / 3, prevH)) { setArgb(this.originalArgb); flash("Back to the old color"); return true; }
+      List<Integer> recent = TurtModClient.getConfig().recentPickerColors;
+      for (int i = 0; i < recent.size() && i < 12; i++) {
+         if (in(mx, my, swX0 + i * (sw + sgap), recentY, sw, sw)) { setArgb(recent.get(i)); return true; }
       }
-      // Saved swatches (left click apply, right click remove) + add.
-      java.util.List<Integer> saved = com.turtmod.TurtModClient.getConfig().savedPickerColors;
-      for (int i = 0; i < saved.size() && i < 8; i++) {
-         int px = this.presetX0 + i * (this.presetSize + this.presetGap);
-         if (in(mx, my, px, this.savedY, this.presetSize, this.presetSize)) {
-            if (button == 1) { saved.remove(i); com.turtmod.config.ConfigManager.save(com.turtmod.TurtModClient.getConfig()); }
-            else { setArgb(saved.get(i)); }
+      for (int i = 0; i < PRESETS.length; i++) {
+         int px = swX0 + i * (sw + sgap);
+         if (in(mx, my, px, presetY, sw, sw)) { setRgbKeepAlpha(PRESETS[i]); return true; }
+      }
+      List<Integer> saved = TurtModClient.getConfig().savedPickerColors;
+      for (int i = 0; i < saved.size() && i < 12; i++) {
+         int px = swX0 + i * (sw + sgap);
+         if (in(mx, my, px, savedY, sw, sw)) {
+            if (button == 1) { saved.remove(i); ConfigManager.save(TurtModClient.getConfig()); }
+            else setArgb(saved.get(i));
             return true;
          }
       }
-      if (in(mx, my, this.savedAddX, this.savedY, this.presetSize, this.presetSize)) {
-         if (saved.size() < 8) { saved.add(argb()); com.turtmod.config.ConfigManager.save(com.turtmod.TurtModClient.getConfig()); }
+      if (saved.size() < 12 && in(mx, my, savedAddX, savedY, sw, sw)) {
+         if (!saved.contains(argb())) saved.add(argb());
+         ConfigManager.save(TurtModClient.getConfig());
+         flash("Saved");
          return true;
       }
-      // Click anywhere inside the panel is swallowed (modal); outside is left for the host.
-      return in(mx, my, this.panelX, this.panelY, this.panelW, this.panelH);
+      return in(mx, my, panelX, panelY, panelW, panelH);
    }
 
-   public boolean mouseDragged(double mx, double my) {
+   public boolean mouseDragged(double rawX, double rawY) {
+      double mx = lx(rawX), my = ly(rawY);
       switch (this.dragMode) {
          case 1 -> { updateSV(mx, my); return true; }
-         case 2 -> { updateHue(my); return true; }
+         case 2 -> { updateHue(mx); return true; }
          case 3 -> { updateAlpha(mx); return true; }
          default -> { return false; }
       }
@@ -251,32 +499,69 @@ public final class TurtColorPicker {
    public void mouseReleased() { this.dragMode = 0; }
 
    public boolean isOutside(double mx, double my) {
-      return !in(mx, my, this.panelX, this.panelY, this.panelW, this.panelH);
+      return !in(lx(mx), ly(my), panelX, panelY, panelW, panelH);
    }
 
    public boolean charTyped(char c) {
       if (this.editingField < 0) return false;
       boolean hexField = this.editingField == F_HEX;
       boolean ok = hexField ? (Character.digit(c, 16) >= 0 || c == '#') : (c >= '0' && c <= '9');
-      if (ok && this.buf.length() < (hexField ? 9 : 5)) { this.buf += c; return true; }
-      return true;   // swallow all typing while a field is focused
+      if (ok && this.buf.length() < (hexField ? 9 : 3)) this.buf += c;
+      return true;
    }
 
    /** @return true if handled; caller should treat Escape specially via {@link #isEditingField()}. */
    public boolean keyPressed(int key) {
-      if (this.editingField < 0) return false;
-      if (key == 259) { if (!this.buf.isEmpty()) this.buf = this.buf.substring(0, this.buf.length() - 1); return true; }   // backspace
-      if (key == 257 || key == 335) { commitField(); return true; }                                                       // enter
-      if (key == 256) { this.editingField = -1; this.buf = ""; return true; }                                             // escape cancels field only
+      if (this.editingField < 0) {
+         switch (key) {
+            case 262 -> { this.s = clamp01(this.s + 0.02f); changed(); return true; }   // right: more saturated
+            case 263 -> { this.s = clamp01(this.s - 0.02f); changed(); return true; }   // left
+            case 265 -> { this.b = clamp01(this.b + 0.02f); changed(); return true; }   // up: brighter
+            case 264 -> { this.b = clamp01(this.b - 0.02f); changed(); return true; }   // down
+            case 266 -> { this.h = (this.h + 0.01f) % 1f; changed(); return true; }     // page up: hue
+            case 267 -> { this.h = (this.h + 0.99f) % 1f; changed(); return true; }     // page down
+            case 257, 335 -> { this.remember(); if (this.onDone != null) this.onDone.run(); return true; }
+            default -> { return false; }
+         }
+      }
+      if (key == 259) { if (!this.buf.isEmpty()) this.buf = this.buf.substring(0, this.buf.length() - 1); return true; }
+      if (key == 257 || key == 335) { commitField(); return true; }
+      if (key == 258) {   // Tab: next field
+         int next = this.editingField + 1;
+         if (next == F_A && !this.allowAlpha) next = F_HEX;
+         if (next > F_A) next = F_HEX;
+         beginEdit(next);
+         return true;
+      }
+      if (key == 256) { this.editingField = -1; this.buf = ""; return true; }
       return true;
    }
 
    public boolean isEditingField() { return this.editingField >= 0; }
 
+   /** Adds the current colour to Recent (newest first, no duplicates, max 12). Also called by hosts on close. */
+   public void remember() {
+      List<Integer> recent = TurtModClient.getConfig().recentPickerColors;
+      int c = argb();
+      if (c == this.originalArgb && recent.contains(c)) return;
+      recent.remove((Integer) c);
+      recent.add(0, c);
+      while (recent.size() > 12) recent.remove(recent.size() - 1);
+      ConfigManager.save(TurtModClient.getConfig());
+   }
+
    private void beginEdit(int id) {
       commitField();
       this.editingField = id;
       this.buf = "";
+   }
+
+   private boolean applyHex(String txt) {
+      String t = txt.replace("#", "").replace("0x", "").trim();
+      if (!(t.length() == 6 || t.length() == 8) || !t.chars().allMatch(ch -> Character.digit(ch, 16) >= 0)) return false;
+      long v = Long.parseLong(t, 16);
+      if (t.length() == 6) setRgbKeepAlpha((int) (v & 0xFFFFFF)); else setArgb((int) v);
+      return true;
    }
 
    private void commitField() {
@@ -287,20 +572,17 @@ public final class TurtColorPicker {
       this.buf = "";
       if (txt.isEmpty()) return;
       try {
-         int baseRgb = ConfigColor.HSBtoRGB(this.h, this.s, this.b) & 0xFFFFFF;
+         int rgb = ConfigColor.HSBtoRGB(this.h, this.s, this.b) & 0xFFFFFF;
+         int v = id == F_HEX ? 0 : Integer.parseInt(txt);
          switch (id) {
             case F_HEX -> {
-               long v = Long.parseLong(txt, 16);
-               if (txt.length() <= 6) setRgbKeepAlpha((int) (v & 0xFFFFFF));
-               else setArgb((int) v);
+               if (txt.length() <= 6) setRgbKeepAlpha((int) (Long.parseLong(txt, 16) & 0xFFFFFF));
+               else setArgb((int) Long.parseLong(txt, 16));
             }
-            case F_R -> setRgbKeepAlpha((clamp255(txt) << 16) | (baseRgb & 0x00FFFF));
-            case F_G -> setRgbKeepAlpha((baseRgb & 0xFF00FF) | (clamp255(txt) << 8));
-            case F_B -> setRgbKeepAlpha((baseRgb & 0xFFFF00) | clamp255(txt));
-            case F_H -> { this.h = clamp(Integer.parseInt(txt), 0, 360) / 360f; changed(); }
-            case F_S -> { this.s = clamp(Integer.parseInt(txt), 0, 100) / 100f; changed(); }
-            case F_BRI -> { this.b = clamp(Integer.parseInt(txt), 0, 100) / 100f; changed(); }
-            case F_A -> { this.a = Math.round(clamp(Integer.parseInt(txt), 0, 100) / 100f * 255f); changed(); }
+            case F_1 -> { if (this.hsbMode) { this.h = clamp(v, 0, 360) / 360f; changed(); } else setRgbKeepAlpha((clamp(v, 0, 255) << 16) | (rgb & 0x00FFFF)); }
+            case F_2 -> { if (this.hsbMode) { this.s = clamp(v, 0, 100) / 100f; changed(); } else setRgbKeepAlpha((rgb & 0xFF00FF) | (clamp(v, 0, 255) << 8)); }
+            case F_3 -> { if (this.hsbMode) { this.b = clamp(v, 0, 100) / 100f; changed(); } else setRgbKeepAlpha((rgb & 0xFFFF00) | clamp(v, 0, 255)); }
+            case F_A -> { this.a = Math.round(clamp(v, 0, 100) / 100f * 255f); changed(); }
          }
       } catch (NumberFormatException ignored) {
       }
@@ -315,44 +597,30 @@ public final class TurtColorPicker {
 
    private void setRgbKeepAlpha(int rgb) {
       float[] hsb = Color.RGBtoHSB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, null);
-      this.h = hsb[0]; this.s = hsb[1]; this.b = hsb[2];
+      // keep the hue when picking a grey, so the square doesn't jump to red
+      if (hsb[1] > 0.001f) this.h = hsb[0];
+      this.s = hsb[1]; this.b = hsb[2];
       changed();
    }
 
    private void updateSV(double mx, double my) {
-      this.s = clamp01((float) (mx - this.svX) / this.svW);
-      this.b = 1f - clamp01((float) (my - this.svY) / this.svH);
+      this.s = clamp01((float) (mx - svX) / svW);
+      this.b = 1f - clamp01((float) (my - svY) / svH);
       changed();
    }
-   private void updateHue(double my) { this.h = clamp01((float) (my - this.svY) / this.svH); changed(); }
-   private void updateAlpha(double mx) { this.a = Math.round(clamp01((float) (mx - this.alphaX) / this.alphaW) * 255f); changed(); }
+   private void updateHue(double mx) { this.h = Math.min(0.999f, clamp01((float) (mx - hueX) / hueW)); changed(); }
+   private void updateAlpha(double mx) { this.a = Math.round(clamp01((float) (mx - alphaX) / alphaW) * 255f); changed(); }
 
-   private static int clamp255(String s) { return clamp(Integer.parseInt(s), 0, 255); }
    private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
    private static float clamp01(float v) { return Math.max(0f, Math.min(1f, v)); }
-   private static boolean in(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
+   private static boolean in(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
 
-   private void drawRing(class_332 ctx, int cx, int cy, int rr) {
-      TurtUIUtils.drawRoundedBorder(ctx, cx - rr - 1, cy - rr - 1, (rr + 1) * 2, (rr + 1) * 2, rr + 1, new Color(0, 0, 0, 160));
-      TurtUIUtils.drawRoundedBorder(ctx, cx - rr, cy - rr, rr * 2, rr * 2, rr, Color.WHITE);
-   }
-   private void drawMarkerH(class_332 ctx, int barX, int y, int barW) {
-      ctx.method_25294(barX - 2, y - 1, barX + barW + 2, y + 1, -1);
-      ctx.method_25294(barX - 2, y - 2, barX + barW + 2, y - 1, 0xA0000000);
-      ctx.method_25294(barX - 2, y + 1, barX + barW + 2, y + 2, 0xA0000000);
-   }
-   private void drawMarkerV(class_332 ctx, int x, int barY, int barH) {
-      ctx.method_25294(x - 1, barY - 2, x + 1, barY + barH + 2, -1);
-      ctx.method_25294(x - 2, barY - 2, x - 1, barY + barH + 2, 0xA0000000);
-      ctx.method_25294(x + 1, barY - 2, x + 2, barY + barH + 2, 0xA0000000);
-   }
-   private void drawChecker(class_332 ctx, int x, int y, int w, int h) {
+   private static void drawChecker(class_332 ctx, int x, int y, int w, int h) {
       int cell = 4;
       for (int yy = 0; yy < h; yy += cell) {
          for (int xx = 0; xx < w; xx += cell) {
             boolean dark = ((xx / cell) + (yy / cell)) % 2 == 0;
-            ctx.method_25294(x + xx, y + yy, Math.min(x + xx + cell, x + w), Math.min(y + yy + cell, y + h),
-               dark ? 0xFF808080 : 0xFFC0C0C0);
+            ctx.method_25294(x + xx, y + yy, Math.min(x + xx + cell, x + w), Math.min(y + yy + cell, y + h), dark ? 0xFF3A3F48 : 0xFF5A606B);
          }
       }
    }

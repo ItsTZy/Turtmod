@@ -6,6 +6,6 @@ import net.minecraft.class_437;
 
 public final class ModMenuIntegration implements ModMenuApi {
    public ConfigScreenFactory<class_437> getModConfigScreenFactory() {
-      return TurtModMainMenuScreen::new;
+      return com.turtmod.ui.menu.TurtMenuScreen::new;
    }
 }

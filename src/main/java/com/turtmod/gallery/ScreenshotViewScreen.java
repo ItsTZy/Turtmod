@@ -89,18 +89,20 @@ public class ScreenshotViewScreen extends class_437 {
    private void rebuildButtons() {
       this.buttons.clear();
       TurtUITheme btnTheme = new TurtUITheme(BTN_BG, PANEL_BORDER, TEXT_MAIN, BTN_HOVER, ACCENT_PINK);
-      int btnW = 70;
-      int btnGap = 7;
+      int btnGap = 5;
+      // shrink to the window; below ~44 px wide the buttons show only their icons
+      int btnW = Math.max(22, Math.min(70, (this.field_22789 - 16 - btnGap * 6) / 7));
+      boolean iconsOnly = btnW < 44;
       int rowY = this.field_22790 - 28;
       int totalW = btnW * 7 + btnGap * 6;
       int startX = this.field_22789 / 2 - totalW / 2;
-      this.buttons.add(icon(new TurtUIButton(startX, rowY, btnW, 20, "Prev", btnTheme, this::previousScreenshot), com.turtmod.ui.TurtIcons.arrowBack()));
-      this.buttons.add(icon(new TurtUIButton(startX + btnW + btnGap, rowY, btnW, 20, "Next", btnTheme, this::nextScreenshot), com.turtmod.ui.TurtIcons.arrowFwd()));
-      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 2, rowY, btnW, 20, "Edit", btnTheme, this::editCurrent), com.turtmod.ui.TurtIcons.pencil()));
-      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 3, rowY, btnW, 20, "Copy", btnTheme, this::copyCurrent), com.turtmod.ui.TurtIcons.copy()));
-      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 4, rowY, btnW, 20, "Open", btnTheme, this::openCurrent), com.turtmod.ui.TurtIcons.export()));
-      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 5, rowY, btnW, 20, "Folder", btnTheme, this::openFolder), com.turtmod.ui.TurtIcons.folder()));
-      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 6, rowY, btnW, 20, "Delete", btnTheme, this::deleteCurrent), com.turtmod.ui.TurtIcons.trash()));
+      this.buttons.add(icon(new TurtUIButton(startX, rowY, btnW, 20, iconsOnly ? "" : "Prev", btnTheme, this::previousScreenshot), com.turtmod.ui.TurtIcons.arrowBack()));
+      this.buttons.add(icon(new TurtUIButton(startX + btnW + btnGap, rowY, btnW, 20, iconsOnly ? "" : "Next", btnTheme, this::nextScreenshot), com.turtmod.ui.TurtIcons.arrowFwd()));
+      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 2, rowY, btnW, 20, iconsOnly ? "" : "Edit", btnTheme, this::editCurrent), com.turtmod.ui.TurtIcons.pencil()));
+      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 3, rowY, btnW, 20, iconsOnly ? "" : "Copy", btnTheme, this::copyCurrent), com.turtmod.ui.TurtIcons.copy()));
+      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 4, rowY, btnW, 20, iconsOnly ? "" : "Open", btnTheme, this::openCurrent), com.turtmod.ui.TurtIcons.export()));
+      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 5, rowY, btnW, 20, iconsOnly ? "" : "Folder", btnTheme, this::openFolder), com.turtmod.ui.TurtIcons.folder()));
+      this.buttons.add(icon(new TurtUIButton(startX + (btnW + btnGap) * 6, rowY, btnW, 20, iconsOnly ? "" : "Delete", btnTheme, this::deleteCurrent), com.turtmod.ui.TurtIcons.trash()));
       this.buttons.add(icon(new TurtUIButton(this.field_22789 - 68, 10, 58, 20, "Back", btnTheme, this::method_25419), com.turtmod.ui.TurtIcons.arrowBack()));
       this.buttons.add(icon(new TurtUIButton(10, this.field_22790 / 2 - 10, 28, 20, "", btnTheme, this::previousScreenshot), com.turtmod.ui.TurtIcons.arrowBack()));
       this.buttons.add(icon(new TurtUIButton(this.field_22789 - 38, this.field_22790 / 2 - 10, 28, 20, "", btnTheme, this::nextScreenshot), com.turtmod.ui.TurtIcons.arrowFwd()));
@@ -152,33 +154,51 @@ public class ScreenshotViewScreen extends class_437 {
          this.errorMessage = "No screenshot available.";
          return;
       }
-      try (FileInputStream input = new FileInputStream(file)) {
-         class_1011 image = class_1011.method_4309(input);
-         if (image == null) {
-            this.errorMessage = "Could not load screenshot.";
-            return;
+      // decode + downscale off the game thread (Prev/Next used to hitch); only the newest request wins
+      final int gen = ++this.loadGen;
+      final class_310 mc = class_310.method_1551();
+      com.turtmod.utils.TurtAsync.IO.execute(() -> {
+         class_1011 image = null, upload = null;
+         int w0 = 0, h0 = 0;
+         try (FileInputStream input = new FileInputStream(file)) {
+            image = class_1011.method_4309(input);
+            if (image != null) {
+               w0 = image.method_4307();
+               h0 = image.method_4323();
+               upload = this.downscaleToFit(image);
+               if (upload != image) image.close();
+            }
+         } catch (Throwable t) {
+            if (image != null) image.close();
+            image = null;
+            upload = null;
          }
-         // Keep the original resolution for the on-screen fit/zoom math and the "WxH" label.
-         this.imageWidth = image.method_4307();
-         this.imageHeight = image.method_4323();
-         // Downscale huge screenshots so we never upload (or hold) a texture larger than what the
-         // window can actually show. This removes the per-press decode/upload stall as well.
-         class_1011 upload = this.downscaleToFit(image);
-         this.texW = upload.method_4307();
-         this.texH = upload.method_4323();
-         this.textureId = VIEW_TEX;
-         // Same stable id every time -> the previous texture is replaced and disposed, no leak.
-         class_310.method_1551().method_1531().method_4616(this.textureId, new class_1043(() -> "turtmod:viewer/current", upload));
-         if (upload != image) {
-            image.close();   // the downscaled copy owns the GPU texture; free the full-res source
-         }
-         if (resetView) {
-            this.pendingViewReset = true;
-         }
-      } catch (Throwable var8) {
-         this.errorMessage = "Could not load screenshot.";
-      }
+         final int fw = w0, fh = h0;
+         final class_1011 done = upload;
+         mc.execute(() -> {
+            if (gen != this.loadGen) {   // a newer image was requested meanwhile
+               if (done != null) done.close();
+               return;
+            }
+            if (done == null) {
+               this.errorMessage = "Could not load screenshot.";
+               return;
+            }
+            this.imageWidth = fw;
+            this.imageHeight = fh;
+            this.texW = done.method_4307();
+            this.texH = done.method_4323();
+            this.textureId = VIEW_TEX;
+            // Same stable id every time -> the previous texture is replaced and disposed, no leak.
+            mc.method_1531().method_4616(this.textureId, new class_1043(() -> "turtmod:viewer/current", done));
+            if (resetView) {
+               this.pendingViewReset = true;
+            }
+         });
+      });
    }
+
+   private int loadGen;
 
    /** Nearest-neighbour downscale so the longest side fits the framebuffer; returns the source untouched if already small. */
    private class_1011 downscaleToFit(class_1011 src) {
@@ -282,7 +302,11 @@ public class ScreenshotViewScreen extends class_437 {
       if (f == null) {
          this.setStatus("No screenshot selected.");
       } else {
-         this.setStatus(ImageClipboardUtils.copyImageToClipboard(f) ? "Copied to clipboard." : "Copy failed.");
+         this.setStatus("Copying...");
+         com.turtmod.utils.TurtAsync.IO.execute(() -> {
+            boolean ok = ImageClipboardUtils.copyImageToClipboard(f);
+            net.minecraft.class_310.method_1551().execute(() -> this.setStatus(ok ? "Copied to clipboard." : "Copy failed."));
+         });
       }
    }
 
@@ -431,6 +455,7 @@ public class ScreenshotViewScreen extends class_437 {
 
    public boolean method_25401(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
       if (this.textureId != null && this.imageWidth > 0 && this.imageHeight > 0) {
+         float before = this.zoom;
          if (verticalAmount > (double)0.0F) {
             this.zoom *= 1.15F;
          } else if (verticalAmount < (double)0.0F) {
@@ -438,6 +463,11 @@ public class ScreenshotViewScreen extends class_437 {
          }
 
          this.zoom = Math.max(this.fitScale * 0.75F, Math.min(8.0F, this.zoom));
+         // keep the spot under the cursor in place (zoom toward the mouse)
+         double mxc = mouseX - (this.imageAreaX + this.imageAreaWidth / 2.0), myc = mouseY - (this.imageAreaY + this.imageAreaHeight / 2.0);
+         double k = this.zoom / before;
+         this.panX = (this.panX - mxc) * k + mxc;
+         this.panY = (this.panY - myc) * k + myc;
          this.clampPan();
          return true;
       } else {
@@ -513,5 +543,17 @@ public class ScreenshotViewScreen extends class_437 {
       }
 
       super.method_25394(context, mouseX, mouseY, delta);
+   }
+
+   @Override
+   public void method_25432() {
+      if (this.textureId != null) {
+         try {
+            class_310.method_1551().method_1531().method_4615(this.textureId);
+         } catch (Throwable ignored) {
+         }
+         this.textureId = null;
+      }
+      super.method_25432();
    }
 }

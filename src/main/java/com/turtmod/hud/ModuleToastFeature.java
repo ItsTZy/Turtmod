@@ -40,6 +40,23 @@ public final class ModuleToastFeature {
       }
    }
 
+   /**
+    * Feedback for something the player did with a key: a toast when Module Toasts is on, otherwise a short
+    * action-bar line, so a key press is never silent.
+    */
+   public static void notifyKey(String label, boolean on) {
+      com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      if (c != null && c.hud.moduleToasts) {
+         notify(label, on);
+         return;
+      }
+      net.minecraft.class_310 mc = net.minecraft.class_310.method_1551();
+      if (mc != null && mc.field_1724 != null) {
+         mc.field_1724.method_7353(net.minecraft.class_2561.method_43470(label + " ").method_10852(
+            net.minecraft.class_2561.method_43470(on ? "ON" : "OFF").method_27692(on ? net.minecraft.class_124.field_1060 : net.minecraft.class_124.field_1061)), true);
+      }
+   }
+
    /** Enqueue a toast for a module that just toggled. Re-toggling the same module refreshes its card. */
    public static void notify(String label, boolean on) {
       if (label == null || label.isEmpty()) {
@@ -111,7 +128,7 @@ public final class ModuleToastFeature {
             break;   // older toasts stay queued but off-screen
          }
          int labelW = tr.method_1727(t.label);
-         int w = 10 + labelW + 12 + pillW + 6;
+         int w = 8 + 18 + labelW + 12 + pillW + 8;
 
          float alpha = 1f, slideX = 0f;
          float slideSpan = w + margin + 20;
@@ -124,31 +141,33 @@ public final class ModuleToastFeature {
             alpha = 1f - p;
             slideX = p * slideSpan * (right ? 1 : -1);
          }
-         int a = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
 
+         slideX = com.turtmod.ui.Motion.slide(slideX);   // Reduced Motion: fade only
          int x = (right ? sw - margin - w : margin) + Math.round(slideX) + cfg.hud.moduleToastOffsetX;
          int y = (top ? margin + slot * (h + gap) : sh - margin - h - slot * (h + gap)) + cfg.hud.moduleToastOffsetY;
 
-         Color accent = Palette.GREEN;
-         // Clean glass card: one translucent fill + one crisp hairline border. No inner gradient, no
-         // left bar — those layered translucent passes were what read as "blurry".
-         TurtUIUtils.drawRoundedRect(ctx, x, y, w, h, 4, fade(new Color(11, 13, 20, 190), a));
-         TurtUIUtils.drawRoundedBorder(ctx, x, y, w, h, 4, fade(new Color(255, 255, 255, 28), a));
-         // Label: accent when on, muted when off — same rule the module rows use. Shadow keeps it crisp
-         // over whatever gameplay shows through.
-         TurtUIUtils.drawText(ctx, tr, t.label, x + 8, y + (h - 8) / 2,
-            fade(t.on ? accent : Palette.TEXT_MUTED, a), false, true, false);
-         // Sliding pill toggle with knob.
-         int px = x + w - pillW - 6, py = y + (h - pillH) / 2, r = pillH / 2;
-         TurtUIUtils.drawRoundedRect(ctx, px, py, pillW, pillH, r, fade(new Color(0x66262626, true), a));
-         TurtUIUtils.drawRoundedBorder(ctx, px, py, pillW, pillH, r, fade(new Color(255, 255, 255, 20), a));
-         if (t.on) {
-            TurtUIUtils.drawRoundedRect(ctx, px, py, pillW, pillH, r, fade(accent, a));
+         // menu-style card: icon, name, and a switch sliding to its new state
+         com.turtmod.ui.menu.Paint.round(ctx, x, y, w, h, 6, com.turtmod.ui.menu.Paint.alpha(0xF0121519, alpha));
+         com.turtmod.ui.menu.Paint.round(ctx, x + 1, y + 1, 2, h - 2, 1, com.turtmod.ui.menu.Paint.alpha(t.on ? com.turtmod.ui.menu.TurtMenuScreen.ACCENT : com.turtmod.ui.menu.TurtMenuScreen.TRACK_OFF, alpha));
+         if (alpha > 0.9f) {
+            net.minecraft.class_1799 icon = com.turtmod.ui.TurtModuleIcons.forModule(t.label);
+            if (icon != null && !icon.method_7960()) {
+               ctx.method_51448().pushMatrix();
+               ctx.method_51448().translate(x + 7, y + (h - 12) / 2f);
+               ctx.method_51448().scale(0.75f, 0.75f);
+               ctx.method_51427(icon, 0, 0);
+               ctx.method_51448().popMatrix();
+            }
          }
-         int knob = pillH - 4;
-         int travel = pillW - knob - 4;
-         int kx = px + 2 + (t.on ? travel : 0);
-         TurtUIUtils.drawRoundedRect(ctx, kx, py + 2, knob, knob, knob / 2, fade(new Color(250, 250, 250, 255), a));
+         com.turtmod.ui.menu.Paint.text(ctx, tr, t.label, x + 26, y + (h - 8) / 2f,
+            com.turtmod.ui.menu.Paint.alpha(com.turtmod.ui.menu.TurtMenuScreen.TEXT, alpha));
+         float sp = Math.min(1f, life / (float) ENTER_MS);            // the knob slides as the toast arrives
+         float pos = t.on ? sp : 1f - sp;
+         int px = x + w - pillW - 8, py = y + (h - pillH) / 2;
+         int track = com.turtmod.ui.menu.Paint.mix(com.turtmod.ui.menu.TurtMenuScreen.TRACK_OFF, com.turtmod.ui.menu.TurtMenuScreen.ACCENT, pos);
+         com.turtmod.ui.menu.Paint.round(ctx, px, py, pillW, pillH, pillH / 2f, com.turtmod.ui.menu.Paint.alpha(track, alpha));
+         float knob = pillH - 2;
+         com.turtmod.ui.menu.Paint.round(ctx, px + 1 + (pillW - knob - 2) * pos, py + 1, knob, knob, knob / 2f, com.turtmod.ui.menu.Paint.alpha(0xFFFFFFFF, alpha));
 
          slot++;
       }

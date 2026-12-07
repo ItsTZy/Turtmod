@@ -31,7 +31,7 @@ public class SkinPreviewButton extends class_4185.class_12231 {
    private long lastFrameNs = System.nanoTime();   // for time-based idle spin
 
    public SkinPreviewButton(int x, int y, int w, int h, class_4185.class_4241 onPress) {
-      super(x, y, w, h, class_2561.method_43470("  Skin Changer"), onPress, field_40754);
+      super(x, y, w, h, class_2561.method_43470("   Skins"), onPress, field_40754);
    }
 
    @Override
@@ -138,7 +138,10 @@ public class SkinPreviewButton extends class_4185.class_12231 {
          }
       }
       try {
-         class_8685 s = mc.method_1582().method_73544(mc.method_53462(), false).get();
+         if (turtmod$skinSupplier == null) {
+            turtmod$skinSupplier = mc.method_1582().method_73544(mc.method_53462(), false);
+         }
+         class_8685 s = turtmod$skinSupplier.get();
          if (s != null) return s;
       } catch (Exception ignored) {
       }
@@ -180,4 +183,7 @@ public class SkinPreviewButton extends class_4185.class_12231 {
       Vector3f pos = new Vector3f(0.0f, state.field_53330 / 2.0f + 0.0625f, 0.0f);
       ctx.method_70856(state, scale, pos, baseRot, tilt, x1, y1, x2, y2);
    }
+
+   /** Skin lookup reused across frames (it used to be re-requested every frame). */
+   private static java.util.function.Supplier<class_8685> turtmod$skinSupplier;
 }

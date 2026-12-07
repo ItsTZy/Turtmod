@@ -48,6 +48,7 @@ public final class ShieldTracker {
    private static void disable(UUID playerId) {
       if (playerId != null) {
          cooldownManager.setCooldown(playerId, DISABLE_TICKS);
+         com.turtmod.visual.PixelCrosshair.onShieldDisabled(playerId);
       }
    }
 
@@ -200,9 +201,10 @@ public final class ShieldTracker {
          if (isHoldingUsableShield(player) && player.method_6115()) {
             shieldUseTicks.put(id, shieldUseTicks.getOrDefault(id, 0) + 1);
          } else {
-            shieldUseTicks.put(id, 0);
+            shieldUseTicks.remove(id);   // 0 = not blocking: drop it so the map never grows on big servers
          }
       }
+      if (shieldUseTicks.size() > 512) shieldUseTicks.clear();   // left-over players (left the server / other world)
 
       if (client.field_1724 != null && client.field_1724.method_7357().method_7904(SHIELD_STACK)) {
          localShieldCooldownTicks++;

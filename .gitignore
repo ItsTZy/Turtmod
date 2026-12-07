@@ -78,3 +78,11 @@ New folder/
 # local build artifacts / temp
 LICENSE.tmp
 *.hprof
+
+# local media / backups at repo root
+/*.mp4
+/*.JPG
+/*.jpg
+/*.bak*
+/gradle.properties.bak-*
+/disc_new.before-*.md

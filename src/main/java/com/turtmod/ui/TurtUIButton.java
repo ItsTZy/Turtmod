@@ -55,25 +55,14 @@ public class TurtUIButton {
          context.method_51448().translate(-cx, -cy);
       }
 
-      // Smoothly interpolate every colour by the eased glow so hover doesn't snap.
-      Color bg = mix(this.theme.background(), this.theme.hovered(), glow);
-      Color border = mix(this.theme.border(), this.theme.highlighted(), glow);
-      Color text = mix(this.theme.text(), new Color(16777215), glow);
-
-      // Clean: rounded fill + eased hover wash, no expanding ring glow.
-      int radius = 4;
-      TurtUIUtils.drawRoundedRect(context, this.x, this.y, this.width, this.height, radius, bg);
-      // Lunar-style: a faint accent wash + glassy top highlight that brighten on hover.
-      Color acc = this.theme.highlighted();
-      int washA = (int)(34f * glow);
-      if (washA > 0) {
-         TurtUIUtils.drawRoundedRect(context, this.x, this.y, this.width, this.height, radius,
-            new Color(acc.getRed(), acc.getGreen(), acc.getBlue(), washA));
+      // menu style (same as the TurtMod menu buttons): dark surface, lighter on hover, soft accent edge
+      int fillC = com.turtmod.ui.menu.Paint.mix(com.turtmod.ui.menu.TurtMenuScreen.SURFACE, com.turtmod.ui.menu.TurtMenuScreen.SURFACE_2, glow);
+      if (glow > 0.02f) {
+         com.turtmod.ui.kit.PixelBox.round(context, this.x - 0.5f, this.y - 0.5f, this.width + 1, this.height + 1, 4.5f,
+            com.turtmod.ui.menu.Paint.alpha(com.turtmod.ui.menu.TurtMenuScreen.ACCENT, 0.55f * glow));
       }
-      // Glass top highlight, inset to the corner radius so it sits inside the rounded corners.
-      int hiA = (int)(38f + 46f * glow);
-      context.method_25294(this.x + radius, this.y + 1, this.x + this.width - radius, this.y + 2, (hiA << 24) | 0xFFFFFF);
-      TurtUIUtils.drawRoundedBorder(context, this.x, this.y, this.width, this.height, radius, border);
+      com.turtmod.ui.kit.PixelBox.round(context, this.x, this.y, this.width, this.height, 4, fillC);
+      Color text = new Color(com.turtmod.ui.menu.Paint.mix(0xFFC9D0DA, 0xFFFFFFFF, glow), true);
 
       int textWidth = textRenderer.method_1727(this.label);
       int textY = this.y + (this.height - 8) / 2;

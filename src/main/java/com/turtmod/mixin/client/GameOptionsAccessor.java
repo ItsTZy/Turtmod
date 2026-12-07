@@ -14,4 +14,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface GameOptionsAccessor {
    @Accessor("field_21333")
    class_7172<Boolean> turtmod$getToggleSprint();
+
+   /** field_21332 = the "toggleSneak" control setting (Sprint Fix). */
+   @Accessor("field_21332")
+   class_7172<Boolean> turtmod$getToggleSneak();
 }

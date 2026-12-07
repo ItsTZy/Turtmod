@@ -30,7 +30,6 @@ public abstract class HitColorMixin implements OverlayReloadListener {
    @Inject(method = {"<init>"}, at = {@At("TAIL")}, require = 0)
    private void turtmod$initOverlay(CallbackInfo ci) {
       turtmod$instance = (class_4608)(Object)this;
-      TurtLogger.info("[turtmod] HitColorMixin <init> fired");
       this.turtmod$ensureRegistered();
       this.turtmod$reloadOverlay();
    }
@@ -67,17 +66,27 @@ public abstract class HitColorMixin implements OverlayReloadListener {
 
       // Respect the feature's own on/off switch: when Hit Color is disabled, leave the shared overlay
       // texture as vanilla so nothing else that samples it (e.g. the TNT/minecart white flash) is touched.
-      if (!this.hitColorConfig.enabled) {
+      class_1011 nativeImage = this.field_21013 != null ? this.field_21013.method_4525() : null;
+      TurtModConfig master = TurtModClient.getConfig();
+      boolean active = this.hitColorConfig.enabled && master != null && master.misc.enabled;
+      if (!active) {
+         // Put vanilla's red hurt overlay back (values verified from the 1.21.11 class_4608 constructor).
+         if (nativeImage != null) {
+            for (int i = 0; i < 8; ++i) {
+               for (int j = 0; j < 16; ++j) {
+                  nativeImage.method_61941(j, i, -1291911168);
+               }
+            }
+            this.field_21013.method_4524();
+         }
          return;
       }
 
-      class_1011 nativeImage = this.field_21013 != null ? this.field_21013.method_4525() : null;
       if (nativeImage == null) {
          TurtLogger.info("[turtmod] HitColor reload skipped: nativeImage=null (texture=" + (this.field_21013 != null) + ")");
          return;
       }
 
-      TurtLogger.info("[turtmod] HitColor reload: writing tint color=" + Integer.toHexString(this.hitColorConfig.getTintColor()));
       int color = this.hitColorConfig.getTintColor();
       int alpha = color >> 24 & 255;
       int red = color >> 16 & 255;

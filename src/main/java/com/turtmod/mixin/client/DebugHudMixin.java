@@ -36,9 +36,13 @@ public abstract class DebugHudMixin {
    private void turtmod$cleanF3Text(class_340 self, class_332 ctx, List<String> lines, boolean left, Operation<Void> original) {
       TurtModConfig config = TurtModClient.getConfig();
       if (turtmod$cleanActive(config)) {
-         if (left) {   // draw our compact text once, on the left column's call; skip both vanilla columns
-            CleanF3Feature.render(ctx, this.field_2079, config);
+         // keep vanilla's lines (every F3 entry, other mods' too) for "All Vanilla Lines"; draw once both are known
+         if (left) {
+            CleanF3Feature.vanillaLeft = lines;
+            return;
          }
+         CleanF3Feature.vanillaRight = lines;
+         CleanF3Feature.render(ctx, this.field_2079, config);
          return;
       }
       original.call(self, ctx, lines, left);

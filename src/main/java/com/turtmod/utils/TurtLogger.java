@@ -36,7 +36,7 @@ public class TurtLogger {
       LOGGER.info(message);
    }
 
-   private static void log(LogLevel level, String message) {
+   private static synchronized void log(LogLevel level, String message) {
       logs.add(new LogEntry(level, message, System.currentTimeMillis()));
 
       while(logs.size() > 100) {
@@ -45,11 +45,11 @@ public class TurtLogger {
 
    }
 
-   public static List<LogEntry> getRecentLogs() {
-      return Collections.unmodifiableList(logs);
+   public static synchronized List<LogEntry> getRecentLogs() {
+      return List.copyOf(logs);
    }
 
-   public static void clearLogs() {
+   public static synchronized void clearLogs() {
       logs.clear();
    }
 

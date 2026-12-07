@@ -36,7 +36,7 @@ public final class CommandKeysFeature {
    private static final int[] CYCLE_INDEX = new int[SLOTS];
    private static final boolean[] REPEAT_ACTIVE = new boolean[SLOTS];
    // Min spacing between loops in REPEAT mode so a zero-delay macro doesn't spam every tick.
-   private static final int REPEAT_MIN_GAP = 10;
+   private static final int REPEAT_MIN_GAP = 40;   // 2 s: faster loops get players kicked for spam
 
    /** Called when a slot's keybind is pressed. */
    public static void trigger(class_310 client, TurtModConfig config, int slot) {
@@ -44,7 +44,7 @@ public final class CommandKeysFeature {
          return;
       }
       TurtModConfig.CommandKey key = macro(config, slot);
-      if (key == null) {
+      if (key == null || !key.enabled) {
          return;
       }
       List<TurtModConfig.CmdMsg> msgs = nonEmpty(key.messages);
@@ -122,6 +122,9 @@ public final class CommandKeysFeature {
       if (t.isEmpty()) {
          return;
       }
+      if (t.length() > 256) {
+         t = t.substring(0, 256);   // vanilla chat/command limit; longer messages get the player kicked
+      }
       if (typeInChat) {
          // Open the chat box pre-filled with the text instead of sending it.
          client.method_1507(new class_408(t, false));
@@ -168,5 +171,11 @@ public final class CommandKeysFeature {
          }
       }
       return false;
+   }
+
+   /** Stops every repeating macro and drops queued messages (called on disconnect). */
+   public static void stopAll() {
+      java.util.Arrays.fill(REPEAT_ACTIVE, false);
+      PENDING.clear();
    }
 }

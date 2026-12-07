@@ -37,15 +37,18 @@ public abstract class ShieldGuiAnimateMixin {
    @Final
    private Map<Object, Object> field_59913;
 
+   @org.spongepowered.asm.mixin.Unique
+   private static final java.util.Map<Object, Boolean> TURTMOD_IS_SHIELD = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
    @Inject(method = "method_71055", at = @At("HEAD"))
    private void turtmod$animateGuiShields(MutableBoolean hasOversized, int x, int y, MutableBoolean flag, class_4587 matrices, class_11245 itemElement, CallbackInfo ci) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config == null || !config.misc.enabled || !config.visual.shieldStatusRecolor) {
+      if (config == null || !config.misc.enabled || !config.visual.shieldTweaksEnabled || !config.visual.shieldStatusRecolor) {
          return;
       }
       class_11540 itemRenderState = itemElement.method_72121();
       Object key = itemRenderState.method_72239();
-      if (key == null || !key.toString().contains("shield")) {
+      if (key == null || !TURTMOD_IS_SHIELD.computeIfAbsent(key, k -> k.toString().contains("shield"))) {   // toString once per key
          return;
       }
       Object renderedItem = this.field_59913.get(key);

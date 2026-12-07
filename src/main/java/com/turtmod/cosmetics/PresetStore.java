@@ -30,6 +30,14 @@ public final class PresetStore {
          List<SkinPreset> list = GSON.fromJson(json, new TypeToken<List<SkinPreset>>() {}.getType());
          return list != null ? list : new ArrayList<>();
       } catch (Exception e) {
+         // Don't let the next save() overwrite the user's presets: keep a copy of the unreadable file.
+         try {
+            Path f = file();
+            if (Files.exists(f)) {
+               Files.copy(f, f.resolveSibling("skin_presets-broken-" + System.currentTimeMillis() + ".json"));
+            }
+         } catch (Exception ignored) {
+         }
          return new ArrayList<>();
       }
    }
@@ -38,7 +46,9 @@ public final class PresetStore {
       try {
          Path f = file();
          Files.createDirectories(f.getParent());
-         Files.writeString(f, GSON.toJson(presets));
+         Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
+         Files.writeString(tmp, GSON.toJson(presets));
+         Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
       } catch (Exception ignored) {
       }
    }

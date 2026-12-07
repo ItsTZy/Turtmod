@@ -67,23 +67,14 @@ public abstract class EquipmentLayerRendererMixin implements OverlayRendered {
       return turtmod$maybeSwap(original.call(id), id, false);
    }
 
+   // Trims on 1.21.11: class_4722.method_48480(boolean decal) (javap-verified) -> layer on the armor_trims atlas (class_4722.field_42071)
    @WrapOperation(
       method = {"method_64078"},
-      at = @At(value = "INVOKE", target = "Lnet/minecraft/class_12249;method_75964(Lnet/minecraft/class_2960;)Lnet/minecraft/class_1921;"),
+      at = @At(value = "INVOKE", target = "Lnet/minecraft/class_4722;method_48480(Z)Lnet/minecraft/class_1921;"),
       require = 0
    )
-   private class_1921 turtmod$swapArmor64(class_2960 id, Operation<class_1921> original) {
-      return turtmod$maybeSwap(original.call(id), id, false);
-   }
-
-   // method_75973 = armor_decal_cutout_no_cull (trim)
-   @WrapOperation(
-      method = {"method_64078"},
-      at = @At(value = "INVOKE", target = "Lnet/minecraft/class_12249;method_75973(Lnet/minecraft/class_2960;)Lnet/minecraft/class_1921;"),
-      require = 0
-   )
-   private class_1921 turtmod$swapTrim(class_2960 id, Operation<class_1921> original) {
-      return turtmod$maybeSwap(original.call(id), id, true);
+   private class_1921 turtmod$swapTrim(boolean decal, Operation<class_1921> original) {
+      return turtmod$maybeSwap(original.call(decal), net.minecraft.class_4722.field_42071, true);
    }
 
    @Unique

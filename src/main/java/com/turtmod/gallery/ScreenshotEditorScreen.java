@@ -496,7 +496,11 @@ public class ScreenshotEditorScreen extends class_437 {
       if (img == null) {
          return;
       }
-      this.setStatus(EditorRasterizer.copyToClipboard(img) ? "Copied to clipboard." : "Copy failed.");
+      this.setStatus("Copying...");
+      com.turtmod.utils.TurtAsync.IO.execute(() -> {
+         boolean ok = EditorRasterizer.copyToClipboard(img);
+         net.minecraft.class_310.method_1551().execute(() -> this.setStatus(ok ? "Copied to clipboard." : "Copy failed."));
+      });
    }
 
    // ── Input ──
@@ -935,7 +939,7 @@ public class ScreenshotEditorScreen extends class_437 {
 
       // Info line.
       String info = this.imageWidth + "×" + this.imageHeight
-         + (this.isCropped() ? "  ✂ " + this.crop[2] + "×" + this.crop[3] : "")
+         + (this.isCropped() ? "  crop " + this.crop[2] + "×" + this.crop[3] : "")
          + "  " + Math.round(this.zoom / Math.max(0.001f, this.fitScale) * 100) + "%";
       ctx.method_51433(this.field_22793, info, this.canvasX, this.canvasY + this.canvasH + 6, 0xFF8A9199, false);
       ctx.method_51433(this.field_22793, "Right-drag pans · scroll zooms", this.canvasX + 220, this.canvasY + this.canvasH + 6, 0xFF6C7278, false);
@@ -1335,5 +1339,23 @@ public class ScreenshotEditorScreen extends class_437 {
          default -> {
          }
       }
+   }
+
+   @Override
+   public void method_25432() {
+      // Free the full-resolution image + overlay + draft textures (they leaked on every open before).
+      var tm = class_310.method_1551().method_1531();
+      for (class_2960 id : new class_2960[]{this.textureId, this.overlayId, this.draftId}) {
+         if (id != null) {
+            try {
+               tm.method_4615(id);
+            } catch (Throwable ignored) {
+            }
+         }
+      }
+      this.textureId = null;
+      this.overlayId = null;
+      this.draftId = null;
+      super.method_25432();
    }
 }

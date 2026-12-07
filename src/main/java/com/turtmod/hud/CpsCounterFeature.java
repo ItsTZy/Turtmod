@@ -17,8 +17,8 @@ public final class CpsCounterFeature {
 
    public static void render(class_332 context, class_310 client, TurtModConfig config) {
       if (client.field_1724 != null && config.misc.enabled && config.hud.cpsCounterHud) {
-         int x = HudEditorFeature.clampToScreenX(client, config.hud.cpsCounterX, getScaledWidth(config));
-         int y = HudEditorFeature.clampToScreenY(client, config.hud.cpsCounterY, getScaledHeight(config));
+         int x = HudEditorFeature.placeX(client, config.hud.cpsCounterX, getScaledWidth(config));
+         int y = HudEditorFeature.placeY(client, config.hud.cpsCounterY, getScaledHeight(config));
          drawAt(context, client, config, x, y);
       }
    }
@@ -27,6 +27,9 @@ public final class CpsCounterFeature {
    public static void renderPreview(class_332 context, class_310 client, TurtModConfig config, int x, int y) {
       drawAt(context, client, config, x, y);
    }
+
+   private static int peakCps;
+   private static long peakAt;
 
    private static void drawAt(class_332 context, class_310 client, TurtModConfig config, int x, int y) {
       {
@@ -40,6 +43,15 @@ public final class CpsCounterFeature {
             cpsText = String.valueOf(rightCps);
          } else {
             cpsText = String.valueOf(leftCps);
+         }
+         if (config.hud.cpsShowMax) {
+            int cur = Math.max(leftCps, rightCps);
+            long now = System.currentTimeMillis();
+            if (cur >= peakCps || now - peakAt > 5000L) {   // peak of the last few seconds
+               peakCps = cur;
+               peakAt = now;
+            }
+            cpsText = cpsText + " (" + peakCps + ")";
          }
 
          context.method_51448().pushMatrix();
@@ -77,8 +89,10 @@ public final class CpsCounterFeature {
             cpsText = String.valueOf(leftCps);
          }
 
+         if (config.hud.cpsShowMax) cpsText = cpsText + " (" + Math.max(peakCps, 20) + ")";   // room for the peak
          int textWidth = CustomThemeRenderer.textWidth(client.field_1772, cpsText, config);
-         return textWidth + 8 + 8;
+         float scale = CustomThemeRenderer.getHudScale(config, config.hud.cpsCounterScalePercent);
+         return Math.round((textWidth + 8) * scale) + 2;
       } else {
          return 40;
       }

@@ -27,7 +27,7 @@ public class AvatarRendererMixin {
    @Inject(method = "method_4210", at = @At("HEAD"), cancellable = true)
    private static void turtmod$forceShieldBlockPose(class_11890 avatar, class_1799 stack, class_1268 hand, CallbackInfoReturnable<class_572.class_573> cir) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config == null || !config.misc.enabled || !config.visual.shieldFixBlockingAnim) {
+      if (config == null || !config.misc.enabled || !config.visual.shieldTweaksEnabled || !config.visual.shieldFixBlockingAnim) {
          return;
       }
       class_310 mc = class_310.method_1551();

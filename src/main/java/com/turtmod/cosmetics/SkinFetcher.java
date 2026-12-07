@@ -22,7 +22,7 @@ public final class SkinFetcher {
    /** The player's skin PNG bytes, or null if the name doesn't exist or anything goes wrong. */
    public static byte[] fetchSkin(String username) {
       try {
-         HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+         HttpClient http = com.turtmod.utils.TurtAsync.HTTP;
 
          String idJson = get(http, NAME_URL + username.replaceAll("[^A-Za-z0-9_]", ""));
          if (idJson == null) {
@@ -54,7 +54,7 @@ public final class SkinFetcher {
          }
 
          HttpResponse<byte[]> png = http.send(
-            HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "TurtMod-SkinEditor").GET().build(),
+            HttpRequest.newBuilder(URI.create(url)).timeout(com.turtmod.utils.TurtAsync.REQUEST_TIMEOUT).header("User-Agent", "TurtMod-SkinEditor").GET().build(),
             HttpResponse.BodyHandlers.ofByteArray());
          return png.statusCode() / 100 == 2 ? png.body() : null;
       } catch (Exception e) {
@@ -64,7 +64,7 @@ public final class SkinFetcher {
 
    private static String get(HttpClient http, String url) throws Exception {
       HttpResponse<String> r = http.send(
-         HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "TurtMod-SkinEditor").GET().build(),
+         HttpRequest.newBuilder(URI.create(url)).timeout(com.turtmod.utils.TurtAsync.REQUEST_TIMEOUT).header("User-Agent", "TurtMod-SkinEditor").GET().build(),
          HttpResponse.BodyHandlers.ofString());
       return r.statusCode() / 100 == 2 ? r.body() : null;
    }

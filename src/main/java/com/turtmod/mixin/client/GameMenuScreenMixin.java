@@ -1,9 +1,6 @@
 package com.turtmod.mixin.client;
 
-import com.turtmod.config.TurtModMainMenuScreen;
-import com.turtmod.cosmetics.CosmeticsScreen;
 import com.turtmod.cosmetics.SkinPreviewButton;
-import com.turtmod.gallery.ScreenshotGalleryScreen;
 import com.turtmod.ui.TurtLogoButton;
 import net.minecraft.class_2561;
 import net.minecraft.class_4185;
@@ -27,13 +24,13 @@ public abstract class GameMenuScreenMixin extends class_437 {
    private void turtmod$addTurtModButton(CallbackInfo ci) {
       int x = this.field_22789 / 2 + 104;
       int y = this.field_22790 / 4 + 112;
-      this.method_37063(new TurtLogoButton(x, y, 20, 20, (button) -> this.field_22787.method_1507(new TurtModMainMenuScreen(this))));
+      this.method_37063(new TurtLogoButton(x, y, 20, 20, (button) -> this.field_22787.method_1507(new com.turtmod.ui.menu.TurtMenuScreen(this))));
       // Left of the vanilla button block: the screenshot gallery, with the labelled Skin Changer to its left.
       int col = this.field_22789 / 2 - 124;
       com.turtmod.config.TurtModConfig cfg = com.turtmod.TurtModClient.getConfig();
       if (cfg == null || cfg.hud.screenshotMenuButton) {
          this.method_37063(new com.turtmod.ui.TurtIconButton(col, y, 20, 20, com.turtmod.ui.TurtIcons.camera(),
-            (button) -> this.field_22787.method_1507(new ScreenshotGalleryScreen(this))));
+            (button) -> this.field_22787.method_1507(new com.turtmod.ui.menu.GalleryScreen(this))));
       }
       // Skin Changer: a wider labelled button to the LEFT of the gallery button, with a live skin preview above.
       if (cfg == null || cfg.hud.skinChangerMenuButton) {
@@ -45,7 +42,7 @@ public abstract class GameMenuScreenMixin extends class_437 {
             skinX = 4;
          }
          this.method_37063(new SkinPreviewButton(skinX, y, skinW, 20,
-            (button) -> this.field_22787.method_1507(new CosmeticsScreen(this))));
+            (button) -> this.field_22787.method_1507(new com.turtmod.ui.menu.SkinsScreen(this))));
       }
    }
 }

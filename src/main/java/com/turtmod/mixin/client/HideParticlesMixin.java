@@ -33,29 +33,73 @@ public class HideParticlesMixin {
    )
    private void turtmod$maybeSkipAdd(class_702 manager, class_703 particle,
                                      class_2394 effect, double x, double y, double z, double vx, double vy, double vz) {
-      if (turtmod$shouldHide(effect) || turtmod$shouldHideClearView(effect)) {
+      if (com.turtmod.utils.Hot.particlesAny && effect != null && (turtmod$flags(effect) & (F_HIDE | F_CLEAR)) != 0) {
          return;   // don't add to the render list → fully hidden (but method_3056 still returns the particle)
       }
       manager.method_3058(particle);
    }
 
-   @Inject(method = "method_3056", at = @At("RETURN"))
-   private void turtmod$fastDisappear(class_2394 effect, double x, double y, double z, double vx, double vy, double vz, CallbackInfoReturnable<class_703> cir) {
-      TurtModConfig cfg = TurtModClient.getConfig();
-      if (cfg == null || !cfg.misc.enabled || !cfg.misc.hideParticlesEnabled || !cfg.misc.particlesFast) {
-         return;
+   // ---- per particle TYPE answers, rebuilt only when the config changes (no registry lookups per spawn)
+   @org.spongepowered.asm.mixin.Unique private static final int F_HIDE = 1, F_CLEAR = 2, F_RECOLOR = 4, F_KNOWN = 8;
+   @org.spongepowered.asm.mixin.Unique private static final java.util.Map<Object, Integer> TURTMOD$FLAGS = new java.util.IdentityHashMap<>();
+   @org.spongepowered.asm.mixin.Unique private static int turtmod$flagsVersion = -1;
+
+   private static int turtmod$flags(class_2394 effect) {
+      Object type = effect.method_10295();
+      if (turtmod$flagsVersion != com.turtmod.utils.Hot.version) {
+         TURTMOD$FLAGS.clear();
+         turtmod$flagsVersion = com.turtmod.utils.Hot.version;
       }
-      class_703 created = cir.getReturnValue();
-      if (created != null && !turtmod$shouldHide(effect)) {
-         // Shorten this particle's lifetime to the configured % (slider) so it fades out quickly.
-         ParticleAgeAccessor acc = (ParticleAgeAccessor) (Object) created;
+      Integer f = TURTMOD$FLAGS.get(type);
+      if (f != null) return f;
+      int v = F_KNOWN;
+      if (turtmod$shouldHide(effect)) v |= F_HIDE;
+      if (turtmod$shouldHideClearView(effect)) v |= F_CLEAR;
+      TurtModConfig cfg = TurtModClient.getConfig();
+      if (cfg != null && cfg.misc.hideParticlesEnabled && cfg.misc.particleRecolor
+            && TURTMOD_RECOLOR.contains(cfg.misc.particleRecolorIds, class_7923.field_41180.method_10221(effect.method_10295()))) v |= F_RECOLOR;
+      TURTMOD$FLAGS.put(type, v);
+      return v;
+   }
+
+   /** Fast particles + recolor + totem pop size / lifetime, in ONE return hook (no callback object per particle). */
+   @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "method_3056", at = @At("RETURN"))
+   private class_703 turtmod$afterCreate(class_703 p, class_2394 effect) {
+      if (!com.turtmod.utils.Hot.particlesAny || p == null || effect == null) return p;
+      TurtModConfig cfg = TurtModClient.getConfig();
+      if (cfg == null) return p;
+      int fl = turtmod$flags(effect);
+      if (cfg.misc.hideParticlesEnabled && cfg.misc.particlesFast && (fl & F_HIDE) == 0) {
+         ParticleAgeAccessor acc = (ParticleAgeAccessor) (Object) p;
          int max = acc.turtmod$getMaxAge();
-         if (max > 0) {
-            int pct = Math.max(0, Math.min(100, cfg.misc.particleLifePercent));
-            acc.turtmod$setMaxAge(Math.max(0, Math.round((float) max * pct / 100.0F)));
+         if (max > 0) acc.turtmod$setMaxAge(Math.max(0, Math.round((float) max * Math.max(0, Math.min(100, cfg.misc.particleLifePercent)) / 100.0F)));
+      }
+      if (cfg.misc.hideParticlesEnabled && cfg.misc.particleSizePercent != 100 && (fl & F_HIDE) == 0) {
+         p.method_3087(Math.max(10, cfg.misc.particleSizePercent) / 100f);   // Particle Tweaks: size of every particle
+      }
+      if (cfg.visual.totemPopTweaks && effect.method_10295() == net.minecraft.class_2398.field_11220) {
+         if (cfg.visual.totemPopParticleSize != 100) p.method_3087(Math.max(5, cfg.visual.totemPopParticleSize) / 100f);
+         if (cfg.visual.totemPopParticleLife != 100) {
+            ParticleAgeAccessor acc = (ParticleAgeAccessor) (Object) p;
+            acc.turtmod$setMaxAge(Math.max(1, Math.round(acc.turtmod$getMaxAge() * cfg.visual.totemPopParticleLife / 100f)));
          }
       }
+      if ((fl & F_RECOLOR) != 0 && p instanceof net.minecraft.class_3940 quad) {
+         int rgb = switch (cfg.misc.particleRecolorMode) {
+            case ONE_COLOR -> cfg.misc.particleRecolorColor1;
+            case TWO_COLORS -> java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? cfg.misc.particleRecolorColor1 : cfg.misc.particleRecolorColor2;
+            case RAINBOW -> java.awt.Color.HSBtoRGB(java.util.concurrent.ThreadLocalRandom.current().nextFloat(), 0.8f, 1f);
+         };
+         quad.method_74305(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
+      }
+      return p;
    }
+
+   @org.spongepowered.asm.mixin.Unique
+   private static final com.turtmod.utils.IdSet TURTMOD_RECOLOR = new com.turtmod.utils.IdSet();
+
+   @org.spongepowered.asm.mixin.Unique
+   private static final com.turtmod.utils.IdSet TURTMOD_HIDDEN = new com.turtmod.utils.IdSet();
 
    private static boolean turtmod$shouldHide(class_2394 effect) {
       TurtModConfig cfg = TurtModClient.getConfig();
@@ -67,7 +111,7 @@ public class HideParticlesMixin {
       }
       if (!cfg.misc.hiddenParticleIds.isEmpty() && effect != null) {
          class_2960 id = class_7923.field_41180.method_10221(effect.method_10295());
-         return id != null && cfg.misc.hiddenParticleIds.contains(id.toString());
+         return TURTMOD_HIDDEN.contains(cfg.misc.hiddenParticleIds, id);
       }
       return false;
    }

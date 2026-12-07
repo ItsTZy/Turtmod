@@ -39,7 +39,11 @@ public final class TurtUIUtils {
    }
 
    private static void drawGradient(class_332 context, int x, int y, int w, int h, Color start, Color end, boolean vertical) {
-      int steps = Math.max(w, h);
+      if (vertical) {
+         context.method_25296(x, y, x + w, y + h, start.getRGB(), end.getRGB());   // one call, done by the GPU
+         return;
+      }
+      int steps = w;
 
       for(int i = 0; i < steps; ++i) {
          float t = (float)i / (float)steps;
@@ -145,9 +149,32 @@ public final class TurtUIUtils {
     * the r×r corner box (O(r²), ~576 fills at r=12); with the dozens of rounded elements a menu
     * draws that flooded the render thread and hung the game, so keep this loop O(r).
     */
+   /** Row insets of a crisp quarter circle, per radius (computed once, no sqrt per draw). */
+   private static final int[][] INSETS = new int[33][];
+
+   private static int[] insets(int r) {
+      if (r >= INSETS.length) return computeInsets(r);
+      int[] t = INSETS[r];
+      if (t == null) INSETS[r] = t = computeInsets(r);
+      return t;
+   }
+
+   private static int[] computeInsets(int r) {
+      int[] t = new int[r];
+      for (int i = 0; i < r; i++) {
+         double dy = r - (i + 0.5);
+         t[i] = (int) Math.round(r - Math.sqrt((double) r * r - dy * dy));
+      }
+      return t;
+   }
+
    public static void drawRoundedRect(class_332 context, int x, int y, int w, int h, int radius, Color c) {
+      drawRoundedRect(context, x, y, w, h, radius, c.getRGB());
+   }
+
+   /** Same as the Color version without allocating a Color (hot HUD paths). */
+   public static void drawRoundedRect(class_332 context, int x, int y, int w, int h, int radius, int argb) {
       int r = Math.min(radius, Math.min(w, h) / 2);
-      int argb = c.getRGB();
       if (r <= 0) {
          context.method_25294(x, y, x + w, y + h, argb);
          return;
@@ -155,12 +182,10 @@ public final class TurtUIUtils {
       // Crisp corners: each arc row is filled to a single integer inset (no fractional-alpha fringe, which
       // smears/blurs once the UI is drawn inside a scaled matrix). Sharp at the small radii the mod uses.
       context.method_25294(x, y + r, x + w, y + h - r, argb);   // body between the two arc bands
+      int[] t = insets(r);
       for (int i = 0; i < r; i++) {
-         double dy = r - (i + 0.5);
-         double dx = Math.sqrt((double) r * r - dy * dy);
-         int inset = (int) Math.round(r - dx);
-         int left = x + inset;
-         int right = x + w - inset;
+         int left = x + t[i];
+         int right = x + w - t[i];
          if (right > left) {
             context.method_25294(left, y + i, right, y + i + 1, argb);
             context.method_25294(left, y + h - i - 1, right, y + h - i, argb);
@@ -170,8 +195,11 @@ public final class TurtUIUtils {
 
    /** Crisp 1px border matching {@link #drawRoundedRect} — hard-edged arcs, no blurry alpha fringe. */
    public static void drawRoundedBorder(class_332 context, int x, int y, int w, int h, int radius, Color c) {
+      drawRoundedBorder(context, x, y, w, h, radius, c.getRGB());
+   }
+
+   public static void drawRoundedBorder(class_332 context, int x, int y, int w, int h, int radius, int argb) {
       int r = Math.min(radius, Math.min(w, h) / 2);
-      int argb = c.getRGB();
       if (r <= 0) {
          context.method_73198(x, y, w, h, argb);
          return;
@@ -181,13 +209,11 @@ public final class TurtUIUtils {
       context.method_25294(x + r, y + h - 1, x + w - r, y + h, argb);
       context.method_25294(x, y + r, x + 1, y + h - r, argb);
       context.method_25294(x + w - 1, y + r, x + w, y + h - r, argb);
-      // Corner arcs: draw a horizontal run per row that connects to the previous row's inset, so the staircase
-      // stays continuous (no diagonal gaps) and crisp — no fractional-alpha pixels to blur when scaled.
+      // Corner arcs: a horizontal run per row that connects to the previous row's inset (continuous staircase).
+      int[] t = insets(r);
       int prevInset = r;
       for (int i = 0; i < r; i++) {
-         double dy = r - (i + 0.5);
-         double dx = Math.sqrt((double) r * r - dy * dy);
-         int inset = (int) Math.round(r - dx);
+         int inset = t[i];
          int runL = x + inset;
          int runR = x + prevInset + 1;
          int rMirrorL = x + w - prevInset - 1;
@@ -229,23 +255,8 @@ public final class TurtUIUtils {
    // Premium menu backdrop: a soft vertical gradient + edge vignette for depth/focus.
    // Drawn over the vanilla blurred background, under the panel.
    public static void drawMenuBackdrop(class_332 context, int w, int h) {
-      drawGradientRectangle(context, 0, 0, w, h, new Color(9, 11, 18, 140), new Color(3, 5, 9, 185));
-
-      // Two gently drifting soft accent glows (pink + green) for a living, premium feel.
-      double t = System.currentTimeMillis() * 0.00015;
-      int px = (int)(w * 0.30 + Math.sin(t) * w * 0.16);
-      int py = (int)(h * 0.40 + Math.cos(t * 0.8) * h * 0.13);
-      drawSoftGlow(context, px, py, new Color(255, 105, 180));
-      int gx = (int)(w * 0.72 + Math.sin(t * 0.7 + 2.0) * w * 0.15);
-      int gy = (int)(h * 0.62 + Math.cos(t * 1.1 + 1.0) * h * 0.12);
-      drawSoftGlow(context, gx, gy, new Color(120, 230, 120));
-
-      int size = Math.max(24, Math.min(w, h) / 6);
-      for (int i = 0; i < size; i++) {
-         int a = (int)(3.2f * (1.0f - (float) i / size));
-         if (a <= 0) continue;
-         context.method_73198(i, i, w - i * 2, h - i * 2, new Color(0, 0, 0, a).getRGB());
-      }
+      // Matches the TurtMod menu: the game's own (blurred) background shows through, with a soft dim.
+      context.method_25294(0, 0, w, h, 0x55000000);
    }
 
    /**
@@ -267,11 +278,7 @@ public final class TurtUIUtils {
 
    /** Subtle accent glow that follows the cursor — draw over the backdrop, under the panel. */
    public static void drawCursorGlow(class_332 context, int mx, int my) {
-      // A small, very faint glow — the old 64px green halo trailing the cursor read as busy.
-      for (int r = 22; r >= 8; r -= 7) {
-         int a = (int)(3.0f * (1.0f - (float) r / 22f)) + 1;
-         drawRoundedRect(context, mx - r, my - r, r * 2, r * 2, r / 2, new Color(120, 230, 160, a));
-      }
+      // removed: the cursor glow was distracting
    }
 
    private static void drawSoftGlow(class_332 context, int cx, int cy, Color color) {

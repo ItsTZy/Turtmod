@@ -16,13 +16,39 @@ import org.jetbrains.annotations.Nullable;
 public final class BetterScreenshotFeature {
    private static final Pattern PNG_PATH_PATTERN = Pattern.compile("([A-Za-z]:\\\\[^\\s]+\\.png|[^\\s]+\\.png)");
    private static volatile String lastAbsoluteScreenshotPath = "";
+   /** When the path above was last set (the "Saved screenshot" line arrives after the async save). */
+   private static volatile long lastPathSetMs = 0L;
+
+   public static long lastPathSetMs() {
+      return lastPathSetMs;
+   }
    private static String lastPath = "";
    private static long lastPathAtMs = 0L;
+
+   private static String lastAutoCopied = "";
 
    private BetterScreenshotFeature() {
    }
 
+   /** "Copy Automatically": every new screenshot goes straight to the clipboard (off the game thread). */
+   private static void autoCopy(String abs) {
+      com.turtmod.config.TurtModConfig c = TurtModClient.getConfig();
+      if (c == null || !c.misc.enabled || !c.hud.screenshotAutoCopy || abs.equals(lastAutoCopied)) return;
+      lastAutoCopied = abs;
+      File f = new File(abs);
+      com.turtmod.utils.TurtAsync.IO.execute(() -> com.turtmod.utils.ImageClipboardUtils.copyImageToClipboard(f));
+   }
+
    public static @Nullable class_2561 buildActionMessage(class_2561 message) {
+      String seen = extractScreenshotPath(message);
+      if (seen != null) {
+         String abs = toAbsoluteScreenshotPath(seen);
+         if (abs != null) {
+            lastAbsoluteScreenshotPath = abs;
+            lastPathSetMs = System.currentTimeMillis();
+            autoCopy(abs);
+         }
+      }
       if (TurtModClient.getConfig() != null && TurtModClient.getConfig().misc.enabled && TurtModClient.getConfig().hud.betterScreenshotActions) {
          String screenshotPath = extractScreenshotPath(message);
          if (screenshotPath == null) {
@@ -33,6 +59,7 @@ public final class BetterScreenshotFeature {
                return null;
             } else {
                lastAbsoluteScreenshotPath = screenshotPath;
+               lastPathSetMs = System.currentTimeMillis();
                long now = System.currentTimeMillis();
                if (screenshotPath.equals(lastPath) && now - lastPathAtMs < 800L) {
                   return null;
@@ -105,16 +132,18 @@ public final class BetterScreenshotFeature {
       return class_2561.method_43470(label).method_10862(style);
    }
 
+   /** Resolves a path and only accepts an existing .png INSIDE the screenshots folder. */
    private static @Nullable String toAbsoluteScreenshotPath(String rawPath) {
       try {
+         class_310 mc = class_310.method_1551();
+         File base = (mc != null ? new File(mc.field_1697, "screenshots") : new File("screenshots")).getCanonicalFile();
          File file = new File(rawPath);
-         if (file.isAbsolute()) {
-            return file.getCanonicalPath();
-         } else {
-            class_310 mc = class_310.method_1551();
-            File base = mc != null ? new File(mc.field_1697, "screenshots") : new File("screenshots");
-            return (new File(base, rawPath)).getCanonicalPath();
+         File resolved = (file.isAbsolute() ? file : new File(base, rawPath)).getCanonicalFile();
+         if (!resolved.toPath().startsWith(base.toPath()) || !resolved.isFile()
+               || !resolved.getName().toLowerCase(Locale.ROOT).endsWith(".png")) {
+            return null;
          }
+         return resolved.getPath();
       } catch (Exception var4) {
          return null;
       }

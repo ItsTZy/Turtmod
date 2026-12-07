@@ -63,7 +63,8 @@ public class CosmeticManager {
                activeProfile = (CosmeticProfile)profiles.get(0);
                hasCustomSkin = activeProfile.enableSkin && activeProfile.skinPath != null && !activeProfile.skinPath.isEmpty();
             }
-         } catch (IOException var1) {
+         } catch (IOException | RuntimeException var1) {
+            LOGGER.warn("profiles.json unreadable, ignoring it: " + var1);
             profiles = new ArrayList();
          }
       }
@@ -302,8 +303,8 @@ public class CosmeticManager {
                   try {
                      byte[] fileBytes = Files.readAllBytes(skinFile.toPath());
                      byte[] body = buildSkinMultipartBody(boundary, variant, skinFile.getName(), fileBytes);
-                     HttpRequest request = HttpRequest.newBuilder().uri(URI.create("https://api.minecraftservices.com/minecraft/profile/skins")).header("Authorization", "Bearer " + accessToken).header("Content-Type", "multipart/form-data; boundary=" + boundary).POST(BodyPublishers.ofByteArray(body)).build();
-                     HttpResponse<String> response = HttpClient.newHttpClient().send(request, BodyHandlers.ofString());
+                     HttpRequest request = HttpRequest.newBuilder().uri(URI.create("https://api.minecraftservices.com/minecraft/profile/skins")).header("Authorization", "Bearer " + accessToken).header("Content-Type", "multipart/form-data; boundary=" + boundary).timeout(com.turtmod.utils.TurtAsync.REQUEST_TIMEOUT).POST(BodyPublishers.ofByteArray(body)).build();
+                     HttpResponse<String> response = com.turtmod.utils.TurtAsync.HTTP.send(request, BodyHandlers.ofString());
                      int code = response.statusCode();
                      if (code >= 200 && code < 300) {
                         return CosmeticManager.UploadResult.ok("Global skin updated. Rejoin servers if cache is stale.");

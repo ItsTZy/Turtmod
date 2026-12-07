@@ -14,10 +14,31 @@ public final class InventoryHudFeature {
    private InventoryHudFeature() {
    }
 
+   private static class_1799[] samples;
+
+   /** A few items for the menu preview when there is no player (built on first use). */
+   private static class_1799 sample(int i) {
+      if (samples == null) {
+         samples = new class_1799[27];
+         java.util.Arrays.fill(samples, class_1799.field_8037);
+         samples[0] = new class_1799(net.minecraft.class_1802.field_8634, 16);
+         samples[1] = new class_1799(net.minecraft.class_1802.field_8463, 12);
+         samples[2] = new class_1799(net.minecraft.class_1802.field_8176, 48);
+         samples[10] = new class_1799(net.minecraft.class_1802.field_8288);
+         samples[11] = new class_1799(net.minecraft.class_1802.field_8288);
+      }
+      return samples[i];
+   }
+
    public static void render(class_332 context, class_310 client, TurtModConfig config) {
-      if (config.hud.inventoryHudEnabled && client.field_1724 != null) {
-         int x = HudEditorFeature.clampToScreenX(client, config.hud.inventoryHudX, getScaledWidth(config));
-         int y = HudEditorFeature.clampToScreenY(client, config.hud.inventoryHudY, getScaledHeight(config));
+      if (config.misc.enabled && config.hud.inventoryHudEnabled && (client.field_1724 != null || HudPanelsFeature.previewing)) {
+         if (config.hud.inventoryHudHideEmpty && client.field_1724 != null && !HudPanelsFeature.editing(client)) {
+            boolean any = false;
+            for (int i = 9; i < 36 && !any; i++) any = !client.field_1724.method_31548().method_5438(i).method_7960();
+            if (!any) return;   // nothing in the inventory: nothing to show
+         }
+         int x = HudEditorFeature.placeX(client, config.hud.inventoryHudX, getScaledWidth(config));
+         int y = HudEditorFeature.placeY(client, config.hud.inventoryHudY, getScaledHeight(config));
          float scale = CustomThemeRenderer.getHudScale(config, config.hud.inventoryHudScalePercent);
          PanelSize size = getBaseSize();
          context.method_51448().pushMatrix();
@@ -34,7 +55,7 @@ public final class InventoryHudFeature {
          for(int i = 0; i < 27; ++i) {
             int slotX = startX + i % 9 * 20;
             int slotY = startY + i / 9 * 20;
-            class_1799 stack = client.field_1724.method_31548().method_5438(i + 9);
+            class_1799 stack = client.field_1724 != null ? client.field_1724.method_31548().method_5438(i + 9) : sample(i);
             CustomThemeRenderer.renderSlotCell(context, slotX, slotY, 18, 18, config, !stack.method_7960());
             if (!stack.method_7960()) {
                context.method_51427(stack, slotX + 1, slotY + 1);

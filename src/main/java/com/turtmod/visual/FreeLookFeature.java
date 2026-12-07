@@ -22,7 +22,17 @@ public final class FreeLookFeature {
     * no-op and can never fight the user's own F5 choice. It always puts back the perspective the
     * user actually had - it never blindly forces first person.
     */
+   /** Camera distance multiplier while freelooking (scroll wheel). */
+   public static float distance = 1f;
+
+   public static boolean onScroll(double amount, TurtModConfig config) {
+      if (!active || config == null || !config.visual.freelookScrollDistance) return false;
+      distance = Math.max(0.4f, Math.min(3f, distance - (float) amount * 0.1f));
+      return true;
+   }
+
    public static void reset(class_310 client) {
+      distance = 1f;
       if (active && previousPerspective != null && client != null && client.field_1690 != null) {
          client.field_1690.method_31043(previousPerspective);
       }
@@ -49,6 +59,10 @@ public final class FreeLookFeature {
          return;
       }
 
+      // F5 while freelooking flips front/back: vanilla cycles back, front, first person, so first person goes back to behind
+      if (active && shouldBeActive && client.field_1690.method_31044() == class_5498.field_26664) {
+         client.field_1690.method_31043(class_5498.field_26665);
+      }
       if (shouldBeActive == active) {
          return;
       }
@@ -58,7 +72,7 @@ public final class FreeLookFeature {
          yaw = client.field_1724.method_36454();
          pitch = client.field_1724.method_36455();
          previousPerspective = client.field_1690.method_31044();
-         client.field_1690.method_31043(class_5498.field_26665);
+         client.field_1690.method_31043(config.visual.freelookFrontView ? class_5498.field_26666 : class_5498.field_26665);
       } else {
          // Normal release goes through the same single cleanup path.
          reset(client);
@@ -73,7 +87,7 @@ public final class FreeLookFeature {
          if (client.field_1724 != null && entity == client.field_1724) {
             float scale = (float)config.visual.freelookSensitivityPercent / 100.0F;
             yaw += (float)(cursorDeltaX * (double)0.15F * (double)scale);
-            pitch += (float)(cursorDeltaY * (double)0.15F * (double)scale);
+            pitch += (float)(cursorDeltaY * (double)0.15F * (double)scale) * (config.visual.freelookInvertY ? -1F : 1F);
             pitch = class_3532.method_15363(pitch, -90.0F, 90.0F);
             return true;
          } else {

@@ -54,6 +54,11 @@ public abstract class LivingEntityRendererMixin<T extends class_1309, S extends 
       )}
    )
    public void turtmod$renderWithOverlay(S state, class_4587 matrices, class_11659 collector, class_12075 camera, CallbackInfo ci, @Local class_3887<S, M> layer) {
+      if (!com.turtmod.utils.Hot.armorTint) return;
+      com.turtmod.config.TurtModConfig cfg = com.turtmod.TurtModClient.getConfig();
+      if (cfg == null || !cfg.misc.enabled || !cfg.visual.armorDamageTint) {
+         return;   // only the armor damage tint needs this; skip the per-layer work otherwise
+      }
       int overlayCoords = method_23622(state, this.method_23185(state));
       if (layer instanceof OverlayRendered overlayRendered) {
          if (!turtmod$loggedDirect) { com.turtmod.utils.TurtLogger.info("[turtmod] Overlay direct on " + layer.getClass().getName()); turtmod$loggedDirect = true; }
@@ -70,36 +75,48 @@ public abstract class LivingEntityRendererMixin<T extends class_1309, S extends 
       }
    }
 
-   private static final Map<Class<?>, Field> turtmod$equipmentFieldCache = new IdentityHashMap<>();
-   private static final Field TURTMOD_SENTINEL;
-   static {
-      Field s = null;
-      try { s = LivingEntityRendererMixin.class.getDeclaredField("TURTMOD_SENTINEL"); } catch (Throwable ignored) {}
-      TURTMOD_SENTINEL = s;
-   }
+   /** Per layer class: the equipment-renderer field, or empty when it has none (misses are cached too). */
+   private static final Map<Class<?>, java.util.Optional<Field>> turtmod$equipmentFieldCache = new IdentityHashMap<>();
+
+   /** Layers live as long as their renderer: remember each one's equipment renderer (no reflection per frame). */
+   private static final Map<Object, Object> turtmod$innerByLayer = new java.util.WeakHashMap<>();
+   private static final Object turtmod$NONE = new Object();
 
    private static class_10197 turtmod$findEquipmentRenderer(Object layer) {
       if (layer == null) return null;
+      Object known = turtmod$innerByLayer.get(layer);
+      if (known != null) return known == turtmod$NONE ? null : (class_10197) known;
+      class_10197 found = turtmod$lookupEquipmentRenderer(layer);
+      turtmod$innerByLayer.put(layer, found == null ? turtmod$NONE : found);
+      return found;
+   }
+
+   private static class_10197 turtmod$lookupEquipmentRenderer(Object layer) {
       Class<?> cls = layer.getClass();
-      Field cached = turtmod$equipmentFieldCache.get(cls);
-      if (cached == TURTMOD_SENTINEL) return null;
-      try {
-         if (cached == null) {
-            for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
-               for (Field f : c.getDeclaredFields()) {
-                  if (class_10197.class.isAssignableFrom(f.getType())) {
+      java.util.Optional<Field> cached = turtmod$equipmentFieldCache.get(cls);
+      if (cached == null) {
+         Field found = null;
+         outer:
+         for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Field f : c.getDeclaredFields()) {
+               if (class_10197.class.isAssignableFrom(f.getType())) {
+                  try {
                      f.setAccessible(true);
-                     turtmod$equipmentFieldCache.put(cls, f);
-                     return (class_10197) f.get(layer);
+                     found = f;
+                  } catch (Throwable ignored) {
                   }
+                  break outer;
                }
             }
-            turtmod$equipmentFieldCache.put(cls, TURTMOD_SENTINEL);
-            return null;
          }
-         return (class_10197) cached.get(layer);
+         cached = java.util.Optional.ofNullable(found);
+         turtmod$equipmentFieldCache.put(cls, cached);
+      }
+      if (cached.isEmpty()) return null;
+      try {
+         return (class_10197) cached.get().get(layer);
       } catch (Throwable t) {
-         turtmod$equipmentFieldCache.put(cls, TURTMOD_SENTINEL);
+         turtmod$equipmentFieldCache.put(cls, java.util.Optional.empty());
          return null;
       }
    }
@@ -109,6 +126,7 @@ public abstract class LivingEntityRendererMixin<T extends class_1309, S extends 
       at = {@At("TAIL")}
    )
    public void turtmod$renderHeartSprites(S state, class_4587 matrices, class_11659 collector, class_12075 camera, CallbackInfo ci) {
+      if (!com.turtmod.utils.Hot.heartsSprite || !(state instanceof net.minecraft.class_10055)) return;   // mobs / off: nothing to do
       PlayerHeartSpriteRenderer.render(state, matrices, camera);
    }
 

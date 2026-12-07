@@ -5,7 +5,6 @@ import com.turtmod.utils.CPSTracker;
 import java.util.Objects;
 import net.minecraft.class_310;
 import net.minecraft.class_332;
-import org.lwjgl.glfw.GLFW;
 
 public final class KeystrokesFeature {
    private static final String CPS_BOTH_SAMPLE = "20 | 20";
@@ -28,24 +27,85 @@ public final class KeystrokesFeature {
 
    public static void tick(class_310 client, TurtModConfig config) {
       if (client.field_1724 != null && config.misc.enabled && config.hud.keystrokesHud) {
-         boolean currentLeftState = GLFW.glfwGetMouseButton(client.method_22683().method_4490(), 0) == 1;
-         boolean currentRightState = GLFW.glfwGetMouseButton(client.method_22683().method_4490(), 1) == 1;
          leftCps = CPSTracker.getLeftCPS();
          rightCps = CPSTracker.getRightCPS();
-         wPressed = isKeyPressed(87);
-         aPressed = isKeyPressed(65);
-         sPressed = isKeyPressed(83);
-         dPressed = isKeyPressed(68);
-         spacePressed = isKeyPressed(32);
-         leftMousePressed = currentLeftState;
-         rightMousePressed = currentRightState;
+      }
+   }
+
+   /** Reads the player's REAL bindings every frame (rebinds / AZERTY / mouse binds all work). */
+   private static void sampleKeys(class_310 client) {
+      net.minecraft.class_315 o = client.field_1690;
+      wPressed = o.field_1894.method_1434();
+      aPressed = o.field_1913.method_1434();
+      sPressed = o.field_1881.method_1434();
+      dPressed = o.field_1849.method_1434();
+      spacePressed = o.field_1903.method_1434();
+      leftMousePressed = o.field_1886.method_1434();
+      rightMousePressed = o.field_1904.method_1434();
+   }
+
+   /** Short label for a binding: "W", "Z", "Space", "LShift"… (max 6 chars so it fits a key cell). */
+   // key labels are read from the keybind once a second (picks up rebinds) instead of every frame
+   private static final java.util.Map<net.minecraft.class_304, String> LABELS = new java.util.IdentityHashMap<>();
+   private static long labelsAt;
+
+   private static boolean bottomRow(TurtModConfig c) {
+      return c.hud.keystrokesShowSneak || (c.hud.keystrokesExtraKey != null && c.hud.keystrokesExtraKey != TurtModConfig.KeystrokeExtra.NONE);
+   }
+
+   /** Number of key rows shown (WASD = 2 rows, then space, mouse, bottom). */
+   private static int rows(TurtModConfig c) {
+      return (c.hud.keystrokesShowWasd ? 2 : 0) + (c.hud.keystrokesShowSpace ? 1 : 0) + (c.hud.keystrokesShowMouse ? 1 : 0) + (bottomRow(c) ? 1 : 0);
+   }
+
+   private static int clusterHeight(TurtModConfig c) {
+      int n = c.hud.keystrokesHud ? rows(c) : 0;
+      return n == 0 ? 0 : n * KEY_HEIGHT + (n - 1) * GAP;
+   }
+
+   private static net.minecraft.class_304 extraKey(net.minecraft.class_315 o, TurtModConfig c) {
+      if (c.hud.keystrokesExtraKey == null) return null;
+      return switch (c.hud.keystrokesExtraKey) {
+         case SPRINT -> o.field_1867;
+         case DROP -> o.field_1869;
+         case INVENTORY -> o.field_1822;
+         case SWAP_HANDS -> o.field_1831;
+         case PICK_BLOCK -> o.field_1871;
+         case PLAYER_LIST -> o.field_1907;
+         case PERSPECTIVE -> o.field_1824;
+         default -> null;
+      };
+   }
+
+   private static String label(net.minecraft.class_304 key, String fallback) {
+      long now = System.currentTimeMillis();
+      if (now - labelsAt > 1000L) {
+         labelsAt = now;
+         LABELS.clear();
+      }
+      return LABELS.computeIfAbsent(key, k -> labelUncached(k, fallback));
+   }
+
+   private static String labelUncached(net.minecraft.class_304 key, String fallback) {
+      try {
+         String s = key.method_16007().getString();
+         if (s == null || s.isBlank()) {
+            return fallback;
+         }
+         s = s.replace("Left ", "L").replace("Right ", "R").replace("Button ", "M");
+         if (s.length() == 1) {
+            return s.toUpperCase(java.util.Locale.ROOT);
+         }
+         return s.length() > 6 ? s.substring(0, 6) : s;
+      } catch (RuntimeException e) {
+         return fallback;
       }
    }
 
    public static void render(class_332 context, class_310 client, TurtModConfig config) {
       if (client.field_1724 != null && config.misc.enabled && config.hud.keystrokesHud) {
-         int x = HudEditorFeature.clampToScreenX(client, config.hud.keystrokesHudX, getScaledWidth(config));
-         int y = HudEditorFeature.clampToScreenY(client, config.hud.keystrokesHudY, getScaledHeight(config));
+         int x = HudEditorFeature.placeX(client, config.hud.keystrokesHudX, getScaledWidth(config));
+         int y = HudEditorFeature.placeY(client, config.hud.keystrokesHudY, getScaledHeight(config));
          drawAt(context, client, config, x, y);
       }
    }
@@ -63,7 +123,7 @@ public final class KeystrokesFeature {
          boolean transparentText = CustomThemeRenderer.isTransparentTextMode(config);
          int clusterWidth = 3 * KEY_SIZE + 2 * GAP;
          int mouseKeyWidth = (clusterWidth - GAP) / 2;
-         int clusterHeight = config.hud.keystrokesHud ? (4 * KEY_HEIGHT + 3 * GAP) : 0;
+         int clusterHeight = clusterHeight(config);
          context.method_51448().pushMatrix();
          context.method_51448().translate((float)x, (float)y);
          context.method_51448().scale(scale, scale);
@@ -76,23 +136,44 @@ public final class KeystrokesFeature {
          int contentX = x + 3;
          int contentY = y + 3;
          if (config.hud.keystrokesHud) {
+            sampleKeys(client);
+            net.minecraft.class_315 o = client.field_1690;
             int step = KEY_SIZE + GAP;
             int rowStep = KEY_HEIGHT + GAP;
-            int wX = contentX + step;
-            renderKey(context, client, config, "W", wPressed, wX, contentY, KEY_SIZE);
-            int row2Y = contentY + rowStep;
-            renderKey(context, client, config, "A", aPressed, contentX, row2Y, KEY_SIZE);
-            renderKey(context, client, config, "S", sPressed, contentX + step, row2Y, KEY_SIZE);
-            renderKey(context, client, config, "D", dPressed, contentX + 2 * step, row2Y, KEY_SIZE);
-            int row3Y = contentY + 2 * rowStep;
-            renderKey(context, client, config, "Space", spacePressed, contentX, row3Y, clusterWidth);
-            int row4Y = contentY + 3 * rowStep;
-            renderKey(context, client, config, "LMB", leftMousePressed, contentX, row4Y, mouseKeyWidth);
-            renderKey(context, client, config, "RMB", rightMousePressed, contentX + mouseKeyWidth + GAP, row4Y, mouseKeyWidth);
+            int rowY = contentY;
+            if (config.hud.keystrokesShowWasd) {
+               renderKey(context, client, config, label(o.field_1894, "W"), wPressed, contentX + step, rowY, KEY_SIZE);
+               rowY += rowStep;
+               renderKey(context, client, config, label(o.field_1913, "A"), aPressed, contentX, rowY, KEY_SIZE);
+               renderKey(context, client, config, label(o.field_1881, "S"), sPressed, contentX + step, rowY, KEY_SIZE);
+               renderKey(context, client, config, label(o.field_1849, "D"), dPressed, contentX + 2 * step, rowY, KEY_SIZE);
+               rowY += rowStep;
+            }
+            if (config.hud.keystrokesShowSpace) {
+               renderKey(context, client, config, label(o.field_1903, "Space"), spacePressed, contentX, rowY, clusterWidth);
+               rowY += rowStep;
+            }
+            if (config.hud.keystrokesShowMouse) {
+               renderKey(context, client, config, "LMB", leftMousePressed, contentX, rowY, mouseKeyWidth);
+               renderKey(context, client, config, "RMB", rightMousePressed, contentX + mouseKeyWidth + GAP, rowY, mouseKeyWidth);
+               rowY += rowStep;
+            }
+            if (bottomRow(config)) {
+               int row5Y = rowY;
+               net.minecraft.class_304 extra = extraKey(o, config);
+               if (config.hud.keystrokesShowSneak && extra != null) {   // split the row
+                  renderKey(context, client, config, label(o.field_1832, "Sneak"), o.field_1832.method_1434(), contentX, row5Y, mouseKeyWidth);
+                  renderKey(context, client, config, label(extra, "?"), extra.method_1434(), contentX + mouseKeyWidth + GAP, row5Y, mouseKeyWidth);
+               } else if (extra != null) {
+                  renderKey(context, client, config, label(extra, "?"), extra.method_1434(), contentX, row5Y, clusterWidth);
+               } else {
+                  renderKey(context, client, config, label(o.field_1832, "Sneak"), o.field_1832.method_1434(), contentX, row5Y, clusterWidth);
+               }
+            }
          }
 
          if (config.hud.keystrokesShowCps) {
-            int cpsY = contentY + clusterHeight + (config.hud.keystrokesHud ? 3 : 0);
+            int cpsY = contentY + clusterHeight + (clusterHeight > 0 ? 3 : 0);
             String cpsText = buildCpsText(config);
             if (transparentText && !config.hud.keystrokesHud) {
                CustomThemeRenderer.renderBracketedText(context, client.field_1772, cpsText.toLowerCase(), contentX, cpsY, CustomThemeRenderer.getTextColor(config), config);
@@ -109,18 +190,46 @@ public final class KeystrokesFeature {
       }
    }
 
+   // Smooth Press: how "pressed" each key looks (0..1), eased toward the real state every frame
+   private static final java.util.Map<String, Float> PRESS = new java.util.HashMap<>();
+   private static long pressNs;
+   private static float frameDt;
+
+   private static int keyFill(TurtModConfig config, boolean pressed) {
+      return pressed && config.hud.keystrokesUsePressedColor
+         ? CustomThemeRenderer.applyHudOpacity(config, CustomThemeRenderer.pickedArgb(config.hud.keystrokesPressedColor))
+         : CustomThemeRenderer.getKeyBackground(config, pressed);
+   }
+
+   private static int keyText(TurtModConfig config, boolean pressed) {
+      return pressed && config.hud.keystrokesUsePressedColor
+         ? CustomThemeRenderer.applyHudOpacity(config, CustomThemeRenderer.pickedArgb(config.hud.keystrokesPressedTextColor))
+         : CustomThemeRenderer.getKeyTextColor(config, pressed);
+   }
+
    private static void renderKey(class_332 context, class_310 client, TurtModConfig config, String label, boolean pressed, int x, int y, int width) {
       // Rounded key cells so each key matches the rounded look of every other HUD (was sharp tiled
       // rectangles). In clean/no-background mode idle keys draw nothing (just the letter); a pressed key
       // gets a subtle rounded fill (or the user's custom pressed colour).
-      int fill = pressed && config.hud.keystrokesUsePressedColor
-         ? CustomThemeRenderer.applyHudOpacity(config, CustomThemeRenderer.pickedArgb(config.hud.keystrokesPressedColor))
-         : CustomThemeRenderer.getKeyBackground(config, pressed);
+      int fill, textColor;
+      if (config.hud.keystrokesSmoothPress) {
+         long now = System.nanoTime();
+         if (now - pressNs > 2_000_000L) {   // first key drawn this frame: work out the frame time once
+            frameDt = pressNs == 0 ? 0f : Math.min((now - pressNs) / 1e9f, 0.05f);
+            pressNs = now;
+         }
+         float dt = frameDt;
+         String key = x + ":" + y;
+         float k = com.turtmod.ui.menu.Paint.approach(PRESS.getOrDefault(key, pressed ? 1f : 0f), pressed ? 1f : 0f, dt, pressed ? 40f : 12f);
+         PRESS.put(key, k);
+         fill = com.turtmod.ui.menu.Paint.mix(keyFill(config, false), keyFill(config, true), k);
+         textColor = com.turtmod.ui.menu.Paint.mix(keyText(config, false), keyText(config, true), k);
+      } else {
+         fill = keyFill(config, pressed);
+         textColor = keyText(config, pressed);
+      }
       CustomThemeRenderer.renderKeyCell(context, x, y, width, 16, config, fill);
 
-      int textColor = pressed && config.hud.keystrokesUsePressedColor
-         ? CustomThemeRenderer.applyHudOpacity(config, CustomThemeRenderer.pickedArgb(config.hud.keystrokesPressedTextColor))
-         : CustomThemeRenderer.getKeyTextColor(config, pressed);
       int textWidth = CustomThemeRenderer.textWidth(client.field_1772, label, config);
       int textX = x + Math.max(0, (width - textWidth) / 2);
       Objects.requireNonNull(client.field_1772);
@@ -142,7 +251,7 @@ public final class KeystrokesFeature {
 
    private static PanelSize getPanelBaseSize(class_310 client, TurtModConfig config) {
       int clusterWidth = 3 * KEY_SIZE + 2 * GAP;
-      int clusterHeight = config.hud.keystrokesHud ? (4 * KEY_HEIGHT + 3 * GAP) : 0;
+      int clusterHeight = clusterHeight(config);
       String cpsText = buildCpsSampleText(config);
       if (client != null && client.field_1772 != null) {
          int var9 = client.field_1772.method_1727(cpsText) + 8;
@@ -152,7 +261,7 @@ public final class KeystrokesFeature {
 
       int panelWidth = clusterWidth + 2 * PANEL_PADDING;
       int cpsHeight = config.hud.keystrokesShowCps ? 14 : 0;
-      int panelHeight = clusterHeight + (config.hud.keystrokesShowCps && config.hud.keystrokesHud ? 6 : 0) + cpsHeight + 6;
+      int panelHeight = clusterHeight + (config.hud.keystrokesShowCps && clusterHeight > 0 ? 6 : 0) + cpsHeight + 6;
       return new PanelSize(panelWidth, Math.max(panelHeight, 20));
    }
 
@@ -166,15 +275,6 @@ public final class KeystrokesFeature {
 
    private static String buildCpsSampleText(TurtModConfig config) {
       return config.hud.cpsShowBoth ? "20 | 20" : "20";
-   }
-
-   private static boolean isKeyPressed(int keyCode) {
-      class_310 client = class_310.method_1551();
-      if (client.method_22683() == null) {
-         return false;
-      } else {
-         return GLFW.glfwGetKey(client.method_22683().method_4490(), keyCode) == 1;
-      }
    }
 
    private static record PanelSize(int width, int height) {

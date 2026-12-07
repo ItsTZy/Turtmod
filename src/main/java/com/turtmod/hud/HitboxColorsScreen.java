@@ -3,336 +3,330 @@ package com.turtmod.hud;
 import com.turtmod.TurtModClient;
 import com.turtmod.config.ConfigManager;
 import com.turtmod.config.TurtModConfig;
-import com.turtmod.ui.Palette;
-import com.turtmod.ui.TurtLauncher;
-import com.turtmod.ui.TurtUIButton;
-import com.turtmod.ui.TurtUIScale;
-import com.turtmod.ui.TurtUITheme;
-import com.turtmod.ui.TurtUIUtils;
-import java.awt.Color;
+import com.turtmod.ui.TurtColorPicker;
+import com.turtmod.ui.menu.Paint;
+import com.turtmod.ui.menu.TurtMenuScreen;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import net.minecraft.class_11905;
 import net.minecraft.class_11908;
 import net.minecraft.class_11909;
 import net.minecraft.class_1299;
+import net.minecraft.class_1799;
 import net.minecraft.class_2561;
 import net.minecraft.class_2960;
-import net.minecraft.class_310;
+import net.minecraft.class_327;
 import net.minecraft.class_332;
 import net.minecraft.class_437;
 import net.minecraft.class_7923;
 
 /**
- * A turtle-themed screen for the user's custom per-entity hitbox colours. You add entities from a
- * searchable list; each one draws its hitbox in a colour you pick (with transparency). Everything not in
- * the list uses the normal hitbox colour.
+ * Per-entity hitbox colors in the TurtMod menu style: one list of every entity (type to search). Entities you
+ * gave a color sit at the top with their swatch and a remove button; click any entity to pick its color.
  */
 public class HitboxColorsScreen extends class_437 {
-   private enum View { LIST, ADD }
+   private static final int DEFAULT_COLOR = 0xFF00E5FF;
+   private static final int ROW = 22;
 
    private final class_437 parent;
-   private View view = View.LIST;
-
-   private static final int LOGICAL_W = 580, LOGICAL_H = 400;
-   private final TurtUIScale uiScale = new TurtUIScale();
-   private int panelX, panelY, panelW, panelH;
-   private int contentX, contentY, contentW, contentH;
-   private final List<TurtUIButton> buttons = new ArrayList<>();
-
-   private static final Color PANEL_BORDER = new Color(9289311, true);
-   private static final Color ACCENT_GREEN = new Color(9289311, false);
-   private static final Color ACCENT_PINK = new Color(16752046, false);
-   private static final Color TEXT_MAIN = new Color(16775399, false);
-   private static final Color BTN_BG = new Color(2433054, true);
-   private static final Color BTN_HOVER = new Color(3482400, true);
-   private static final int DEFAULT_COLOR = 0xFF00E5FF;
-
-   private static final int ROW_H = 22;
-   private static final int ADD_ROW_H = 15;
-
-   // All entity-type ids (built once), and the search state for the ADD view.
    private final List<String> allIds = new ArrayList<>();
-   private final List<String> filtered = new ArrayList<>();
-   private String search = "";
-   private boolean searchFocused = false;
-   private int searchX, searchY, searchW, searchH;
-   private float listScroll = 0f, addScroll = 0f;
-
-   // Colour picker (opens for one entity at a time) — the shared Photoshop-style picker used everywhere.
-   private String editing = null;   // entity id whose colour is being edited
-   private com.turtmod.ui.TurtColorPicker picker;
-
-   private float openFade = 0f;
-   private long lastFrameNs = System.nanoTime();
+   private final List<String> shown = new ArrayList<>();
+   private final Map<String, class_1799> eggs = new HashMap<>();
+   private final List<float[]> hits = new ArrayList<>();   // {x, y, w, h, kind, index}
+   private String query = "";
+   private float scroll, scrollTarget, maxScroll, open, time;
+   private long lastNs = System.nanoTime();
+   private TurtColorPicker picker;
+   private String editing;
 
    public HitboxColorsScreen(class_437 parent) {
       super(class_2561.method_43470("Hitbox Entity Colors"));
       this.parent = parent;
    }
 
-   private TurtModConfig cfg() { return TurtModClient.getConfig(); }
+   private static TurtModConfig cfg() {
+      return TurtModClient.getConfig();
+   }
 
+   @Override
    protected void method_25426() {
-      this.allIds.clear();
-      for (class_1299<?> type : class_7923.field_41177) {
-         class_2960 id = class_7923.field_41177.method_10221(type);
-         if (id != null) this.allIds.add(id.toString());
+      if (this.allIds.isEmpty()) {
+         for (class_1299<?> type : class_7923.field_41177) {
+            class_2960 id = class_7923.field_41177.method_10221(type);
+            if (id != null) this.allIds.add(id.toString());
+         }
+         this.allIds.sort(String::compareTo);
       }
-      this.allIds.sort(String::compareTo);
-      layoutPanels();
-      rebuildButtons();
+      this.refilter();
    }
 
-   private TurtUITheme theme() {
-      return new TurtUITheme(BTN_BG, PANEL_BORDER, TEXT_MAIN, BTN_HOVER, ACCENT_PINK);
-   }
-
-   private void layoutPanels() {
-      this.panelW = LOGICAL_W; this.panelH = LOGICAL_H; this.panelX = 0; this.panelY = 0;
-      this.contentX = TurtLauncher.contentX(this.panelX);
-      this.contentY = TurtLauncher.contentY(this.panelY);
-      this.contentW = TurtLauncher.contentW(this.panelW);
-      this.contentH = TurtLauncher.contentH(this.panelH);
-   }
-
-   private void rebuildButtons() {
-      this.buttons.clear();
-      TurtUITheme t = theme();
-      int sx = this.panelX + 6, sw = TurtLauncher.SIDEBAR_W - 12;
-      int sy = this.panelY + TurtLauncher.HEADER_H + 8, bh = 18, gap = 6;
-      int backY = this.panelY + this.panelH - TurtLauncher.FOOTER_H - bh - 6;
-      if (this.view == View.LIST) {
-         this.buttons.add(new TurtUIButton(sx, sy, sw, bh, "Add Entity", t, () -> { this.view = View.ADD; this.search = ""; this.searchFocused = true; this.addScroll = 0f; rebuildButtons(); })); sy += bh + gap;
-         this.buttons.add(new TurtUIButton(sx, sy, sw, bh, "Clear All", t, () -> { cfg().hud.hitboxEntityColors.clear(); ConfigManager.save(cfg()); }));
-         this.buttons.add(new TurtUIButton(sx, backY, sw, bh, "Back", t, this::method_25419));
-      } else {
-         this.buttons.add(new TurtUIButton(sx, backY, sw, bh, "Back", t, () -> { this.view = View.LIST; this.editing = null; rebuildButtons(); }));
+   private void refilter() {
+      this.shown.clear();
+      String q = this.query.trim().toLowerCase(Locale.ROOT);
+      Map<String, Integer> colors = cfg().hud.hitboxEntityColors;
+      for (String id : colors.keySet()) {   // colored ones first
+         if (q.isEmpty() || id.contains(q) || pretty(id).toLowerCase(Locale.ROOT).contains(q)) this.shown.add(id);
+      }
+      for (String id : this.allIds) {
+         if (colors.containsKey(id)) continue;
+         if (q.isEmpty() || id.contains(q) || pretty(id).toLowerCase(Locale.ROOT).contains(q)) this.shown.add(id);
       }
    }
 
-   // ── Render ──
-   public void method_25394(class_332 ctx, int mx, int my, float delta) {
-      long now = System.nanoTime();
-      float dt = Math.min((now - this.lastFrameNs) / 1_000_000_000f, 0.1f);
-      this.lastFrameNs = now;
-      this.openFade = TurtUIUtils.lerp01(this.openFade, 1f, dt, 12f);
-
-      TurtUIUtils.drawMenuBackdrop(ctx, this.field_22789, this.field_22790);
-      TurtUIUtils.drawCursorGlow(ctx, mx, my);
-      TurtUIUtils.update();
-
-      this.uiScale.compute(this.field_22789, this.field_22790, LOGICAL_W, LOGICAL_H, 8);
-      int lmx = (int) this.uiScale.toLogicalX(mx), lmy = (int) this.uiScale.toLogicalY(my);
-      this.uiScale.push(ctx);
-
-      String player = this.field_22787 != null && this.field_22787.method_1548() != null ? this.field_22787.method_1548().method_1676() : "Player";
-      TurtLauncher.drawChrome(ctx, this.field_22793, this.panelX, this.panelY, this.panelW, this.panelH,
-         this.view == View.LIST ? "Entity Colors" : "Add Entity", player, "Hitbox");
-
-      if (this.view == View.LIST) renderList(ctx, lmx, lmy); else renderAdd(ctx, lmx, lmy);
-
-      for (TurtUIButton b : this.buttons) b.render(ctx, lmx, lmy, this.field_22793);
-      if (this.picker != null) this.picker.render(ctx, this.field_22793, LOGICAL_W, LOGICAL_H, lmx, lmy);
-
-      this.uiScale.pop(ctx);
-      TurtUIUtils.drawOpenFade(ctx, this.field_22789, this.field_22790, this.openFade);
-      super.method_25394(ctx, mx, my, delta);
-   }
-
-   private void renderList(class_332 ctx, int mx, int my) {
-      TurtLauncher.drawContentPanel(ctx, this.field_22793, this.contentX, this.contentY, this.contentW, this.contentH, "YOUR ENTITY COLORS");
-      List<String> ids = new ArrayList<>(cfg().hud.hitboxEntityColors.keySet());
-      int top = this.contentY + 22, h = this.contentH - 28;
-      if (ids.isEmpty()) {
-         ctx.method_25300(this.field_22793, "No entities added yet", this.contentX + this.contentW / 2, top + h / 2 - 8, 0xFF888888);
-         ctx.method_25300(this.field_22793, "Click 'Add Entity'", this.contentX + this.contentW / 2, top + h / 2 + 4, 0xFF666666);
-         return;
-      }
-      ctx.method_44379(this.contentX + 1, top, this.contentX + this.contentW - 1, top + h);
-      for (int i = 0; i < ids.size(); i++) {
-         int ry = top + i * ROW_H - (int) this.listScroll;
-         if (ry + ROW_H <= top || ry >= top + h) continue;
-         renderRow(ctx, ids.get(i), this.contentX + 6, ry, this.contentW - 12, mx, my);
-      }
-      ctx.method_44380();
-   }
-
-   private void renderRow(class_332 ctx, String id, int x, int y, int w, int mx, int my) {
-      boolean hov = mx >= x && mx <= x + w && my >= y && my <= y + ROW_H - 2;
-      TurtUIUtils.drawRoundedRect(ctx, x, y, w, ROW_H - 2, 4, new Color(hov ? 0x33000000 : 0x1E000000, true));
-      int col = cfg().hud.hitboxEntityColors.getOrDefault(id, DEFAULT_COLOR);
-      // Colour swatch (click to edit) + remove button, right-aligned.
-      int swW = 34, swX = x + w - 34 - 8, swY = y + 3, swH = ROW_H - 8;
-      // checker under transparency
-      TurtUIUtils.drawRoundedRect(ctx, swX, swY, swW, swH, 3, new Color(0xFF303030, false));
-      TurtUIUtils.drawRoundedRect(ctx, swX, swY, swW, swH, 3, new Color(col, true));
-      TurtUIUtils.drawRoundedBorder(ctx, swX, swY, swW, swH, 3, new Color(255, 255, 255, 40));
-      int rmX = x + w - 8, rmY = y + 3;   // "×" hit area is [rmX-16 .. rmX]
-      ctx.method_51433(this.field_22793, "✕", rmX - 12, y + 5, 0xFFCC6666, false);
-      // Name = path in bold-ish, full id muted under.
+   private static String pretty(String id) {
       String path = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
-      ctx.method_51433(this.field_22793, path, x + 8, y + 3, (hov ? ACCENT_GREEN : TEXT_MAIN).getRGB(), false);
-      ctx.method_51433(this.field_22793, id, x + 8, y + 12, 0xFF6C7278, false);
+      StringBuilder sb = new StringBuilder();
+      for (String part : path.split("_")) {
+         if (part.isEmpty()) continue;
+         if (sb.length() > 0) sb.append(' ');
+         sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+      }
+      return sb.toString();
    }
 
-   private void renderAdd(class_332 ctx, int mx, int my) {
-      TurtLauncher.drawContentPanel(ctx, this.field_22793, this.contentX, this.contentY, this.contentW, this.contentH, "PICK AN ENTITY");
-      this.searchX = this.contentX + 6; this.searchY = this.contentY + 20; this.searchW = this.contentW - 12; this.searchH = 16;
-      drawField(ctx, this.searchX, this.searchY, this.searchW, this.searchH, this.search, this.searchFocused, "search entities...");
+   /** The entity's spawn egg as its icon (empty for entities without one). */
+   private class_1799 egg(String id) {
+      return this.eggs.computeIfAbsent(id, k -> {
+         class_2960 rid = class_2960.method_12829(k + "_spawn_egg");
+         if (rid == null) return class_1799.field_8037;
+         return class_7923.field_41178.method_10223(rid).map(ref -> new class_1799(ref.comp_349())).orElse(class_1799.field_8037);
+      });
+   }
 
-      this.filtered.clear();
-      String q = this.search.trim().toLowerCase();
-      for (String id : this.allIds) if (q.isEmpty() || id.toLowerCase().contains(q)) this.filtered.add(id);
+   private final com.turtmod.ui.kit.EditSession session = new com.turtmod.ui.kit.EditSession(cfg().hud);
+   /** Gradient colours live in their own map: Cancel puts those back too. */
+   private final com.turtmod.ui.kit.EditSession gradSession = new com.turtmod.ui.kit.EditSession(cfg().gradients,
+      new com.google.gson.reflect.TypeToken<java.util.HashMap<String, com.turtmod.config.TurtModConfig.GradientDef>>() { }.getType());
+   private final java.util.List<com.turtmod.ui.kit.Kit.Hit> kitHits = new java.util.ArrayList<>();
+   private long savedAt;
 
-      int top = this.contentY + 42, h = this.contentH - 48;
-      ctx.method_44379(this.contentX + 1, top, this.contentX + this.contentW - 1, top + h);
-      for (int i = 0; i < this.filtered.size(); i++) {
-         int ry = top + i * ADD_ROW_H - (int) this.addScroll;
-         if (ry + ADD_ROW_H <= top || ry >= top + h) continue;
-         String id = this.filtered.get(i);
-         boolean added = cfg().hud.hitboxEntityColors.containsKey(id);
-         boolean hov = mx >= this.contentX + 6 && mx <= this.contentX + this.contentW - 6 && my >= ry && my <= ry + ADD_ROW_H - 1;
-         if (hov) ctx.method_25294(this.contentX + 4, ry, this.contentX + this.contentW - 4, ry + ADD_ROW_H - 1, 0x33000000);
-         String path = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
-         ctx.method_51433(this.field_22793, path, this.contentX + 10, ry + 3, added ? 0xFF6C7278 : (hov ? ACCENT_GREEN.getRGB() : TEXT_MAIN.getRGB()), false);
-         if (added) ctx.method_51433(this.field_22793, "added", this.contentX + this.contentW - 40, ry + 3, 0xFF6C7278, false);
+   @Override
+   public void method_25394(class_332 ctx, int mx, int my, float delta) {
+      com.turtmod.ui.shell.ShellTheme.refresh();   // follow the kit theme (and its fade)
+      long now = System.nanoTime();
+      float dt = Math.min((now - this.lastNs) / 1e9f, 0.1f);
+      this.lastNs = now;
+      this.time += dt;
+      this.open = Paint.approach(this.open, 1f, dt, 14f);
+      this.scroll = Paint.approach(this.scroll, this.scrollTarget, dt, 18f);
+      this.hits.clear();
+      class_327 f = this.field_22793;
+      int pmx = this.picker != null ? -9999 : mx, pmy = this.picker != null ? -9999 : my;
+
+      int sw = this.field_22789, sh = this.field_22790;
+      float pw = Math.min(sw - 24, 420), ph = Math.min(sh - 24, 320);
+      float px = (sw - pw) / 2f, py = (sh - ph) / 2f + (1f - this.open) * 6f;
+      Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
+      com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
+
+      // header: title + search
+      String title = "Entity colors";
+      Paint.text(ctx, f, title, px + 12, py + 11, TurtMenuScreen.TEXT);
+      float sx = px + 22 + f.method_1727(title), sy = py + 7, sW = pw - (sx - px) - 10;
+      com.turtmod.ui.kit.PixelBox.round(ctx, sx, sy, sW, 17, 5, this.query.isEmpty() ? TurtMenuScreen.SURFACE : Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.18f));
+      String q = this.query.isEmpty() ? "Type to find an entity" : this.query + ((this.time % 1f) < 0.5f ? "_" : "");
+      Paint.text(ctx, f, Paint.fit(f, q, sW - 14, 1f), sx + 7, sy + 5, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
+      Paint.rect(ctx, px, py + 29, pw, 1, TurtMenuScreen.LINE);
+
+      // list
+      Map<String, Integer> colors = cfg().hud.hitboxEntityColors;
+      float lx = px + 8, ly = py + 34, lw = pw - 16, lh = ph - 34 - 30;
+      ctx.method_44379((int) lx, (int) ly, (int) (lx + lw), (int) (ly + lh));
+      if (this.shown.isEmpty()) {
+         String m = "No entity matches that search.";
+         Paint.text(ctx, f, m, lx + lw / 2f - f.method_1727(m) / 2f, ly + lh / 2f - 4, TurtMenuScreen.FAINT);
       }
+      int first = Math.max(0, (int) (this.scroll / ROW));
+      for (int i = first; i < this.shown.size(); i++) {
+         float y = ly + i * ROW - this.scroll;
+         if (y > ly + lh) break;
+         String id = this.shown.get(i);
+         Integer col = colors.get(id);
+         boolean hov = pmx >= lx && pmx < lx + lw && pmy >= Math.max(y, ly) && pmy < Math.min(y + ROW - 2, ly + lh);
+         com.turtmod.ui.kit.PixelBox.round(ctx, lx, y, lw, ROW - 2, 5, hov ? TurtMenuScreen.ROW_HOVER : (col != null ? TurtMenuScreen.SURFACE : 0));
+         class_1799 egg = this.egg(id);
+         if (!egg.method_7960()) ctx.method_51427(egg, (int) lx + 4, (int) y + 2);
+         Paint.text(ctx, f, pretty(id), lx + 26, y + 3, col != null ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+         Paint.textScaled(ctx, f, id, lx + 26, y + 12.5f, 0.65f, TurtMenuScreen.FAINT);
+         if (col != null) {
+            float swX = lx + lw - 58;
+            com.turtmod.ui.kit.PixelBox.round(ctx, swX, y + 4, 30, ROW - 10, 3, 0xFF2A2F37);
+            com.turtmod.ui.kit.PixelBox.round(ctx, swX, y + 4, 30, ROW - 10, 3, col);
+            float rx = lx + lw - 22;
+            boolean rh = pmx >= rx && pmx < rx + 16 && pmy >= y + 3 && pmy < y + ROW - 5;
+            com.turtmod.ui.kit.PixelBox.round(ctx, rx, y + 3, 16, ROW - 8, 4, rh ? TurtMenuScreen.DANGER : 0);
+            com.turtmod.ui.shell.ShellIcons.draw(ctx, com.turtmod.ui.shell.ShellIcons.CLOSE, (rx + 5) - 1, (y + 6) - 0.5f, 8, rh ? 0xFFFFFFFF : TurtMenuScreen.MUTED);
+            this.hit(lx, y, lw, ROW - 2, 0, i, ly, lh);
+            this.hit(rx, y + 3, 16, ROW - 8, 1, i, ly, lh);
+         } else {
+            if (hov) Paint.text(ctx, f, "+ add", lx + lw - 10 - f.method_1727("+ add"), y + 6, TurtMenuScreen.ACCENT);
+            this.hit(lx, y, lw, ROW - 2, 0, i, ly, lh);
+         }
+      }
+      this.maxScroll = Math.max(0, this.shown.size() * ROW - lh);
+      this.scrollTarget = Math.max(0, Math.min(this.scrollTarget, this.maxScroll));
       ctx.method_44380();
+
+      // footer: status · Clear all · Cancel · Save
+      float fy = py + ph - com.turtmod.ui.kit.SaveFooter.H;
+      this.kitHits.clear();
+      com.turtmod.ui.kit.SaveFooter.draw(ctx, f, "footer", px, fy, pw, this.session.dirty() || this.gradSession.dirty(), this.savedAt, pmx, pmy, this.kitHits);
+      if (!colors.isEmpty()) {
+         float bx = px + pw - 8 - (f.method_1727("Save") + 20) - 4 - (f.method_1727("Cancel") + 16) - 4 - (f.method_1727("Clear all") + 14);
+         this.button(ctx, f, pmx, pmy, bx, fy + 4, "Clear all", 3, TurtMenuScreen.SURFACE, TurtMenuScreen.DANGER);
+      }
+
+      if (this.picker != null) this.picker.render(ctx, f, sw, sh, mx, my);
+   }
+
+   private void hit(float x, float y, float w, float h, int kind, int index, float clipY, float clipH) {
+      float top = Math.max(y, clipY), bottom = Math.min(y + h, clipY + clipH);
+      if (bottom - top >= 1) this.hits.add(new float[]{x, top, w, bottom - top, kind, index});
+   }
+
+   private void button(class_332 ctx, class_327 f, int mx, int my, float x, float y, String label, int kind, int fill, int text) {
+      float w = f.method_1727(label) + 14;
+      boolean hov = mx >= x && mx < x + w && my >= y && my < y + 15;
+      com.turtmod.ui.kit.TurtButton.legacy(ctx, f, x, y, w, 15, label, fill, mx, my, 1f);
+      this.hits.add(new float[]{x, y, w, 15, kind, -1});
+   }
+
+   private void openPicker(String id) {
+      Map<String, Integer> colors = cfg().hud.hitboxEntityColors;
+      if (!colors.containsKey(id)) {
+         colors.put(id, DEFAULT_COLOR);
+         this.refilter();
+      }
+      this.editing = id;
+      this.picker = new TurtColorPicker(colors.get(id), pretty(id), true, argb -> colors.put(id, argb), this::closePicker, com.turtmod.config.GradientKeys.HITBOX_ENTITY + id);
    }
 
    private void closePicker() {
-      if (this.editing != null) {
-         ConfigManager.save(cfg());
-      }
+      if (this.editing != null) ConfigManager.save(cfg());
       this.editing = null;
       this.picker = null;
    }
 
-   private void drawField(class_332 ctx, int x, int y, int w, int h, String text, boolean focused, String ph) {
-      TurtUIUtils.drawRoundedRect(ctx, x, y, w, h, 3, Palette.SEARCH_BG);
-      TurtUIUtils.drawRoundedBorder(ctx, x, y, w, h, 3, focused ? Palette.GREEN : Palette.SEARCH_BORDER);
-      boolean empty = text.isEmpty() && !focused;
-      ctx.method_51433(this.field_22793, empty ? ph : text + (focused ? "_" : ""), x + 4, y + (h - 8) / 2, (empty ? Palette.TEXT_MUTED : Palette.TEXT).getRGB(), false);
-   }
-
-   // ── Input ──
-   public boolean method_25402(class_11909 click, boolean bl) {
-      double mx = this.uiScale.toLogicalX(click.comp_4798()), my = this.uiScale.toLogicalY(click.comp_4799());
+   @Override
+   public boolean method_25402(class_11909 click, boolean doubled) {
+      double mx = click.comp_4798(), my = click.comp_4799();
       int button = click.method_74245();
-
-      if (this.picker != null) {   // picker is modal
-         if (this.picker.mouseClicked(mx, my, button)) return true;
-         if (this.picker.isOutside(mx, my)) closePicker();   // click outside closes (already applied live)
+      if (this.picker != null) {
+         if (this.picker.isOutside(mx, my) && !this.picker.isEditingField()) {
+            this.picker.remember();
+            this.closePicker();
+            return true;
+         }
+         this.picker.mouseClicked(mx, my, button);
          return true;
       }
-
-      for (TurtUIButton b : this.buttons) if (b.mouseClicked(mx, my, button)) return true;
-
-      if (this.view == View.LIST) {
-         List<String> ids = new ArrayList<>(cfg().hud.hitboxEntityColors.keySet());
-         int top = this.contentY + 22, h = this.contentH - 28;
-         if (mx >= this.contentX && mx <= this.contentX + this.contentW && my >= top && my <= top + h) {
-            for (int i = 0; i < ids.size(); i++) {
-               int ry = top + i * ROW_H - (int) this.listScroll;
-               int x = this.contentX + 6, w = this.contentW - 12;
-               if (my < ry || my > ry + ROW_H - 2) continue;
-               int rmX = x + w - 8;
-               if (mx >= rmX - 16 && mx <= rmX + 2) {   // remove
-                  cfg().hud.hitboxEntityColors.remove(ids.get(i));
-                  ConfigManager.save(cfg());
-                  return true;
-               }
-               openPicker(ids.get(i));   // anywhere else on the row edits the colour
-               return true;
-            }
+      for (com.turtmod.ui.kit.Kit.Hit kh : this.kitHits) {
+         if (!kh.in(mx, my)) continue;
+         if (kh.id().endsWith(":cancel")) {   // undo every colour change made since the screen opened
+            this.session.revert();
+            this.gradSession.revert();
+            ConfigManager.save(cfg());
+            this.refilter();
          }
-      } else {
-         this.searchFocused = mx >= this.searchX && mx <= this.searchX + this.searchW && my >= this.searchY && my <= this.searchY + this.searchH;
-         if (this.searchFocused) return true;
-         int top = this.contentY + 42, h = this.contentH - 48;
-         if (mx >= this.contentX && mx <= this.contentX + this.contentW && my >= top && my <= top + h) {
-            for (int i = 0; i < this.filtered.size(); i++) {
-               int ry = top + i * ADD_ROW_H - (int) this.addScroll;
-               if (my < ry || my > ry + ADD_ROW_H - 1) continue;
-               String id = this.filtered.get(i);
-               if (!cfg().hud.hitboxEntityColors.containsKey(id)) {
-                  cfg().hud.hitboxEntityColors.put(id, DEFAULT_COLOR);
-                  ConfigManager.save(cfg());
-               }
-               this.view = View.LIST;
-               rebuildButtons();
-               openPicker(id);
-               return true;
-            }
-         }
+         this.session.saved();
+         this.gradSession.saved();
+         this.savedAt = System.currentTimeMillis();
+         this.method_25419();
+         return true;
       }
-      return super.method_25402(click, bl);
+      for (int i = this.hits.size() - 1; i >= 0; i--) {
+         float[] h = this.hits.get(i);
+         if (mx < h[0] || mx >= h[0] + h[2] || my < h[1] || my >= h[1] + h[3]) continue;
+         int idx = (int) h[5];
+         switch ((int) h[4]) {
+            case 0 -> this.openPicker(this.shown.get(idx));
+            case 1 -> {
+               cfg().hud.hitboxEntityColors.remove(this.shown.get(idx));
+               ConfigManager.save(cfg());
+               this.refilter();
+            }
+            case 2 -> this.method_25419();
+            case 3 -> {
+               cfg().hud.hitboxEntityColors.clear();
+               ConfigManager.save(cfg());
+               this.refilter();
+            }
+            default -> {
+               continue;
+            }
+         }
+         return true;
+      }
+      return super.method_25402(click, doubled);
    }
 
-   private void openPicker(String id) {
-      this.editing = id;
-      int c = cfg().hud.hitboxEntityColors.getOrDefault(id, DEFAULT_COLOR);
-      String label = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
-      this.picker = new com.turtmod.ui.TurtColorPicker(c, label, true,
-         argb -> cfg().hud.hitboxEntityColors.put(id, argb),   // live-apply while editing
-         this::closePicker);
-   }
-
+   @Override
    public boolean method_25403(class_11909 click, double dx, double dy) {
-      if (this.picker != null) {
-         double mx = this.uiScale.toLogicalX(click.comp_4798()), my = this.uiScale.toLogicalY(click.comp_4799());
-         if (this.picker.mouseDragged(mx, my)) return true;
-      }
+      if (this.picker != null && this.picker.mouseDragged(click.comp_4798(), click.comp_4799())) return true;
       return super.method_25403(click, dx, dy);
    }
 
+   @Override
    public boolean method_25406(class_11909 click) {
-      if (this.picker != null) { this.picker.mouseReleased(); return true; }
+      if (this.picker != null) {
+         this.picker.mouseReleased();
+         return true;
+      }
       return super.method_25406(click);
    }
 
-   public boolean method_25401(double mx, double my, double ha, double va) {
+   @Override
+   public boolean method_25401(double mx, double my, double h, double v) {
       if (this.picker != null) return true;
-      if (this.view == View.LIST) {
-         int rows = cfg().hud.hitboxEntityColors.size();
-         float max = Math.max(0f, rows * ROW_H - (this.contentH - 28));
-         this.listScroll = Math.max(0f, Math.min(max, this.listScroll - (float) va * 24f));
-         return true;
-      } else {
-         float max = Math.max(0f, this.filtered.size() * ADD_ROW_H - (this.contentH - 48));
-         this.addScroll = Math.max(0f, Math.min(max, this.addScroll - (float) va * 24f));
-         return true;
-      }
+      this.scrollTarget = (float) Math.max(0, Math.min(this.maxScroll, this.scrollTarget - v * 30));
+      return true;
    }
 
-   public boolean method_25400(class_11905 event) {
+   @Override
+   public boolean method_25400(class_11905 input) {
+      char ch = (char) input.comp_4793();
       if (this.picker != null) {
-         String s = event.method_74226();
-         if (s != null && !s.isEmpty()) { this.picker.charTyped(s.charAt(0)); }
+         this.picker.charTyped(ch);
          return true;
       }
-      if (this.searchFocused) {
-         String s = event.method_74226();
-         if (s != null && !s.isEmpty() && this.search.length() < 32) { this.search += s; this.addScroll = 0f; return true; }
+      if (ch >= ' ' && ch != 127 && this.query.length() < 32) {
+         this.query += ch;
+         this.scrollTarget = 0;
+         this.refilter();
+         return true;
       }
-      return super.method_25400(event);
+      return super.method_25400(input);
    }
 
+   @Override
    public boolean method_25404(class_11908 input) {
       int key = input.comp_4795();
       if (this.picker != null) {
-         if (key == 256 && !this.picker.isEditingField()) { closePicker(); return true; }   // Esc closes when not editing a field
+         if (key == 256 && !this.picker.isEditingField()) {
+            this.picker.remember();
+            this.closePicker();
+            return true;
+         }
          this.picker.keyPressed(key);
          return true;
       }
-      if (this.searchFocused) {
-         if (key == 259) { if (!this.search.isEmpty()) this.search = this.search.substring(0, this.search.length() - 1); this.addScroll = 0f; return true; }
-         if (key == 257 || key == 335 || key == 256) { this.searchFocused = false; return true; }
+      if (key == 259 && !this.query.isEmpty()) {
+         this.query = this.query.substring(0, this.query.length() - 1);
+         this.refilter();
+         return true;
+      }
+      if (key == 256 && !this.query.isEmpty()) {
+         this.query = "";
+         this.refilter();
+         return true;
       }
       return super.method_25404(input);
    }
 
+   @Override
    public void method_25419() {
       if (this.field_22787 != null) this.field_22787.method_1507(this.parent);
    }

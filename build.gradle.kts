@@ -40,6 +40,13 @@ loom {
 			sourceSet(sourceSets.main.get())
 		}
 	}
+	// Dev client only: report every optional (require = 0) mixin injector that applied 0 times, so a silently
+	// broken feature shows up in the log as "Injection count ... was 0" instead of just not working.
+	runs {
+		named("client") {
+			vmArg("-Dmixin.debug.countInjections=true")
+		}
+	}
 }
 
 dependencies {
@@ -49,8 +56,6 @@ dependencies {
 	implementation(files(rootProject.file("src/main/resources/META-INF/jars/DiscordIPC-0.11.3.jar")))
 
 	modImplementation("net.fabricmc.fabric-api:fabric-api:${deps.fabricApi}")
-	modImplementation("net.fabricmc:fabric-language-kotlin:${deps.kotlin}")
-	modImplementation("me.shedaniel.cloth:cloth-config-fabric:${deps.cloth}")
 	modImplementation("com.terraformersmc:modmenu:${deps.modmenu}")
 }
 

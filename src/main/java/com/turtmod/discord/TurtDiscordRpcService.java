@@ -24,10 +24,22 @@ public final class TurtDiscordRpcService {
    public static final String DEFAULT_LARGE_IMAGE_TEXT = "TurtMod";
    private static final int PRESENCE_INTERVAL_TICKS = 40;
    private static final int CONNECT_RETRY_INTERVAL_TICKS = 100;
-   private static IPCClient ipcClient;
-   private static boolean connectAttemptInProgress = false;
-   private static boolean warnedNoDiscord = false;
-   private static int connectRetryTicks = 0;
+   private static volatile IPCClient ipcClient;
+   private static volatile boolean connectAttemptInProgress = false;
+   private static volatile boolean warnedNoDiscord = false;
+   private static volatile int connectRetryTicks = 0;
+   /** Failed connects in a row: the wait doubles each time (5 s, 10 s, 20 s ... max 2 min), reset when connected. */
+   private static volatile int failedConnects = 0;
+   private static final java.util.concurrent.ExecutorService CONNECT = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+      Thread t = new Thread(r, "TurtMod-Discord-IPC");
+      t.setContextClassLoader(com.turtmod.TurtModClient.class.getClassLoader());   // knot loader: vanilla ServiceLoaders (address resolver) need it
+      t.setDaemon(true);
+      return t;
+   });
+
+   private static int backoffTicks() {
+      return Math.min(2400, 100 << Math.min(5, failedConnects));
+   }
    private static int presenceTicks = 0;
    private static long activityStartedAt = epochSeconds();
    private static String currentApplicationId = "";
@@ -72,8 +84,9 @@ public final class TurtDiscordRpcService {
                         }
 
                         if (!matchesLastSnapshot(snapshot)) {
-                           updatePresence(snapshot);
                            cacheSnapshot(snapshot);
+                           // pipe writes to Discord can stall; never do them on the render thread
+                           com.turtmod.utils.TurtAsync.NET.execute(() -> updatePresence(snapshot));
                         }
                      }
                   }
@@ -146,25 +159,25 @@ public final class TurtDiscordRpcService {
          } else {
             IPCClient clientRef = ipcClient;
             connectAttemptInProgress = true;
-            TurtLogger.info("Connecting Discord RPC...");
-            Thread thread = new Thread(() -> {
+            if (failedConnects == 0) {
+               TurtLogger.info("Connecting Discord RPC...");   // only the first try is logged, not every retry
+            }
+            CONNECT.execute(() -> {
                try {
                   clientRef.connect(new DiscordBuild[]{DiscordBuild.ANY});
                } catch (NoDiscordClientException var6) {
                   if (!warnedNoDiscord) {
                      warnedNoDiscord = true;
-                     TurtLogger.warning("Discord RPC could not find an open Discord client.");
+                     TurtLogger.warning("Discord RPC could not find an open Discord client (will keep trying quietly).");
                   }
                } catch (Throwable t) {
-                  TurtLogger.error("Failed to connect Discord IPC: " + t.getClass().getSimpleName());
+                  if (failedConnects == 0) TurtLogger.error("Failed to connect Discord IPC: " + t.getClass().getSimpleName());
                } finally {
                   connectAttemptInProgress = false;
-                  connectRetryTicks = 100;
+                  if (!isConnected()) failedConnects++;
+                  connectRetryTicks = backoffTicks();
                }
-
-            }, "TurtMod-Discord-IPC");
-            thread.setDaemon(true);
-            thread.start();
+            });
          }
       }
    }
@@ -225,14 +238,18 @@ public final class TurtDiscordRpcService {
       String screenName = screen == null ? "" : screen.getClass().getSimpleName();
       String screenClassName = screen == null ? "" : screen.getClass().getName();
       String onVersion = "on minecraft " + mcVersion();
+      if (rpc.showUsername && client.method_1548() != null) {
+         onVersion = "as " + client.method_1548().method_1676() + " \u00b7 " + onVersion;
+      }
 
       // In-world: the exact layout the user asked for — "TurtMod" / "Playing <server-or-world>" /
       // "on minecraft <version>", with the large image keyed to the dimension (tooltip = the
       // server/world name) and the small image being the TurtMod logo (set in updatePresence).
       if (client.field_1724 != null && client.field_1687 != null && !(screen != null && screenClassName.startsWith("com.turtmod."))) {
          boolean singleplayer = client.method_1576() != null;
-         String scene = sceneName(client, singleplayer);
-         String largeKey = dimensionAsset(client);
+         String scene = sceneName(client, singleplayer, rpc);
+         // Privacy: only reveal the dimension when the user opted in.
+         String largeKey = rpc.showDimension ? dimensionAsset(client) : "logo";
          // activityKey carries scene + dimension so changing server/world/dimension refreshes the card.
          String activityKey = (singleplayer ? "singleplayer:" : "multiplayer:") + scene + ":" + largeKey;
          return new PresenceSnapshot(activityKey, trim("Playing " + scene), trim(onVersion), largeKey, trim(scene));
@@ -241,18 +258,17 @@ public final class TurtDiscordRpcService {
       // Menus / config — keep the same name + version line, large image is the TurtMod logo.
       if (screen != null && screenClassName.startsWith("com.turtmod.")) {
          return new PresenceSnapshot("turtmod:config", trim("Editing TurtMod settings"), trim(onVersion), "logo", "TurtMod");
-      } else if ("TitleScreen".equals(screenName)) {
+      } else if (screen instanceof net.minecraft.class_442) {          // title screen
          return new PresenceSnapshot("menu:title", trim("Main menu"), trim(onVersion), "logo", "TurtMod");
-      } else if ("SelectWorldScreen".equals(screenName)) {
+      } else if (screen instanceof net.minecraft.class_526) {          // world select
          return new PresenceSnapshot("menu:worlds", trim("Selecting a world"), trim(onVersion), "logo", "TurtMod");
-      } else if (!screenName.contains("Multiplayer") && !"AddServerScreen".equals(screenName) && !"DirectConnectScreen".equals(screenName)) {
-         if ("ConnectScreen".equals(screenName) || "DownloadingTerrainScreen".equals(screenName)) {
-            String joining = sceneName(client, false);
-            return new PresenceSnapshot("menu:joining:" + joining, trim("Joining " + joining), trim(onVersion), "logo", "TurtMod");
-         }
-         return new PresenceSnapshot("menu:generic", trim("In menus"), trim(onVersion), "logo", "TurtMod");
-      } else {
+      } else if (screen instanceof net.minecraft.class_500) {          // multiplayer server list
          return new PresenceSnapshot("menu:servers", trim("Browsing servers"), trim(onVersion), "logo", "TurtMod");
+      } else if (screen instanceof net.minecraft.class_412 || screen instanceof net.minecraft.class_3928) {   // connecting / loading
+         String joining = sceneName(client, false, rpc);
+         return new PresenceSnapshot("menu:joining:" + joining, trim("Joining " + joining), trim(onVersion), "logo", "TurtMod");
+      } else {
+         return new PresenceSnapshot("menu:generic", trim("In menus"), trim(onVersion), "logo", "TurtMod");
       }
    }
 
@@ -269,7 +285,11 @@ public final class TurtDiscordRpcService {
    }
 
    /** The "scene" shown after "Playing " — the server name (multiplayer) or the world name (singleplayer). */
-   private static String sceneName(class_310 client, boolean singleplayer) {
+   private static String sceneName(class_310 client, boolean singleplayer, TurtModConfig.DiscordRpc rpc) {
+      // Privacy: server/world names (and raw IPs) are only shown when "Show Server Name" is on.
+      if (!rpc.showServerName) {
+         return singleplayer ? "Singleplayer" : "Multiplayer";
+      }
       if (singleplayer) {
          try {
             if (client.method_1576() != null) {
@@ -372,6 +392,8 @@ public final class TurtDiscordRpcService {
       }
 
       public void onReady(IPCClient client) {
+         TurtDiscordRpcService.failedConnects = 0;
+         TurtDiscordRpcService.warnedNoDiscord = false;
          TurtDiscordRpcService.presenceTicks = 40;
          TurtDiscordRpcService.sendBootstrapPresence();
          User currentUser = client.getCurrentUser();
@@ -384,11 +406,11 @@ public final class TurtDiscordRpcService {
       }
 
       public void onClose(IPCClient client, JsonObject json) {
-         TurtDiscordRpcService.connectRetryTicks = 100;
+         TurtDiscordRpcService.connectRetryTicks = backoffTicks();
       }
 
       public void onDisconnect(IPCClient client, Throwable t) {
-         TurtDiscordRpcService.connectRetryTicks = 100;
+         TurtDiscordRpcService.connectRetryTicks = backoffTicks();
          if (t != null) {
             TurtLogger.warning("Discord RPC disconnected: " + t.getClass().getSimpleName());
          }

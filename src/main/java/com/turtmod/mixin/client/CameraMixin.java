@@ -31,4 +31,10 @@ public abstract class CameraMixin {
    private float turtmod$freelookPitch(class_1297 entity, float tickDelta, Operation<Float> original) {
       return FreeLookFeature.isActive() ? FreeLookFeature.getPitch() : original.call(entity, tickDelta);
    }
+
+   /** Round 12: freelook scroll distance (third-person camera distance x multiplier). */
+   @org.spongepowered.asm.mixin.injection.ModifyArg(method = "method_19321", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/class_4184;method_19318(F)F"), index = 0, require = 0)
+   private float turtmod$freelookDistance(float d) {
+      return FreeLookFeature.isActive() ? d * FreeLookFeature.distance : d;
+   }
 }

@@ -23,6 +23,8 @@ public abstract class EntityRendererMixin {
       at = {@At("TAIL")}
    )
    private void turtmod$setHeartsLine(class_11890 player, class_10055 state, float tickDelta, CallbackInfo ci) {
+      state.field_53337 = com.turtmod.combat.TotemPopCounter.decorate(player, state.field_53337);   // "-N" totem pops
+      if (player == class_310.method_1551().field_1724) state.field_53337 = com.turtmod.visual.NickHider.apply(state.field_53337);
       TurtModConfig config = TurtModClient.getConfig();
       if (config != null && config.misc.enabled && config.combat.playerHealthIndicator) {
          class_310 client = class_310.method_1551();
@@ -33,6 +35,16 @@ public abstract class EntityRendererMixin {
                && !(config.combat.playerHealthIndicatorArmorOnly && turtmod$hasVisibleArmor(player))) {
             PlayerHeartSpriteRenderer.clear(state);
             return;
+         }
+         // Max distance / only when hurt (Health Indicators-style filters). Never filters yourself.
+         if (client != null && client.field_1724 != null && player != client.field_1724) {
+            int maxDist = config.combat.healthIndicatorMaxDistance;
+            boolean far = maxDist > 0 && client.field_1724.method_5739(player) > maxDist;
+            boolean full = config.combat.healthIndicatorOnlyDamaged && player.method_6032() >= player.method_6063() && player.method_6067() <= 0f;
+            if (far || full) {
+               PlayerHeartSpriteRenderer.clear(state);
+               return;
+            }
          }
          if (config.combat.playerHealthIndicatorStyle == TurtModConfig.PlayerHealthIndicatorStyle.SPRITE) {
             if (client != null && player != client.field_1724) {
@@ -82,12 +94,35 @@ public abstract class EntityRendererMixin {
          || !entity.method_6118(class_1304.field_6166).method_7960();
    }
 
+   // the label only changes when the numbers change: cache it instead of rebuilding per player per frame
+   @org.spongepowered.asm.mixin.Unique
+   private static final java.util.Map<Long, class_2561> TURTMOD_LABELS = new java.util.LinkedHashMap<>(64, 0.75f, true) {
+      @Override
+      protected boolean removeEldestEntry(java.util.Map.Entry<Long, class_2561> e) {
+         return this.size() > 256;
+      }
+   };
+
    private static class_2561 buildIndicatorText(float health, float maxHealth, float absorption, TurtModConfig.PlayerHealthIndicatorStyle style, int maxHeartsCap) {
+      long key = ((long) Math.round(health * 10f) & 0xFFFFL)
+         | (((long) Math.round(maxHealth * 10f) & 0xFFFFL) << 16)
+         | (((long) Math.round(absorption * 10f) & 0xFFFFL) << 32)
+         | (((long) style.ordinal() & 0xFFL) << 48)
+         | (((long) maxHeartsCap & 0xFFL) << 56);
+      class_2561 cached = TURTMOD_LABELS.get(key);
+      if (cached == null) {
+         cached = buildIndicatorTextUncached(health, maxHealth, absorption, style, maxHeartsCap);
+         TURTMOD_LABELS.put(key, cached);
+      }
+      return cached;
+   }
+
+   private static class_2561 buildIndicatorTextUncached(float health, float maxHealth, float absorption, TurtModConfig.PlayerHealthIndicatorStyle style, int maxHeartsCap) {
       if (style == TurtModConfig.PlayerHealthIndicatorStyle.NUMBER) {
-         return class_2561.method_43470(String.format("%.1f + %.1f", health, absorption)).method_54663(16777215);
+         return class_2561.method_43470(com.turtmod.utils.Fmt.num(health, 1) + " + " + com.turtmod.utils.Fmt.num(absorption, 1)).method_54663(16777215);
       } else if (style == TurtModConfig.PlayerHealthIndicatorStyle.COMPACT) {
          float total = health + absorption;
-         return class_2561.method_43470(String.format("%.1f HP", total)).method_54663(healthColor(health, maxHealth));
+         return class_2561.method_43470(com.turtmod.utils.Fmt.num(total, 1) + " HP").method_54663(healthColor(health, maxHealth));
       } else {
          return buildHotbarHeartText(health, maxHealth, absorption, maxHeartsCap);
       }

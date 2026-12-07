@@ -35,9 +35,9 @@
     "fabricloader": "\u003e\u003d0.18.4",
     "minecraft": "${minecraft}",
     "java": "\u003e\u003d21",
-    "fabric-api": "*",
-    "fabric-language-kotlin": "*",
-    "cloth-config": "*",
+    "fabric-api": "*"
+  },
+  "suggests": {
     "modmenu": "*"
   },
   "jars": [

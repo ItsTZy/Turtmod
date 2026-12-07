@@ -10,6 +10,8 @@ public class SkinPreset {
    public boolean slim = false;     // false = classic, true = slim
    public String capeId = null;     // Mojang cape id to wear, or null for none
    public String capeName = null;   // display name of the chosen cape
+   public boolean favourite = false; // starred: shown first in the wardrobe
+   public long lastUsed = 0;         // when it was last applied (Recent sort = your skin history)
 
    public SkinPreset() {
    }

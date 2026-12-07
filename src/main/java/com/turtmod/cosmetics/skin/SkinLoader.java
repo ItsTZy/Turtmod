@@ -48,27 +48,41 @@ public final class SkinLoader {
          class_310 client = class_310.method_1551();
          if (client == null) { fetching = false; return; }
 
-         // Load + register on render thread
-         client.execute(() -> {
+         // decode on the IO thread, register the texture on the game thread
+         com.turtmod.utils.TurtAsync.IO.execute(() -> {
+            class_1011 decoded = null;
             try {
-               class_1011 image = loadAndNormalize(path);
-               if (image == null) { fetching = false; fetched = true; return; }
-               class_1043 texture = new class_1043(() -> "turtmod:skin/" + uniqueKey, image);
-               client.method_1531().method_4616(id, texture);
-               textureId = id;
-               TurtLogger.info("[turtmod] Skin registered: " + id);
+               decoded = loadAndNormalize(path);
             } catch (Exception e) {
-               TurtLogger.warning("[turtmod] Skin load failed: " + path + " — " + e.getMessage());
-            } finally {
-               fetched = true;
-               fetching = false;
+               TurtLogger.warning("[turtmod] Skin load failed: " + path + " - " + e.getMessage());
             }
+            final class_1011 image = decoded;
+            client.execute(() -> {
+               try {
+                  if (image != null) {
+                     client.method_1531().method_4616(id, new class_1043(() -> "turtmod:skin/" + uniqueKey, image));
+                     textureId = id;
+                  }
+               } catch (Exception e) {
+                  TurtLogger.warning("[turtmod] Skin register failed: " + path + " - " + e.getMessage());
+               } finally {
+                  fetched = true;
+                  fetching = false;
+               }
+            });
          });
       }
 
       @Override
       public void close() {
-         // Texture stays registered in TextureManager until resource reload; just drop our reference
+         // free the GPU texture (it used to stay until a resource reload)
+         class_2960 id = textureId;
+         if (id != null) {
+            class_310 mc = class_310.method_1551();
+            if (mc != null) mc.execute(() -> {
+               try { mc.method_1531().method_4615(id); } catch (Throwable ignored) { }
+            });
+         }
          textureId = null;
          fetched = false;
          fetching = false;
@@ -100,8 +114,23 @@ public final class SkinLoader {
     * Returns a handle for the given skin file, creating and caching one if absent.
     * The key is path + lastModified so file edits automatically create a new handle.
     */
+   private static final java.util.Map<String, Object[]> RECENT = new java.util.HashMap<>();   // path -> {checkedAtMs, handle}
+
    public static SkinHandle get(Path path) {
-      if (path == null || !Files.isReadable(path)) return null;
+      if (path == null) return null;
+      String abs = path.toAbsolutePath().toString();
+      Object[] recent = RECENT.get(abs);
+      long nowMs = System.currentTimeMillis();
+      if (recent != null && nowMs - (Long) recent[0] < 1000L) {
+         return (SkinHandle) recent[1];   // no disk access every frame
+      }
+      SkinHandle h = getUncached(path);
+      RECENT.put(abs, new Object[]{nowMs, h});
+      return h;
+   }
+
+   private static SkinHandle getUncached(Path path) {
+      if (!Files.isReadable(path)) return null;
       try {
          long modified = Files.getLastModifiedTime(path).toMillis();
          String key = path.toAbsolutePath().toString() + "_" + modified;

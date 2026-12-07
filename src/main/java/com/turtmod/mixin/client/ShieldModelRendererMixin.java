@@ -48,6 +48,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin({class_10509.class})
 public abstract class ShieldModelRendererMixin {
+   private static final class_2960 TURTMOD$SHIELD_BASE = class_2960.method_60656("textures/entity/shield_base_nopattern.png");
+
    @Shadow
    @Final
    private class_600 field_55441;
@@ -58,6 +60,17 @@ public abstract class ShieldModelRendererMixin {
    @Shadow
    @Final
    private class_11701 field_61858;
+
+   @org.spongepowered.asm.mixin.Unique
+   private boolean turtmod$pushedPlain;
+
+   @Inject(method = {"method_65707"}, at = {@At("RETURN")})
+   private void turtmod$popPlainShield(@Nullable class_9323 componentMap, class_811 displayContext, class_4587 matrices, class_11659 queue, int light, int overlay, boolean glint, int seed, CallbackInfo ci) {
+      if (this.turtmod$pushedPlain) {
+         this.turtmod$pushedPlain = false;
+         matrices.method_22909();
+      }
+   }
 
    @Inject(
       method = {"method_65707"},
@@ -70,7 +83,23 @@ public abstract class ShieldModelRendererMixin {
       if (config == null || client == null || client.field_1724 == null) {
          return;
       }
-      if (!config.misc.enabled || !config.visual.shieldStatusRecolor) {
+      if (!config.misc.enabled || !config.visual.shieldTweaksEnabled) {
+         return;
+      }
+      if (!config.visual.shieldStatusRecolor) {
+         // no recolor: still apply size / offset around the vanilla shield (popped at RETURN)
+         if (displayContext != class_811.field_4318 && (config.visual.customShieldSize || config.visual.shieldYOffset != 0)) {
+            class_1657 holder = this.getShieldHolder(client, displayContext);
+            matrices.method_22903();
+            matrices.method_46416(0.0F, (float)config.visual.shieldYOffset / 16.0F, 0.0F);
+            if (config.visual.customShieldSize) {
+               boolean isSelf = holder == client.field_1724;
+               float scale = isSelf ? config.visual.selfShieldScale : config.visual.othersShieldScale;
+               matrices.method_22905(scale, scale, scale);
+               if (isSelf) matrices.method_46416(config.visual.selfShieldOffsetX, config.visual.selfShieldOffsetY, 0.0F);
+            }
+            this.turtmod$pushedPlain = true;
+         }
          return;
       }
       // field_4318 = ground (dropped item) — leave it vanilla. GUI (field_4317) is NOW recoloured
@@ -98,7 +127,7 @@ public abstract class ShieldModelRendererMixin {
          }
       }
 
-      class_2960 baseTexture = class_2960.method_60656("textures/entity/shield_base_nopattern.png");
+      class_2960 baseTexture = TURTMOD$SHIELD_BASE;
       if (config.visual.shieldGrayscaleTexture) {
          baseTexture = GrayscaleTextureCache.get(baseTexture);
       }

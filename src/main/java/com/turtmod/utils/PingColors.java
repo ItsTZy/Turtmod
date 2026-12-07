@@ -49,4 +49,31 @@ public final class PingColors {
       int b = Math.round(bStart + (bEnd - bStart) * offset);
       return r << 16 | g << 8 | b;
    }
+
+   private static String lastFormat;
+   private static boolean lastFormatValid;
+
+   /** {@code String.format(fmt, ms)} that can never throw (bad user formats fall back to "Nms"). */
+   public static String safeFormat(String fmt, int ms) {
+      if (fmt == null || fmt.isEmpty()) {
+         return ms + "ms";
+      }
+      if (!fmt.equals(lastFormat)) {
+         lastFormat = fmt;
+         try {
+            String.format(fmt, 0);
+            lastFormatValid = true;
+         } catch (RuntimeException e) {
+            lastFormatValid = false;
+         }
+      }
+      if (!lastFormatValid) {
+         return ms + "ms";
+      }
+      try {
+         return String.format(fmt, ms);
+      } catch (RuntimeException e) {
+         return ms + "ms";
+      }
+   }
 }

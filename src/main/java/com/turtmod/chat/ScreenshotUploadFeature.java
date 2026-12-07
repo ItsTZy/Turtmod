@@ -80,13 +80,12 @@ public final class ScreenshotUploadFeature {
       } else {
          File file = new File(path);
          if (file.exists() && file.isFile()) {
-            client.execute(() -> {
-               if (ImageClipboardUtils.copyImageToClipboard(file)) {
-                  send(client, class_2561.method_43470("Copied screenshot image to clipboard!").method_27692(class_124.field_1060));
-               } else {
-                  send(client, class_2561.method_43470("Could not copy screenshot image to clipboard.").method_27692(class_124.field_1061));
-               }
-
+            // copying can take seconds (AWT / OS fallback): never on the game thread
+            com.turtmod.utils.TurtAsync.IO.execute(() -> {
+               boolean ok = ImageClipboardUtils.copyImageToClipboard(file);
+               client.execute(() -> send(client, ok
+                  ? class_2561.method_43470("Copied screenshot image to clipboard!").method_27692(class_124.field_1060)
+                  : class_2561.method_43470("Could not copy screenshot image to clipboard.").method_27692(class_124.field_1061)));
             });
          } else {
             send(client, class_2561.method_43470("Screenshot file not found.").method_27692(class_124.field_1061));

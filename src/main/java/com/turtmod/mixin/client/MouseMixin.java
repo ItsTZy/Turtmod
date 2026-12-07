@@ -38,7 +38,8 @@ public abstract class MouseMixin {
    )
    private void turtmod$trackMouseClicks(long window, class_11910 mouseInput, int action, CallbackInfo ci) {
       int buttonId = mouseInput.comp_4801();
-      if (action == 1) {
+      // Only count in-game clicks: clicks inside menus/inventories are not combat CPS.
+      if (action == 1 && class_310.method_1551().field_1755 == null) {
          if (buttonId == 0) {
             CPSTracker.onLeftClick();
          } else if (buttonId == 1) {
@@ -62,6 +63,10 @@ public abstract class MouseMixin {
          }
 
          adjustedVertical *= (Double)client.field_1690.method_41806().method_41753();
+         if (client.field_1755 == null && FreeLookFeature.onScroll(adjustedVertical, TurtModClient.getConfig())) {
+            ci.cancel();
+            return;
+         }
          if (ZoomFeature.onMouseScroll(adjustedVertical)) {
             ci.cancel();
          }

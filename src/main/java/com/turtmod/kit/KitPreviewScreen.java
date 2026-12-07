@@ -1,31 +1,31 @@
 package com.turtmod.kit;
 
-import com.turtmod.ui.Palette;
-import com.turtmod.ui.TurtUIUtils;
-import java.awt.Color;
+import com.turtmod.ui.menu.Paint;
+import com.turtmod.ui.menu.TurtMenuScreen;
+import net.minecraft.class_11909;
 import net.minecraft.class_1799;
 import net.minecraft.class_2561;
 import net.minecraft.class_310;
 import net.minecraft.class_327;
 import net.minecraft.class_332;
 import net.minecraft.class_437;
-import net.minecraft.class_4185;
 
 /**
- * Read-only view of a saved kit's contents (armor/offhand/main/hotbar), rendered as inventory-style
- * slots. Opened from {@code /turtmod kit preview <name>} or the Kit Manager. Does not touch the
- * player's inventory.
+ * Read-only view of a saved kit (or the items you had at death) in the TurtMod menu style: armor + offhand,
+ * inventory and hotbar laid out like the real inventory, with item tooltips. Does not touch your inventory.
  */
 public class KitPreviewScreen extends class_437 {
+   private static final int SLOT = 18;
    private final class_437 parent;
    private final String titleText;
-   private final String data;       // SNBT to render
-   private final String equipName;  // kit name to equip, or null for read-only (e.g. death items)
+   private final String data;
+   private final String equipName;   // kit to equip, or null for read-only (e.g. death items)
    private class_1799[] kit;
    private String error;
-   private class_1799 hoveredStack;   // stack under the cursor this frame (for the tooltip)
-
-   private static final int SLOT = 18;
+   private class_1799 hovered;
+   private float open;
+   private long lastNs = System.nanoTime();
+   private float bEquipX, bBackX, bY, bEquipW, bBackW;
 
    public KitPreviewScreen(class_437 parent, String title, String data, String equipName) {
       super(class_2561.method_43470(title));
@@ -37,100 +37,104 @@ public class KitPreviewScreen extends class_437 {
 
    /** Preview a saved kit (with an Equip button). */
    public static KitPreviewScreen ofKit(class_437 parent, String name) {
-      return new KitPreviewScreen(parent, "Kit: " + name, KitIO.load(name), name);
+      return new KitPreviewScreen(parent, name, KitIO.load(name), name);
    }
 
+   @Override
    protected void method_25426() {
-      if (!KitSerializer.isValid(this.data)) {
-         this.error = "Data is corrupted or missing.";
+      if (this.data == null || !KitSerializer.isValid(this.data)) {
+         this.error = "This data is damaged or missing.";
       } else {
          this.kit = KitSerializer.deserializeIcons(this.data);
       }
-      int btnW = 120;
-      if (this.equipName != null) {
-         this.method_37063(class_4185.method_46430(class_2561.method_43470("Equip This Kit"), b -> {
-            String err = KitManager.loadKit(this.equipName);
-            feedback(err == null ? "Equipping kit: " + this.equipName : err);
-            this.method_25419();
-         }).method_46434(this.field_22789 / 2 - btnW - 4, this.field_22790 - 30, btnW, 20).method_46431());
-         this.method_37063(class_4185.method_46430(class_2561.method_43470("Back"), b -> this.method_25419())
-            .method_46434(this.field_22789 / 2 + 4, this.field_22790 - 30, btnW, 20).method_46431());
-      } else {
-         this.method_37063(class_4185.method_46430(class_2561.method_43470("Back"), b -> this.method_25419())
-            .method_46434(this.field_22789 / 2 - btnW / 2, this.field_22790 - 30, btnW, 20).method_46431());
-      }
    }
 
-   private void feedback(String msg) {
-      class_310 mc = class_310.method_1551();
-      if (mc != null && mc.field_1724 != null) {
-         mc.field_1724.method_7353(com.turtmod.ui.TurtChat.message(class_2561.method_43470(msg)), false);
-      }
-   }
-
+   @Override
    public void method_25394(class_332 ctx, int mx, int my, float delta) {
-      TurtUIUtils.drawMenuBackdrop(ctx, this.field_22789, this.field_22790);
-      class_327 font = this.field_22793;
-      ctx.method_25300(font, this.method_25440().getString(), this.field_22789 / 2, 18, Palette.GREEN.getRGB());
-
+      com.turtmod.ui.shell.ShellTheme.refresh();   // kit theme colours
+      long now = System.nanoTime();
+      float dt = Math.min((now - this.lastNs) / 1e9f, 0.1f);
+      this.lastNs = now;
+      this.open = Paint.approach(this.open, 1f, dt, 14f);
+      this.hovered = null;
+      class_327 f = this.field_22793;
+      float pw = 9 * SLOT + 28, ph = 5 * SLOT + 92;
+      float px = (this.field_22789 - pw) / 2f, py = (this.field_22790 - ph) / 2f + (1f - this.open) * 6f;
+      Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
+      com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
+      Paint.text(ctx, f, Paint.fit(f, this.titleText, pw - 24, 1f), px + 12, py + 10, TurtMenuScreen.TEXT);
+      Paint.rect(ctx, px, py + 26, pw, 1, TurtMenuScreen.LINE);
+      float gx = px + 14, gy = py + 34;
       if (this.error != null) {
-         ctx.method_25300(font, this.error, this.field_22789 / 2, this.field_22790 / 2, 0xFFFF5555);
-         super.method_25394(ctx, mx, my, delta);
-         return;
-      }
-
-      int gridW = 9 * SLOT;
-      int left = (this.field_22789 - gridW) / 2;
-      int top = 46;
-
-      this.hoveredStack = null;   // recomputed by drawSlot each frame
-
-      // Main inventory rows (indices 9..35) then hotbar (0..8) underneath, like the real inventory.
-      ctx.method_51433(font, "Inventory", left, top - 11, -5592406, false);
-      for (int row = 0; row < 3; row++) {
-         for (int col = 0; col < 9; col++) {
-            drawSlot(ctx, font, 9 + row * 9 + col, left + col * SLOT, top + row * SLOT, mx, my);
+         Paint.text(ctx, f, this.error, gx, gy + 30, TurtMenuScreen.DANGER);
+      } else {
+         for (int i = 0; i < 4; i++) this.slot(ctx, f, 39 - i, gx + i * SLOT, gy, mx, my);
+         this.slot(ctx, f, 40, gx + 5 * SLOT, gy, mx, my);
+         Paint.textScaled(ctx, f, "armor · offhand", gx + 6 * SLOT + 4, gy + 6, 0.75f, TurtMenuScreen.FAINT);
+         float iy = gy + SLOT + 6;
+         for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) this.slot(ctx, f, 9 + row * 9 + col, gx + col * SLOT, iy + row * SLOT, mx, my);
          }
+         float hy = iy + 3 * SLOT + 4;
+         for (int col = 0; col < 9; col++) this.slot(ctx, f, col, gx + col * SLOT, hy, mx, my);
       }
-      int hotbarY = top + 3 * SLOT + 4;
-      for (int col = 0; col < 9; col++) {
-         drawSlot(ctx, font, col, left + col * SLOT, hotbarY, mx, my);
+      this.bY = py + ph - 21;
+      Paint.rect(ctx, px, this.bY - 5, pw, 1, TurtMenuScreen.LINE);
+      float bx = px + pw - 10;
+      this.bBackW = f.method_1727("Back") + 14;
+      bx -= this.bBackW;
+      this.bBackX = bx;
+      this.button(ctx, f, mx, my, bx, "Back", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
+      if (this.equipName != null && this.error == null) {
+         this.bEquipW = f.method_1727("Equip") + 14;
+         bx -= this.bEquipW + 4;
+         this.bEquipX = bx;
+         this.button(ctx, f, mx, my, bx, "Equip", TurtMenuScreen.ACCENT, TurtMenuScreen.ACCENT_INK);
+      } else {
+         this.bEquipW = 0;
       }
+      if (this.hovered != null) ctx.method_51446(f, this.hovered, mx, my);
+   }
 
-      // Armor (36..39) + offhand (40), grouped on the right of a labelled row below.
-      int gearY = hotbarY + SLOT + 14;
-      ctx.method_51433(font, "Armor & Offhand", left, gearY - 11, -5592406, false);
-      for (int i = 0; i < 4; i++) {
-         drawSlot(ctx, font, 39 - i, left + i * SLOT, gearY, mx, my);
-      }
-      drawSlot(ctx, font, 40, left + 5 * SLOT, gearY, mx, my);
+   private void button(class_332 ctx, class_327 f, int mx, int my, float x, String label, int fill, int text) {
+      float w = f.method_1727(label) + 14;
+      boolean hov = mx >= x && mx < x + w && my >= this.bY && my < this.bY + 15;
+      com.turtmod.ui.kit.TurtButton.legacy(ctx, f, x, this.bY, w, 15, label, fill, mx, my, 1f);
+   }
 
-      super.method_25394(ctx, mx, my, delta);
-
-      // Hover tooltip (item name + enchantments) drawn last so it sits on top of everything.
-      if (this.hoveredStack != null) {
-         ctx.method_51446(font, this.hoveredStack, mx, my);
+   private void slot(class_332 ctx, class_327 f, int index, float x, float y, int mx, int my) {
+      com.turtmod.ui.kit.PixelBox.round(ctx, x + 0.5f, y + 0.5f, SLOT - 1, SLOT - 1, 3, TurtMenuScreen.SURFACE);
+      if (this.kit != null && index < this.kit.length && this.kit[index] != null && !this.kit[index].method_7960()) {
+         class_1799 st = this.kit[index];
+         ctx.method_51427(st, Math.round(x + 1), Math.round(y + 1));
+         ctx.method_51431(f, st, Math.round(x + 1), Math.round(y + 1));
+         if (mx >= x && mx < x + SLOT && my >= y && my < y + SLOT) this.hovered = st;
       }
    }
 
-   private void drawSlot(class_332 ctx, class_327 font, int index, int x, int y, int mx, int my) {
-      TurtUIUtils.drawRoundedRect(ctx, x, y, SLOT, SLOT, 3, new Color(255, 255, 255, 18));
-      TurtUIUtils.drawRoundedBorder(ctx, x, y, SLOT, SLOT, 3, new Color(255, 255, 255, 28));
-      if (this.kit != null && index < this.kit.length) {
-         class_1799 stack = this.kit[index];
-         if (stack != null && !stack.method_7960()) {
-            ctx.method_51445(stack, x + 1, y + 1);
-            ctx.method_51432(font, stack, x + 1, y + 1, null);
-            if (mx >= x && mx < x + SLOT && my >= y && my < y + SLOT) {
-               this.hoveredStack = stack;
+   @Override
+   public boolean method_25402(class_11909 click, boolean doubled) {
+      double mx = click.comp_4798(), my = click.comp_4799();
+      if (my >= this.bY && my < this.bY + 15) {
+         if (mx >= this.bBackX && mx < this.bBackX + this.bBackW) {
+            this.method_25419();
+            return true;
+         }
+         if (this.bEquipW > 0 && mx >= this.bEquipX && mx < this.bEquipX + this.bEquipW) {
+            String err = KitManager.loadKit(this.equipName);
+            class_310 mc = class_310.method_1551();
+            if (mc.field_1724 != null) {
+               mc.field_1724.method_7353(com.turtmod.ui.TurtChat.message(class_2561.method_43470(err == null ? "Equipping kit: " + this.equipName : err)), false);
             }
+            this.method_25419();
+            return true;
          }
       }
+      return super.method_25402(click, doubled);
    }
 
+   @Override
    public void method_25419() {
-      if (this.field_22787 != null) {
-         this.field_22787.method_1507(this.parent);
-      }
+      if (this.field_22787 != null) this.field_22787.method_1507(this.parent);
    }
 }

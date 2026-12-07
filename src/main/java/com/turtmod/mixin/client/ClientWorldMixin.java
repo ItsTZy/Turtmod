@@ -18,9 +18,9 @@ public class ClientWorldMixin {
       at = {@At("HEAD")}
    )
    private void turtmod$onPlaySoundAtPosition(double x, double y, double z, class_3414 sound, class_3419 category, float volume, float pitch, boolean useDistance, long seed, CallbackInfo ci) {
-      class_2960 soundId = class_7923.field_41172.method_10221(sound);
-      String sid = soundId != null ? soundId.toString() : null;
-      if (sid != null && sid.contains("item.shield.break")) {
+      // compare the id directly (no registry lookup + string per sound)
+      class_2960 soundId = sound != null ? sound.comp_3319() : null;
+      if (soundId != null && "item.shield.break".equals(soundId.method_12832())) {
          ShieldTracker.handleBreakSound(x, y, z);
       }
 

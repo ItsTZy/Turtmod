@@ -30,7 +30,7 @@ public abstract class InGameOverlayRendererMixin {
    private class_2680 turtmod$filterOverlayBlockState(class_1657 player) {
       class_2680 state = this.turtmod$approximateInWallBlockState(player);
       TurtModConfig config = TurtModClient.getConfig();
-      if (config != null && config.misc.enabled && config.visual.disablePowderSnowOverlay
+      if (config != null && config.misc.enabled && (config.visual.overlaysEnabled && config.visual.disablePowderSnowOverlay)
             && state != null && state.method_27852(class_2246.field_27879)) {
          return null;
       }

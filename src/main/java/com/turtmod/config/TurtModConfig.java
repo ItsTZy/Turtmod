@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class TurtModConfig {
+   /** Config format version, bumped when a migration is needed (see ConfigManager.migrate). */
+   public int schemaVersion = 1;
    public final Visual visual = new Visual();
    public final Combat combat = new Combat();
    public final Hud hud = new Hud();
@@ -18,6 +20,8 @@ public final class TurtModConfig {
 
    /** User-saved swatches (ARGB) shown in the colour picker's "Saved" row — persist across sessions. */
    public final java.util.List<Integer> savedPickerColors = new java.util.ArrayList<>();
+   /** Colour picker: last used colours, newest first (auto, max 12). */
+   public final java.util.List<Integer> recentPickerColors = new java.util.ArrayList<>();
 
    /** A multi-stop gradient: ARGB stops evenly spaced, optionally animated (flowing chroma). */
    public static class GradientDef {
@@ -120,7 +124,35 @@ public final class TurtModConfig {
 
    public static final class Visual {
       public final ToggleWithSlider fullbright = new ToggleWithSlider(true, (double)16.0F, (double)1.0F, (double)32.0F);
+      public int fullbrightPercent = 1500;
+      public boolean fullbrightNightVision = false;
+      public boolean fullbrightSmooth = true;
+      public int fullbrightFadeMs = 400;
+      public boolean fullbrightRemoveDarkness = true;
+      /** Overlays module master switch: every overlay option below only applies while this is on. */
+      public boolean overlaysEnabled = false;
       public boolean disablePumpkinBlur = true;
+      /** Boss Bar tweaks. */
+      public boolean bossBarTweaks = false;
+      public boolean titleTweaks = false;
+      public boolean titleHide = false;
+      public boolean subtitleHide = false;
+      public boolean actionBarHide = false;
+      public int titleScalePercent = 100;
+      public int titleOpacity = 100;
+      public boolean titleNoShadow = false;
+      public int actionBarScalePercent = 100;
+      public int titleX = -1;
+      public int titleY = -1;
+      public int actionBarX = -1;
+      public int actionBarY = -1;
+      public int bossBarX = -1;
+      public int bossBarY = -1;
+      public boolean bossBarHideText = false;
+      public boolean bossBarHideBar = false;
+      public int bossBarMax = 0;
+      public boolean bossBarHide = false;
+      public int bossBarScalePercent = 100;
       public boolean disablePowderSnowOverlay = true;
       public boolean disableDarknessOverlay = true;
       public boolean disableNauseaDistortion = false;
@@ -132,13 +164,26 @@ public final class TurtModConfig {
        public boolean disablePowderSnowFog = false;
        public boolean disableAtmosphericFog = false;
        public int fogDensityPercent = 100;
+       // Fog Tweaks v2 (round 6, Sodium-Extra-like): terrain fog per dimension in chunks (0 = vanilla, -1 = off)
+       // with a start %, cloud fog %, and water / lava / powder snow / blindness / darkness in blocks (0 = vanilla, -1 = off).
+       public boolean fogV2 = false;
+       public boolean fogSameAllDims = true;
+       public int fogDistOverworld = 0, fogDistNether = 0, fogDistEnd = 0, fogDistOther = 0;
+       public int fogStartOverworld = 100, fogStartNether = 100, fogStartEnd = 100, fogStartOther = 100;
+       public int fogCloudPercent = 100;
+       public int fogWater = 0, fogLava = 0, fogPowderSnow = 0, fogBlindness = 0, fogDarkness = 0;
        // Dedicated module master switch. The Fog Tweaks card used to alias disableAllFog, so toggling
        // "Disable All Fog" off wrongly turned the whole card off. This flag is the card's real on/off.
        // Java default is true so existing configs (which lack this field) keep their prior fog behavior;
        // the bundled turtmod.default.json sets it false so FRESH installs start with the module off.
        public boolean fogTweaksEnabled = true;
       public int fireYOffset = -40;
+      /** Low Fire: overlay opacity (vanilla 90) and only lower the fire while you have Fire Resistance. */
+      public int fireOpacity = 90;
+      public boolean fireOnlyWithFireRes = false;
       public int shieldYOffset = -1;
+      /** Shield Tweaks module master switch (status colors, size/offset, blocking fixes). */
+      public boolean shieldTweaksEnabled = false;
       public boolean shieldStatusRecolor = true;
       public boolean shieldUseUsableColor = true;
       public boolean shieldUseBrokenColor = true;
@@ -154,24 +199,197 @@ public final class TurtModConfig {
       public float selfShieldOffsetX = 0.0F;
       public float selfShieldOffsetY = 0.0F;
       public float othersShieldScale = 1.0F;
-      public boolean showEatingInThirdPerson = false;
-      public boolean onlyShowShieldWhenBlocking = false;
       public boolean shieldFixBlockingAnim = true;
       public boolean shieldFixSounds = true;
       public boolean shieldFix5TickDelay = false;
       public boolean hideFishingBobber = true;
       public int heldItemScalePercent = 100;
+      /** Master switch for the pop animation scale/offset/rotation tweaks (off = vanilla pop). */
+      public boolean totemPopTweaks = false;
       public int totemPopScalePercent = 36;
       public int totemPopOffsetX = 1;
       public int totemPopOffsetY = -34;
       public int totemPopOffsetZ = 1;
       public boolean disableTotemPopRotation = true;
-      public boolean disableTotemPopAnimation = false;
-      public int explosionParticleScalePercent = 100;
-      public int crystalFlashScalePercent = 100;
-      public boolean removeTotemSwirlParticles = false;
+      public boolean totemPopHideAnimation = false;
+      public int totemPopParticlesPercent = 100;
+      public int totemPopParticleSize = 100;
+      public int totemPopParticleLife = 100;
+      // Totem Recolor: replaces the green/yellow pop particles (like Custom Totem Particles / Totem Particles Color Changer).
+      public boolean totemRecolor = false;
+      public TotemColorMode totemRecolorMode = TotemColorMode.TWO_COLORS;
+      public int totemRecolorColor1 = 0xFF4FC3F7;
+      public int totemRecolorColor2 = 0xFFB388FF;
+      public boolean totemRecolorSelf = true;
+      public boolean totemRecolorOthers = true;
+      // XP Orbs (like Custom Experience Orbs): recolor / resize / hide experience orbs. Defaults = vanilla look.
+      public boolean xpOrbsEnabled = false;
+      public boolean xpOrbsHide = false;
+      public int xpOrbScalePercent = 100;
+      public XpOrbColorMode xpOrbColorMode = XpOrbColorMode.PULSE;
+      public int xpOrbColor1 = 0xFF19FF19;
+      public int xpOrbColor2 = 0xFFFFFF19;
+      public int xpOrbOpacityPercent = 50;
+      public int xpOrbPulseSpeedPercent = 100;
+      public boolean xpOrbGlow = false;
+      // World Colors: your own time + weather, on your screen only.
+      public boolean worldColorsEnabled = false;
+      /** World Colors (round 9): moss-type blocks, a picked list of blocks, and "every block" — repainted at texture load. */
+      /** Floating damage numbers above hurt mobs / players (and optionally healing, and yourself). */
+      public boolean damageNumbers = false, damageNumbersHeal = false, damageNumbersSelf = false;
+      /** Overlays: dying mobs / players don't tip over. */
+      public boolean noDeathAnimation = false;
+      public java.util.List<String> noDeathAnimMobs = new java.util.ArrayList<>();   // empty = every mob
+      public int noDeathRedTicks = 20;    // red death flash length (20 = vanilla, the whole death)
+      public int noDeathBodyTicks = 20;   // body vanishes after this many ticks (20 = vanilla)
+      /** Totem pop ghost: a fading gold outline where a player popped a totem. */
+      public boolean totemPopGhost = false;
+      /** End crystals: no bob / spin, and their size in %. */
+      public boolean crystalStill = false;
+      /** Subtitles size (%) and offset from the bottom-right corner (GUI px). */
+      public int subtitleScalePercent = 100, subtitleOffsetX = 0, subtitleOffsetY = 0;
+      public int crystalScalePercent = 100;
+      /** Enchant glint colour (repainted on texture reload). */
+      public boolean glintColorOn = false;
+      public int glintColor = 0xFF8A5CFF;
+      /** Old (pre-1.19.4) item glint: items use the bolder armour-glint pattern again. Custom colour stays optional. */
+      public boolean oldGlint = false, glintCustomColor = true;
+      /** Nametags: height offset in tenths of a block. */
+      public int nametagHeight = 0;
+      /** Nametag size in percent (100 = vanilla). */
+      public int nametagSizePercent = 100;
+      /** Screen colour filter for the world (HUD untouched). */
+      public ColorFilter colorFilter = ColorFilter.OFF;
+      /** Nametag background opacity % (-1 = vanilla's Text Background Opacity setting). */
+      public int nametagBackgroundPercent = -1;
+      public boolean subtitleColorOn = false;
+      public int subtitleColor = 0xFFFFFFFF;
+      public boolean hideCrosshairInMenus = false, smoothHotbar = false, droppedFlat = false, hideMountFirstPerson = false;
+      /** Mount info (speed, jump, health) above the hotbar while riding; shield-down hint for axe then mace. */
+      public boolean mountInfo = false, axeMaceHint = false;
+      /** Better Mount HUD: food stays while riding, mount hearts one row up, XP bar until you charge a jump. */
+      public boolean betterMountHud = true;
+      /** Highlighter: coloured slot behind PvP items (see visual/Highlighter.java for the item list). */
+      public boolean highlighter = false, highlighterHotbar = false;
+      public int highlighterOpacity = 100;
+      /** FILL = solid slot (Highlighter), BORDER = 1px outline (Item Borders look). */
+      public boolean highlighterBorder = false;
+      public boolean[] highlighterOn = {true, true, true, true, true, true, true, true, true, true, true, true, true, true};
+      public int[] highlighterColors = com.turtmod.visual.Highlighter.DEFAULTS.clone();
+      /** Horse stats: in the mount inventory, sneak-look at a mount, colour by quality, % score, count potion/armour modifiers. */
+      public boolean mountStatsInventory = true, mountStatsLook = true, mountStatsColors = true, mountStatsPercent = false, mountStatsModifiers = false;
+      public MountJumpBar mountJumpBar = MountJumpBar.AUTO;
+      public boolean worldMossOn = false;
+      public int worldMossColor = 0xFF6FBF4A;
+      public boolean worldPickedOn = false;
+      public java.util.List<String> worldPickedBlocks = new java.util.ArrayList<>();
+      public int worldPickedColor = 0xFFB070FF;
+      public boolean worldAllBlocksOn = false;
+      public int worldAllColor = 0xFF7CC35A;
+      public int worldAllStrength = 40;
+      public boolean worldAllMono = false;
+      /** Parts of block names never recoloured by "every block" (so ores, TNT and redstone stay readable). */
+      public java.util.List<String> worldKeepBlocks = new java.util.ArrayList<>(java.util.List.of("ore", "tnt", "redstone", "debris"));
+      public boolean worldCustomTime = true;
+      public int worldTime = 6000;
+      public WorldWeather worldWeather = WorldWeather.REAL;
+      // World Colors: recolor the sky, fog, clouds, water, grass and leaves.
+      public boolean worldSkyOn = false;
+      public int worldSkyColor = 0xFF7FA1FF;
+      public boolean worldFogOn = false;
+      public int worldFogColor = 0xFFC0D8FF;
+      public boolean worldCloudOn = false;
+      public int worldCloudColor = 0xFFFFFFFF;
+      public boolean worldWaterOn = false;
+      public int worldWaterColor = 0xFF3F76E4;
+      public boolean worldGrassOn = false;
+      public int worldGrassColor = 0xFF91BD59;
+      public boolean worldGrassPlantsOn = false;
+      public int worldGrassPlantsColor = 0xFF91BD59;
+      public boolean worldPlantsOn = false;
+      public int worldPlantsColor = 0xFF5FA03A;
+      public boolean worldFireOn = false;
+      public int worldFireColor = 0xFF4FC3FF;
+      public boolean worldLavaOn = false;
+      public int worldLavaColor = 0xFFB03CFF;
+      public boolean worldLeavesOn = false;
+      public int worldLeavesColor = 0xFF77AB2F;
+      // Crosshair (like Walksy's Crosshair Addons): vanilla crosshair + small indicators around it.
+      // Shulker Tooltips (like ShulkerBoxTooltip): item grid when hovering shulker boxes / container items.
+      public boolean shulkerTooltips = false;
+      public boolean shulkerCompact = false;      // merged + sorted list instead of the slot layout (Shift flips it)
+      public boolean shulkerTint = true;
+      public boolean shulkerHideText = true;
+      public boolean shulkerEnderChest = true;
+      public boolean crosshairEnabled = false;
+      public boolean crosshairCustom = true;                 // draw your own pixel crosshair (off = vanilla + indicators)
+      public java.util.Map<String, String> crosshairLayers = new java.util.HashMap<>();   // layer -> 441 x '0'/'1'
+      public int crosshairPixelSize = 0;                     // 0 = like vanilla (1 GUI pixel), else real screen pixels
+      public boolean crosshairOutline = false;
+      public int crosshairOutlineColor = 0xFF000000;
+      public boolean crosshairTargetColorOn = false;
+      public int crosshairTargetColor = 0xFFFF5555;
+      public boolean crosshairLowHealth = false;
+      public boolean crosshairTargetIndicator = true;
+      public boolean crosshairTargetAll = false;
+      public boolean crosshairHitmarker = true;
+      public int crosshairHitmarkerTicks = 8;
+      public boolean crosshairShieldIndicator = true;
+      public boolean crosshairShieldBreak = true;
+      public boolean crosshairElytra = false;
+      public boolean crosshairRocketBar = false;
+      public boolean crosshairElytraOnlyGliding = false;
+      public boolean crosshairArtV2 = false;
+      // Screen Tweaks (containers / pause / chat)
+      public boolean camNoHandBob = false, camNoHandTilt = false, camNoScreenTilt = false;
+      public boolean noUnderwaterFov = false, hideWaterOverlay = false;
+      public boolean droppedNoBob = false, droppedNoSpin = false;
+      public boolean nightVisionSmoothEnd = false;
+      public boolean lowHealthWarning = false, lowHealthSound = false;
+      public int lowHealthHearts = 4;
+      public boolean screenTweaks = false;
+      /** Scoreboard: own background colour (can be a gradient). */
+      public boolean scoreboardCustomBg = false;
+      public int scoreboardBgColor = 0x66000000;
+      public boolean screenConfirmDisconnect = true;
+      public boolean screenClickOut = true;
+      public boolean screenKeepCursor = true;
+      public boolean screenKeepChat = true;
+      public int screenDimPercent = 100;
+      public boolean screenTitleColorOn = false;
+      public int screenTitleColor = 0xFF404040;
+      public boolean screenHideRecipeBook = false;
+      public boolean screenEnchantNumbers = false;
+      public boolean slotLock = true;
+      public java.util.Map<String, java.util.List<Integer>> lockedSlots = new java.util.HashMap<>();          // one-time reset of old indicator art (round 6)
+      public int crosshairIndicatorGap = 2;            // pixels between the crosshair and the stacked icons
+      public boolean crosshairHitmarkerFade = true;
+      public boolean crosshairPushAttackIndicator = true;
+      /** Round 12: crosshair colour when your next hit would be a critical (falling, charged, not sprinting). */
+      public boolean crosshairCritColorOn = false;
+      public int crosshairCritColor = 0xFFFFAA00;
+      /** Round 12: ring around the crosshair while the held item (pearl, wind charge, mace...) is on cooldown. */
+      public boolean crosshairCooldownRing = false;
+      public java.util.List<String> crosshairTargetIds = new java.util.ArrayList<>();   // extra entity types for target / shield
+      public int crosshairTargetX = 0, crosshairTargetY = 0, crosshairHitX = 0, crosshairHitY = 0;
+      public int crosshairShieldX = 0, crosshairShieldY = 0, crosshairElytraX = 0, crosshairElytraY = 0;
+      public int crosshairRocketX = 0, crosshairRocketY = 0;
+      public boolean crosshairBlend = true;
+      public int crosshairColor = 0xFFFFFFFF;
+      public int crosshairHitColor = 0xFFFF5555;
+      /** Own colours for every crosshair indicator (were stuck on the crosshair / hit colour). */
+      public int crosshairTargetIndColor = 0xFFFFFFFF;
+      public int crosshairShieldColor = 0xFFFFFFFF;
+      public int crosshairShieldBreakColor = 0xFFFF5555;
+      public int crosshairElytraColor = 0xFFFFFFFF;
+      public int crosshairRocketColor = 0xFFFFFFFF;
+      public int crosshairCooldownColor = 0xC0FFFFFF;
+      public int crosshairLowHealthColor = 0xFFFF3C3C;
+      public boolean crosshairThirdPerson = false;
       public boolean hurtCamEnabled = true;
       public int hurtCameraShakePercent = 0;
+      /** Hurt Cam: Shake % also scales the camera roll while you die (BetterHurtCam scales every hurt-cam angle). */
+      public boolean hurtCamDeathRoll = true;
       public boolean oldHurtCameraStyle = false;
       public HurtCamMode hurtCamMode;
       public boolean armorDamageTint = true;
@@ -181,19 +399,33 @@ public final class TurtModConfig {
        public boolean recolorBlockOutline;
        public int blockOutlineColor;
        public int blockOutlineWidth = 2;
+       /** Tint the faces of the looked-at block with the outline color. */
+       public boolean blockOutlineFill = false;
+       public int blockOutlineFillAlpha = 50;
+       public boolean blockOutlineFillOwnColor = false;
+       public int blockOutlineFillColor = 0xFFFFFF;
        public int blockOutlineAlpha = 255;
-       public boolean blockOutlineInvertDepth = false;
        public boolean blockOutlineRainbow = false;
        public float blockOutlineRainbowSpeed = 5.0F;
       public boolean freelookEnabled;
       public int freelookSensitivityPercent;
-      public boolean projectileTrails;
-      public int projectileTrailColor;
-      public int projectileTrailMaxPoints;
-      public int projectileTrailLifetimeTicks;
-      public int projectileTrailMinDistancePercent;
-      public int projectileTrailAlphaPercent;
+      /** Press once to start looking around, press again to stop (instead of holding). */
+      public boolean freelookToggleMode = false;
+      public boolean freelookInvertY = false;
+      public boolean freelookFrontView = false;
+      /** Round 12: scroll while freelooking to move the camera closer / further. */
+      public boolean freelookScrollDistance = true;
       public boolean pearlDetectorEnabled = false;
+      /** Item Scale module. */
+      public boolean itemScaleEnabled = false;
+      public boolean itemScaleGrow = true;
+      public int itemScaleGrowTicks = 6;
+      public final java.util.Map<String, Float> thrownItemScale = new java.util.LinkedHashMap<>(java.util.Map.of(
+         "ender_pearl", 1.5F, "wind_charge", 1.0F, "experience_bottle", 1.0F, "splash_potion", 1.0F,
+         "lingering_potion", 1.0F, "snowball", 1.0F, "egg", 1.0F));
+      public final java.util.Map<String, Float> droppedItemScale = new java.util.LinkedHashMap<>(java.util.Map.of(
+         "ender_pearl", 1.0F, "golden_apple", 1.0F, "enchanted_golden_apple", 1.0F, "wind_charge", 1.0F,
+         "experience_bottle", 1.0F, "splash_potion", 1.0F, "totem_of_undying", 1.0F));
       public boolean pearlPlaySound = true;
       public float pearlSoundVolume = 1.0F;
       public float pearlSoundPitch = 1.0F;
@@ -206,31 +438,37 @@ public final class TurtModConfig {
       public boolean tntTimerBackground;
       public boolean disableFireOverlay;
       public boolean hideFireOverlay;
+      public boolean fireHiddenWarning = true;
       public boolean zoomEnabled;
       public boolean zoomToggleMode;
       public float zoomBaseLevel;
       public float zoomInPerScroll;
       public float zoomOutPerScroll;
       public boolean zoomSmoothInOut;
+      /** How the zoom eases in/out (when Smooth Zoom is on). */
+      public ZoomTransition zoomTransition = ZoomTransition.SMOOTH;
+      public int zoomTransitionMs = 160;
+      public int zoomOutTransitionMs = 160;
+      public boolean zoomHideHud = false;
       public boolean zoomHideArms;
+      /** Round 12: vanilla spyglass scope over the screen while zooming. */
+      public boolean zoomSpyglassOverlay = false;
       public boolean zoomNormalizeSensitivity;
       public boolean zoomSmoothCamera;
       public boolean zoomResetOnStop;
       public int zoomLevel;
-      public boolean cleanF3HideFPS;
-      public boolean cleanF3HidePing;
-      public boolean cleanF3HideCoordinates;
-      public boolean cleanF3HideChunkUpdates;
-      public boolean cleanF3HideBiome;
-      public boolean cleanF3CompactMode;
+      /** Scoreboard Tweaks module master switch; "hide" is a normal option inside it. */
+      public boolean scoreboardTweaksEnabled = false;
       public boolean hideScoreboard;
+      public boolean scoreboardHideWithF3 = false;
       public boolean scoreboardHideNumbers = false;
       public boolean scoreboardHideBackground = false;
+      public boolean scoreboardNumberColorOn = false;
+      public int scoreboardNumberColor = 0xFFFF5555;
+      public boolean scoreboardNoShadow = false;
       public int scoreboardScalePercent = 100;
       public int scoreboardOffsetX = 0;
       public int scoreboardOffsetY = 0;
-      public boolean smoothSneak;
-      public boolean customNameTags;
       public final HitColorConfig hitColor;
       public boolean enableSmallTotem;
       public float totemScale;
@@ -238,6 +476,8 @@ public final class TurtModConfig {
       public float totemOffsetY;
       public float totemOffsetZ;
       public boolean heldItemTweaksEnabled;
+      public boolean heldItemNoEquipBob = false;
+      public int heldItemSwingPercent = 100;
       public boolean customHeldItemSize;
       public float heldItemScaleX;
       public float heldItemScaleY;
@@ -265,8 +505,16 @@ public final class TurtModConfig {
       public boolean disableSpyglassOverlay = false;
       public boolean disableVignette = false;
       public boolean showOwnNametag = true;
+      /** Locator Bar (1.21.6+ player bar): player faces instead of dots, optional name + distance. */
+      public boolean locatorHeads = false;
+      public boolean locatorNames = false;
+      public boolean locatorDistance = true;
       public boolean elytraPitchHud = false;
       public boolean elytraPitchShowYaw = false;
+      /** Elytra HUD (round 10b). Good-glide pitch band in degrees (negative = nose up). */
+      public int elytraGoodPitchMin = -10, elytraGoodPitchMax = 30;
+      public boolean elytraShowSpeed = true, elytraShowClimb = true, elytraShowHeight = true, elytraShowDurability = true, elytraShowRockets = true;
+      public int elytraHudScalePercent = 100, elytraHudOffsetX = 0, elytraHudOffsetY = 0, elytraHudX = -1, elytraHudY = -1;
       public boolean pingOnNametag = false;
       public boolean pingNametagAutoColor = true;
       public String pingNametagFormat = "%dms";
@@ -279,7 +527,6 @@ public final class TurtModConfig {
           this.blockOutlineColor = -14803426;
           this.blockOutlineWidth = 10;
           this.blockOutlineAlpha = 175;
-          this.blockOutlineInvertDepth = false;
           this.blockOutlineRainbow = false;
           this.blockOutlineRainbowSpeed = 5.0F;
          this.freelookEnabled = true;
@@ -290,12 +537,6 @@ public final class TurtModConfig {
          this.pearlSoundPitch = 3.0F;
          this.pearlMinDistance = 2.0183487F;
          this.pearlMaxDistance = 1000.0F;
-         this.projectileTrails = true;
-         this.projectileTrailColor = -11141291;
-         this.projectileTrailMaxPoints = 8;
-         this.projectileTrailLifetimeTicks = 14;
-         this.projectileTrailMinDistancePercent = 8;
-         this.projectileTrailAlphaPercent = 100;
          this.tntTimer = false;
          this.tntTimerScalePercent = 100;
          this.tntTimerMaxDistance = 64;
@@ -313,20 +554,12 @@ public final class TurtModConfig {
          this.zoomSmoothCamera = false;
          this.zoomResetOnStop = true;
          this.zoomLevel = 5;
-         this.cleanF3HideFPS = false;
-         this.cleanF3HidePing = false;
-         this.cleanF3HideCoordinates = false;
-         this.cleanF3HideChunkUpdates = false;
-         this.cleanF3HideBiome = false;
-         this.cleanF3CompactMode = false;
          this.hideScoreboard = false;
          this.scoreboardHideNumbers = false;
          this.scoreboardHideBackground = false;
          this.scoreboardScalePercent = 100;
          this.scoreboardOffsetX = 0;
          this.scoreboardOffsetY = 0;
-         this.smoothSneak = true;
-         this.customNameTags = true;
          this.hitColor = new HitColorConfig();
          this.enableSmallTotem = true;
          this.totemScale = 0.7F;
@@ -362,6 +595,10 @@ public final class TurtModConfig {
 
 public static final class Combat {
        public boolean totemCounterHud = false;
+       /** Warn (never swap) when you carry totems but none is in your offhand. */
+       public boolean noTotemWarning = false;
+       /** Soft tick on each confirmed hit (pitch rises with combo) and a chime on a kill. */
+       public boolean hitSounds = false;
        public TotemLabelStyle totemLabelStyle;
        public boolean totemColorByCount = true;
        public boolean totemNametagPops = true;
@@ -383,11 +620,36 @@ public static final class Combat {
        public boolean playerHealthIndicator;
        public boolean playerHealthIndicatorArmorOnly = false;
        public PlayerHealthIndicatorStyle playerHealthIndicatorStyle;
+       /** Totem Pop Counter: "-N" after a player's name (+ optional chat note). */
+       public boolean totemPopCounter = false;
+       public boolean totemPopChat = false;
+       public boolean totemPopSeparator = true;
+       public boolean totemPopInTab = false;
+       public boolean totemPopTargetLine = true;
+       public boolean totemPopIgnoreSelf = false;
+       public boolean totemHudShowZero = false;
+       public boolean totemHudShowPops = false;
+       public boolean totemHudXpBar = false;
+       public boolean totemPopEditChat = true;
+       public TurtModConfig.PopReset totemPopReset = TurtModConfig.PopReset.PER_LIFE;
+       public int totemPopRange = 0;
+       public boolean totemPopSound = false;
+       public boolean totemOffhandWarning = false;
+       public boolean totemLowAlert = false;
        public int playerHealthIndicatorMaxHearts;
+       public int healthIndicatorMaxDistance = 0;
+       public boolean healthIndicatorOnlyDamaged = false;
        public boolean showExactHealthNumber;
        public int healthOffsetX;
        public int healthOffsetY;
        public int healthScalePercent;
+       /** Health number (True Health style): decimals 0-2, absorption 0 = hearts only / 1 = gold "+N" / 2 = added, colour by health, number only. */
+       public int healthDecimals = 1;
+       public int healthAbsorptionMode = 1;
+       public boolean healthColorByHealth = false;
+       public boolean healthNumberOnly = false;
+       /** True Health: show only your health, not " / 20". */
+       public boolean healthHideMax = false;
        public float playerHealthIndicatorYOffset;
        public int playerHealthIndicatorSpriteScalePercent;
        public boolean compactHeartsMode;
@@ -408,9 +670,7 @@ public static final class Combat {
     }
 
    public static final class Hud {
-      public boolean hudEditMode = false;
       public boolean compactChat = true;
-      public boolean hideChat = false;
       public boolean chatTimestamps = true;
       public String chatTimestampFormat = "HH:mm";
       public int compactChatDistance = 1;
@@ -423,8 +683,14 @@ public static final class Combat {
       public int screenshotPreviewScalePercent = 100;   // size of the corner preview card
       public boolean screenshotShutterSound = true;
       public boolean screenshotFlash = true;
+      public boolean screenshotAutoCopy = false;
       public boolean screenshotMenuButton = true;
       public boolean skinChangerMenuButton = true;
+      // Wardrobe: hide your own armour pieces (only on your screen; the armour stays on). 0 head, 1 chest, 2 legs, 3 feet.
+      public boolean[] hideArmor = new boolean[4];
+      // Wardrobe "Only me" skin: shown on your player on your screen only (null = your real skin)
+      public String localSkinFile = null;
+      public boolean localSkinSlim = false;
       // Animated toast shown when a module toggles on/off in-game.
       public boolean moduleToasts = true;
       public ScreenshotCorner moduleToastCorner = ScreenshotCorner.TOP_RIGHT;
@@ -434,11 +700,28 @@ public static final class Combat {
       public int moduleToastOffsetX = 0;
       public int moduleToastOffsetY = 0;
       public boolean inventoryHudEnabled = false;
+      /** Scaled screen size the HUD layout was authored at (0 = not set yet). HUD positions are anchored
+       *  to the screen third they sit in, relative to this size, so they stay put across GUI scales. */
+      public int layoutRefWidth = 0;
+      public int layoutRefHeight = 0;
       public int inventoryHudX = 445;
       public int inventoryHudY = 291;
       public int inventoryHudScalePercent = 65;
       public boolean inventoryHudBackground = true;
       public boolean coordinatesHud = false;
+      /** Keystrokes: extra Sneak key row. */
+      public boolean keystrokesShowSneak = false;
+      /** Keystrokes rows that can each be hidden. */
+      public boolean keystrokesShowWasd = true;
+      public boolean keystrokesShowSpace = true;
+      public boolean keystrokesShowMouse = true;
+      public boolean keystrokesSmoothPress = false;
+      /** An extra key in the bottom row (next to Sneak when both are on). */
+      public KeystrokeExtra keystrokesExtraKey = KeystrokeExtra.NONE;
+      /** Potion HUD: timer turns red and blinks in the last 10 seconds. */
+      public boolean potionBlinkWhenEnding = true;
+      /** Also show the matching Nether / Overworld position (x/8 or x*8). */
+      public boolean coordsShowNetherConversion = false;
       public int coordinatesHudX = 5;
       public int coordinatesHudY = 200;
       public int coordinatesHudScalePercent = 100;
@@ -448,6 +731,86 @@ public static final class Combat {
       public boolean coordsShowBiome = true;
       public boolean coordsShowDimension = true;
       public boolean coordsShowDay = true;
+      public boolean potionHideAmbient = false;
+      public boolean cpsShowMax = false;
+      public boolean reachShowAverage = false;
+      public boolean armorHudWarnSound = false;
+      /** Armor alert: warning beep volume 0-100 and how far the warning icon shakes (0 = still). */
+      public int armorHudWarnVolume = 70;
+      public int armorHudShake = 3;
+      /** Potion Counter: one row per splash potion kind (PotionCounterFeature). */
+      public boolean potionCounter = false;
+      public int potionCounterX = -1;
+      public int potionCounterY = -1;
+      public int potionCounterScalePercent = 100;
+      public boolean potionCounterUpgrades = false;
+      public java.util.List<String> potionCounterHidden = new java.util.ArrayList<>();
+      /** Item Counter (next to the hotbar). */
+      public boolean itemCounter = false;
+      public int itemCounterX = -1;
+      public int itemCounterY = -1;
+      public int itemCounterScalePercent = 100;
+      public boolean itemCounterHorizontal = false;
+      public boolean itemCounterSound = false;
+      public boolean itemCounterAnchors = false;
+      public boolean itemCounterGlowstone = false;
+      public boolean itemCounterXpBottles = false;
+      public boolean itemCounterWindCharges = false;
+      public boolean itemCounterCobwebs = false;
+      public boolean itemCounterArrows = false;
+      public boolean itemCounterShowZero = false;
+      public boolean itemCounterCooldowns = true;
+      public int itemCounterLowAt = 2;
+      public boolean itemCounterTotems = true;
+      public boolean itemCounterCrystals = true;
+      public boolean itemCounterObsidian = true;
+      public boolean itemCounterGapples = true;
+      public boolean itemCounterPearls = true;
+      public boolean itemCounterPotions = true;
+      /** Saturation HUD (gold outlines on the food bar). */
+      public boolean saturationHud = false;
+      public boolean saturationShowNumber = false;
+      public boolean saturationShowExhaustion = true;
+      public boolean saturationFoodPreview = true;
+      public int saturationColor = 0xFFFFD633;
+      public boolean saturationIgnoreAppleSkin = false;
+      // HUD Tweaks (vanilla HUD): hotbar scale / raise, hotbar look, xp level colour, hide armor / air, hp numbers
+      public boolean hudTweaks = false;
+      public int hudHotbarScale = 100;
+      public int hudHotbarRaise = 0;
+      public int hudHotbarX = 0;
+      public boolean hudSlimV1 = false;
+      public int hudHotbarOpacity = 100;
+      public boolean hudSelectionTint = false;
+      public int hudSelectionColor = 0xFF5EC8FF;
+      public boolean hudXpTextTint = false;
+      public int hudXpTextColor = 0xFF80FF20;
+      public boolean hudHideArmor = false;
+      public boolean hudHideAir = false;
+      public boolean hudHealthNumbers = false;
+      public java.util.Map<String, TurtModConfig.HudPart> hudParts = new java.util.LinkedHashMap<>();
+      public boolean hudSmoothSelection = false;
+      public boolean hudNoHeartShake = false;
+      public boolean hudNoHeartFlash = false;
+      public boolean hudNoHungerShake = false;
+      public boolean hudAutoHide = false;
+      public boolean hudScrollDisable = false, hudScrollReverse = false, hudScrollNoWrap = false;
+      // Tab Tweaks (player list)
+      public boolean tabTweaks = false;
+      public boolean tabPingNumbers = true;
+      public boolean tabHidePing = false;
+      public boolean tabHideHeads = false;
+      public boolean tabSelfOnTop = true;
+      public boolean tabHideHeader = false;
+      public boolean tabHideFooter = false;
+      public int tabMaxPlayers = 80;
+      public int tabBgColor = 0x80000000;
+      public int tabRowColor = 0x20FFFFFF;
+      public int tabHeaderColor = 0x80000000, tabFooterColor = 0x80000000;
+      public int tabScalePercent = 100, tabOffsetX = 0, tabOffsetY = 0;
+      public boolean tabHideFakePing = true;
+      public int[] tabPingColors = {0xFF55FF55, 0xFFB6FF55, 0xFFFFFF55, 0xFFFFC055, 0xFFFFAA00, 0xFFFF5555};
+      public int hudAutoHideSeconds = 3;
       public boolean coordsShowBackground = true;
       // Per-HUD frame toggles, so individual HUDs can go frameless without dropping the global alpha.
       public boolean fpsPingShowBackground = true;
@@ -457,10 +820,40 @@ public static final class Combat {
       public boolean pingTabAutoColor = true;
       public String pingTabFormat = "%dms";
       public int pingTabColor = -1;
+      /** FPS HUD: add the "1% low" (FPS of the slowest frames, last 10 s). */
+      public boolean fpsShowLows = false;
+      /** Ping HUD: signal bars, and a short red flash when ping spikes. */
+      public boolean pingBars = false, pingSpikeFlash = false;
+      /** Cooldowns: clock-style circle sweep instead of a draining shade. */
+      public boolean cooldownsCircle = false;
+      /** Enchantments listed above the item name when you switch items. */
+      public boolean heldItemEnchants = false;
+      /** "+12 Ender Pearl" toasts when items enter your inventory. */
+      public boolean pickupToasts = false;
+      /** Time left under vanilla's effect icons. */
+      public boolean vanillaEffectTimers = false;
+      /** Effect Timers module (time on the vanilla effect icons). */
+      public boolean effectTimerLevel = true;
+      public int effectTimerSizePercent = 60;
+      public int effectTimerColor = 0xFFFFFFFF;
+      public boolean effectTimerWarn = true;
+      public boolean effectTimerBar = false;
+      public boolean effectTimerInside = false;
+      /** Scroll long tooltips with the mouse wheel. */
+      public boolean tooltipScroll = false;
+      /** Numbers on damaged items in slots: 0 off, 1 uses left, 2 percent. */
+      public int durabilityNumbers = 0;
+      /** Coordinates HUD extra info lines (round 9). */
+      public boolean coordsShowSpeed = false, coordsShowLight = false, coordsShowClock = false, coordsShowSession = false,
+         coordsShowServer = false, coordsShowMemory = false;
       public boolean snapToGrid = false;
       public int gridSize = 16;
-      public boolean snapToCenter = true;
-      public int centerSnapRange = 8;
+      /** HUD editor: anchors (enum names) the user locked so they can't be dragged/resized by accident. */
+      public java.util.List<String> lockedHuds = new java.util.ArrayList<>();
+      /** HUD editor groups: anchor enum name -> group id. Members move, nudge and get selected together. */
+      public java.util.Map<String, String> hudGroups = new java.util.LinkedHashMap<>();
+      /** HUD editor: the 3-step first-open tour was shown. */
+      public boolean editorTourSeen = false;
       public boolean movableArmorHud = true;
       public int armorHudX = 67;
       public int armorHudY = 316;
@@ -477,19 +870,34 @@ public static final class Combat {
       public boolean armorHudShowMainHand = false;
       public boolean armorHudShowOffhand = false;
       public boolean armorHudReserveOffhandSpace = true;
+      /** Armor HUD: hide it while you wear no armor at all. */
+      public boolean armorHudHideNoArmor = false;
+      /** Armor HUD: leave out the slots of pieces you aren't wearing. */
+      public boolean armorHudHideEmptySlots = true;
       public boolean armorHudWarnings = true;
+      /** Armor HUD: boots first instead of helmet first. */
+      public boolean armorHudReverse = false;
       public int armorHudWarningThresholdPercent = 20;
       public boolean movablePotionHud = true;
       public int potionHudX = 640;
       public int potionHudY = 0;
-      public int potionMaxRows = 6;
       public int potionHudColumns = 1;
       public boolean potionHudHorizontal = false;   // false = vertical (stacked), true = single row
-      public int potionRowSpacing = 28;
       public boolean potionShowFlags = true;
       public boolean potionTimerCompact = true;
+      public PotionFrame potionFrame = PotionFrame.VANILLA_LOOK;
+      public PotionLabelPos potionLevelPos = PotionLabelPos.TOP_RIGHT;
+      public PotionLabelPos potionTimerPos = PotionLabelPos.BOTTOM_LEFT;
+      public int potionLabelScale = 70;
+      public int potionLabelColor = 0xBBFFFFFF;
+      public boolean potionLabelShadow = true;
+      public boolean potionLabelBackground = false;
+      public int potionWarnSeconds = 20;
+      public int potionWarnColor = 0xFFFF0000;
+      public boolean potionBeaconTimers = false;
+      public PotionBarColor potionBarColorMode = PotionBarColor.EFFECT;
+      public PotionBarDirection potionBarDirection = PotionBarDirection.LEFT_TO_RIGHT;
       public boolean potionTimerClock = false;   // true = "1:30" (m:ss) instead of "1m"/"30"
-      public boolean potionTimerShowAmplifier = true;
       public boolean hideVanillaPotionHud = true;
       public PotionSortMode potionSortMode;
       public PotionHudStyle potionHudStyle;
@@ -513,6 +921,13 @@ public static final class Combat {
       public boolean cleanF3ShowBlock = true;   // block coords line (split from XYZ so each is independent)
       public boolean cleanF3ShowChunk;
       public boolean cleanF3ShowBackground;
+      public int cleanF3BackgroundAlpha = 111;
+      public boolean cleanF3Shadow = true;
+      public boolean cleanF3Animate = true;
+      /** Clean F3: group lines into sections with small headers (BetterF3 modules idea). */
+      public boolean cleanF3Sections = true;
+      /** Clean F3: show every vanilla F3 line (BetterF3 style) instead of the short TurtMod list. */
+      public boolean cleanF3AllLines = true;
       public boolean cleanF3ShowSpeed;
       public boolean cleanF3ShowDayTime;
       public boolean cleanF3ShowMemory;
@@ -533,6 +948,22 @@ public static final class Combat {
 
       // Chat Tweaks: keep more chat history than vanilla's 100-message cap.
       public boolean chatTweaksEnabled = true;
+      public boolean chatKeepOnLeave = false;
+      /** Chat Tweaks: save chat lines + sent-message history per account/server and bring them back on join. */
+      public boolean chatSaveHistory = false;
+      /** Chat Tweaks: Ctrl + click a message to copy it. */
+      public boolean chatCopy = true;
+      /** Hover a chat message: Copy / Image / Link chips. */
+      public boolean chatHoverButtons = true;
+      /** Chat tabs (All / Players / Server) + "Copy as image" chips above the chat box. */
+      public boolean chatTabs = false;
+      /** Auto HUD: TurtMod HUDs fade while nothing happens. */
+      public boolean autoHud = false;
+      public int autoHudSeconds = 5, autoHudIdlePercent = 25;
+      /** Player heads in front of player messages; smooth chat (new lines slide in). */
+      public boolean chatHeads = false, chatSmooth = false;
+      /** Image preview when hovering an image link (downloads it) or a screenshot line; any host or known image hosts only. */
+      public boolean chatImagePreview = false, chatImageAnyHost = false;
       public int chatHistoryLength = 250;
 
       /** Fills in Clean F3 fields that GSON left unset (older configs) so colours/order are valid. */
@@ -567,14 +998,65 @@ public static final class Combat {
       public boolean hitboxHurtColorEnabled;
       public int hitboxHurtColor;
       public boolean hitboxHideFireworks;
+      public boolean hitboxInRangeOn = false;
+      public int hitboxInRangeColor = 0xFF55FF55;
       // Reveal an invisible player's hitbox ONLY while they wear armour (armored-invisible reveal).
       public boolean hitboxShowInvisible = false;
+      /** Hitbox line width in tenths of a pixel (25 = vanilla 2.5). */
+      public int hitboxLineWidth = 25;
+      /** Round 12: far hitboxes fade out (from 30% of the max distance). */
+      public boolean hitboxDistanceFade = false;
+      /** Hitboxes "Gradient" mode (round 9): TurtMod draws its own hitboxes with gradients instead of recolouring vanilla's. */
+      public boolean hitboxGradientMode = false;
+      public boolean hitboxAlwaysShow = false;
+      public int hitboxFillAlpha = 0;
+      /** Fill opacity per hitbox state (-1 = same as Fill Opacity, 0 = no fill). */
+      public int hitboxFillHurt = -1, hitboxFillTarget = -1, hitboxFillInRange = -1;
+      public boolean hitboxEyeLine = true;
+      /** Look vector length in tenths of a block (0 = off). */
+      public int hitboxLookLength = 20;
+      public boolean hitboxWeaponOnly = false;
       public boolean cleanDebugHitboxes = false;
       // User-picked per-entity hitbox colours: entity-type id (e.g. "minecraft:zombie") -> ARGB colour.
       // Any entity in this map draws its hitbox in the chosen colour instead of the default one.
       public final java.util.Map<String, Integer> hitboxEntityColors = new java.util.LinkedHashMap<>();
       public int totemHudX;
       public int totemHudY;
+      public int totemPopLineX = -1, totemPopLineY = -1, totemPopLineScalePercent = 100;
+      // Bow Boost Trainer (coaching only: never presses, aims or releases anything)
+      public boolean bowBoostTrainer = false, bowBoostCrosshairGuide = true, bowBoostGrades = true, bowBoostStats = false, bowBoostSound = true;
+      public int bowBoostHudX = -1, bowBoostHudY = -1, bowBoostHudScalePercent = 100;
+      // Media Player (what's playing on your PC, any app; Windows helper, no network)
+      public boolean mediaPlayer = false, mediaShowArt = true, mediaShowProgress = true, mediaHideIdle = true;
+      public int mediaHudX = -1, mediaHudY = -1, mediaHudScalePercent = 100;
+      public MediaStyle mediaStyle = MediaStyle.CARD;
+      // Lyrics (Media Player): one clean line, LRCLIB lookup
+      public boolean mediaLyrics = true, mediaLyricsNext = true, mediaLyricsBg = true;
+      public LyricsStyle lyricsStyle = LyricsStyle.BAR;
+      /** Lyrics: highlight in the album cover's colour instead of the theme accent; Bar capsule under the sung word; progress line. */
+      public boolean lyricsCoverHighlight = false, lyricsCapsule = true, lyricsProgress = true;
+      // Combat Info (fall meter / target distance / spear charge) and Cooldowns HUD
+      public boolean combatInfo = false, combatFallMeter = true, combatTargetDistance = true, combatSpear = true;
+      /** Combat Info: combo counter and session stats (server-confirmed hits only). */
+      public boolean combatCombo = false, combatStats = false;
+      /** Combat Info: estimated mace hit on the target under your crosshair, "POP" when it beats their health. */
+      public boolean combatMaceEstimate = false;
+      /** Screenshot Tools: F1 hides the HUD but keeps your hand. */
+      public boolean f1KeepHand = false;
+      /** Coordinates: server TPS line. */
+      public boolean coordsShowTps = false;
+      /** Coordinates: a compass strip (N . . NE . . E). */
+      public boolean coordsShowCompass = false;
+      public int combatInfoX = -1, combatInfoY = -1, combatInfoScalePercent = 100;
+      public boolean cooldownsHud = false;
+      public int cooldownsX = -1, cooldownsY = -1, cooldownsScalePercent = 100;
+      public int lyricsHudX = -1, lyricsHudY = -1, lyricsScalePercent = 100;
+      // Slot Lock (own module since round 7)
+      public int inventoryGuiScale = 0;   // HUD & Screen Tweaks: 0 = same as the game, 1-4 = own size for inventories
+      public boolean potionTimeBar = true;          // Potion HUD: thin time-left bar on each effect icon
+      public boolean inventoryHudHideEmpty = true;  // Inventory HUD: nothing to show when the inventory is empty
+      public boolean saturationFoodTooltip = true;  // Saturation: hunger + saturation in food tooltips
+      public boolean slotLockEnabled = false, slotLockAltClick = true, slotLockHotbarIcon = true, slotLockSound = true, slotLockV1 = false;
       public int totemHudScalePercent;
       public int potionThrowHudX;
       public int potionThrowHudY;
@@ -674,9 +1156,9 @@ public static final class Combat {
          this.hitboxHurtColor = -10158080;
          this.hitboxHideFireworks = true;
          this.cleanDebugHitboxes = true;
-         this.totemHudX = 505;
-         this.totemHudY = 162;
-         this.totemHudScalePercent = 50;
+         this.totemHudX = -1;
+         this.totemHudY = -1;
+         this.totemHudScalePercent = 100;
          this.potionThrowHudX = 505;
          this.potionThrowHudY = 190;
          this.potionThrowHudScalePercent = 50;
@@ -720,22 +1202,27 @@ public static final class Combat {
       public int hudBackgroundAlpha = 170;
       public int hudTextColor = -1;
       public int hudAccentColor = -11296965;
+      /** Use the playing song cover colour as the HUD accent (falls back to the accent colour). */
+      public boolean accentFromAlbum = false;
       public boolean enableShadows = true;
+      /** HUD box corner roundness (0 = square). */
+      public int hudRoundness = 3;
+      /** Thin clean edge around HUD boxes; its colour can be a gradient (GradientKeys.HUD_EDGE). */
+      public boolean hudEdge = false;
+      public int hudEdgeColor = 0xFFFFFFFF;
+      public int hudEdgeAlpha = 90;
+      /** Edge width in half GUI pixels (1 = thin hairline, 4 = 2px). */
+      public int hudEdgeThickness = 2;
       // ── removed from the UI (kept for code refs, forced clean) ──
       public int hudBorderColor = 0xFFFFFFFF;
       public int hudBorderThickness = 0;
       public boolean hudShowBorders = false;
       public boolean slotOutlines = false;
       public boolean hudTextBold = false;
-      public int shadowSize = 4;
       public int cornerRadius = 3;
       public boolean hudGlass = false;
       public boolean hudAccentBar = false;
       public int themeAlphaPercent = 100;
-      public int keyBackgroundColor = -14799074;
-      public int keyActiveColor = -9724347;
-      public int keyTextColor = -6704999;
-      public int keyActiveTextColor = -1;
 
       /** Force the removed decorative options to their clean values so pre-revamp configs load clean. */
       public void forceCleanTheme() {
@@ -751,10 +1238,30 @@ public static final class Combat {
    }
 
    public static final class DiscordRpc {
-      public boolean enabled = true;
+      public boolean enabled = false;
       public boolean showUsername = false;
       public boolean showServerName = false;
       public boolean showDimension = false;
+   }
+
+   public static enum ZoomTransition {
+      SMOOTH,
+      LINEAR,
+      SNAPPY
+   }
+
+   public static enum PopReset {
+      PER_LIFE,
+      UNTIL_I_DIE,
+      MANUAL;
+   }
+
+   public static enum LyricsStyle {
+      /** A capsule under the boss bars (old "Line" saves load as this). */
+      @com.google.gson.annotations.SerializedName(value = "BAR", alternate = {"LINE"}) BAR,
+      STAGE,
+      /** A small card on the side (old "Compact" saves load as this). */
+      @com.google.gson.annotations.SerializedName(value = "SIDE", alternate = {"COMPACT"}) SIDE;
    }
 
    public static enum HurtCamMode {
@@ -765,6 +1272,22 @@ public static final class Combat {
       // $FF: synthetic method
       private static HurtCamMode[] $values() {
          return new HurtCamMode[]{VANILLA, OLD_NON_DIRECTIONAL, OFF};
+      }
+   }
+
+   /** A server you joined recently (title screen quick join). */
+   public static class RecentServer {
+      public String name = "";
+      public String address = "";
+      public long time;
+
+      public RecentServer() {
+      }
+
+      public RecentServer(String name, String address, long time) {
+         this.name = name;
+         this.address = address;
+         this.time = time;
       }
    }
 
@@ -790,6 +1313,9 @@ public static final class Combat {
       public String mode = "SEND";
       // When true, the (first) message is typed into the chat box instead of being sent immediately.
       public boolean typeInChat = false;
+      /** Per-macro on/off and an optional name shown on its card (round 10). */
+      public boolean enabled = true;
+      public String name = "";
    }
 
    public static enum PotionSortMode {
@@ -809,11 +1335,21 @@ public static final class Combat {
    public static enum PotionHudStyle {
       FULL,
       ICONS_ONLY,
-      COMPACT;
+      COMPACT,
+      /** Exactly like the effect panels next to the vanilla inventory. */
+      INVENTORY,
+      /** Icon tile + timer pill per effect. */
+      CARDS,
+      /** Small icon tile + draining duration bar. */
+      CARDS_MINI,
+      /** Vanilla effect frame + icon with Effect-Timer-Plus labels (small level + timer on the frame). */
+      VANILLA,
+      /** Vanilla effect frame + icon with Status-Effect-Timer text (time centred low, level top-right). */
+      VANILLA_CLASSIC;
 
       // $FF: synthetic method
       private static PotionHudStyle[] $values() {
-         return new PotionHudStyle[]{FULL, ICONS_ONLY, COMPACT};
+         return new PotionHudStyle[]{FULL, ICONS_ONLY, COMPACT, INVENTORY, CARDS, CARDS_MINI, VANILLA, VANILLA_CLASSIC};
       }
    }
 
@@ -849,6 +1385,22 @@ public static final class Combat {
    // Durability-text placement. LEFT/RIGHT apply to the VERTICAL layout (text beside the column);
    // TOP/BOTTOM apply to the HORIZONTAL layout (text above/below the row). Each layout falls back
    // to its natural default if given a position that doesn't fit it.
+   /** Where a label sits on the 24x24 effect frame (order matters: renderer uses ordinal). */
+   public static enum PotionLabelPos { TOP_LEFT, TOP, TOP_RIGHT, RIGHT, BOTTOM_RIGHT, BOTTOM, BOTTOM_LEFT, LEFT, OFF }
+
+   /** Effect frame source: our drawn copy (immune to packs that blank it), the pack's sprite, or none. */
+   public static enum PotionFrame { VANILLA_LOOK, RESOURCE_PACK, NONE }
+
+   public static enum PotionBarColor { EFFECT, CATEGORY, TIME_LEFT }
+
+   public static enum PotionBarDirection { LEFT_TO_RIGHT, RIGHT_TO_LEFT, BOTTOM_TO_TOP, TOP_TO_BOTTOM }
+
+   /** Riding: when the jump bar replaces the XP bar. */
+   /** Media Player looks: cover + two lines (CARD), one-line pill (COMPACT), big cover on top (COVER), text only (MINIMAL). */
+   public static enum MediaStyle { CARD, COMPACT, COVER, MINIMAL }
+
+   public static enum MountJumpBar { AUTO, ALWAYS_JUMP, ALWAYS_XP }
+
    public static enum ArmorHudSide {
       LEFT,
       RIGHT,
@@ -856,11 +1408,19 @@ public static final class Combat {
       BOTTOM;
    }
 
+   public static enum MenuBackgroundSource {
+      FOLDER,
+      SCREENSHOTS,
+      BOTH;
+   }
+
    public static enum ArmorHudDurabilityMode {
       OFF,
       REMAINING,
       PERCENT,
-      DAMAGE;
+      DAMAGE,
+      /** "remaining/max", e.g. 212/363. */
+      FRACTION;
    }
 
    public static enum CoordinatesHudMode {
@@ -879,6 +1439,18 @@ public static final class Combat {
 
    // Sprint-display text style (ported from toggle-sprint-display). VERBOSE = "Sprint Held/Toggled",
    // SHORT = "Sprinting", ICON = emoji glyphs merged onto one line.
+   public static enum ColorFilter {
+      OFF, VIVID, MUTED, GRAYSCALE, WARM, COOL, CONTRAST, BRIGHT
+   }
+
+   public static enum KeystrokeExtra {
+      NONE, SPRINT, DROP, INVENTORY, SWAP_HANDS, PICK_BLOCK, PLAYER_LIST, PERSPECTIVE
+   }
+
+   public static enum BackgroundReloadStyle {
+      BAR, TEXT, NONE
+   }
+
    public static enum SprintDisplayStyle {
       VERBOSE,
       SHORT,
@@ -890,19 +1462,69 @@ public static final class Combat {
       RIGHT;
    }
 
+   public enum WorldWeather {
+      REAL,
+      CLEAR,
+      RAIN,
+      THUNDER
+   }
+
+   public enum XpOrbColorMode {
+      VANILLA,
+      ONE_COLOR,
+      PULSE,
+      RAINBOW
+   }
+
+   public enum TotemColorMode {
+      ONE_COLOR,
+      TWO_COLORS,
+      RAINBOW
+   }
+
    public static final class Misc {
+      /** Emoji Type: ":code:" becomes a symbol while typing; ":" + letters lists them in chat. */
+      public boolean emojiType = true;
+      /** Calculator: /calc in chat (chat/Calculator). */
+      public boolean calculator = true;
+      /** Background Reload: F3+T / pack changes run behind the game (BackgroundReloadMixins). */
+      public boolean backgroundReload = false;
+      public BackgroundReloadStyle backgroundReloadStyle = BackgroundReloadStyle.BAR;
+      public int backgroundReloadFadeMs = 400;
+      public java.util.Map<String, String> calcFunctions = new java.util.LinkedHashMap<>();
       public boolean enabled = true;
-      public boolean containerButtons = true;
+      // Keybinds: module toggle keys (module.<kind> -> "k:72:2" = key code 72 + Ctrl) and the Shift/Ctrl/Alt
+      // modifier of each vanilla-registered TurtMod key (translation key -> bitmask: 1 shift, 2 ctrl, 4 alt).
+      public java.util.Map<String, String> moduleKeys = new java.util.HashMap<>();
+      public java.util.Map<String, Integer> keyMods = new java.util.HashMap<>();
+      public java.util.Map<String, String> kitKeys = new java.util.HashMap<>();   // kit name -> combo
+      public boolean keysMigratedR4 = false;   // one-time: move "Open Menu" off C when it clashes with Zoom
       // Lets the F3+F4 gamemode switcher work without the local op-permission gate (sends a
       // /gamemode command). Server still decides — works in singleplayer / where you have perms.
       public boolean noOpGamemodeSwitcher = false;
       public final DiscordRpc discordRpc = new DiscordRpc();
       // Utility features (ported from fireclient / command-key mods).
       public boolean deathCoords = true;
+      public boolean deathCompass = true;
+      // Sprint Display extras: keep toggle sprint (and sneak) after respawn / dimension change, no double-tap W,
+      // stop sneaking when you start flying, faster creative flight while sprinting (singleplayer only).
+      public boolean sprintFix = false;
+      public boolean sprintFixSneak = true;
+      public boolean sprintNoDoubleTap = false;
+      public boolean sprintUnsneakFlying = false;
+      public int sprintFlyBoost = 100;
       // Module master switches: when false the whole module does nothing (incl. the per-id lists).
       public boolean hideParticlesEnabled = true;
       public boolean muteSoundsEnabled = true;
+      public int muteVolumePercent = 0;   // 0 = silent, else listed sounds play at this % volume
       public boolean hideParticles = false;
+      // Particle Recolor (Particle Tweaks page): chosen particle types get one colour, two colours or rainbow.
+      public boolean particleRecolor = false;
+      public java.util.List<String> particleRecolorIds = new java.util.ArrayList<>(java.util.List.of(
+         "minecraft:crit", "minecraft:enchanted_hit", "minecraft:damage_indicator", "minecraft:sweep_attack"));
+      public TurtModConfig.TotemColorMode particleRecolorMode = TurtModConfig.TotemColorMode.ONE_COLOR;
+      public int particleRecolorColor1 = 0xFF55E0FF;
+      public int particleRecolorColor2 = 0xFFFF55D4;
       public boolean particlesFast = false;      // don't hide — just shorten particle lifetime (quick fade)
       public int particleLifePercent = 25;       // % of a particle's normal lifetime when Fast Particles is on
       public boolean muteAnvil = false;
@@ -918,7 +1540,12 @@ public static final class Combat {
       // Hide combat crit sparkles. Note: crit/enchanted_hit particles are spawned server-side and arrive as
       // packets, so the client can't tell "your" crit from another player's — these hide the particle TYPE.
       public boolean clearViewHideCritParticles = false;
+      public int particleSizePercent = 100;
+      /** Crit / sharpness / damage-indicator particles spawn this many times (1 = normal). */
+      public int hitParticleMultiplier = 1;   // Particle Tweaks: size of every particle
       public boolean clearViewHideEnchantHitParticles = false;
+      public int critMultiplier = 1;
+      public boolean critAlways = false;
       public boolean commandKeysEnabled = true;
       // Legacy: one command/message per slot (migrated into commandKeyMacros on load; kept for
       // backwards compatibility so old configs don't get wiped). "/" prefix = command, else chat.
@@ -963,11 +1590,96 @@ public static final class Combat {
       public java.util.List<String> mutedSoundIds = new java.util.ArrayList<>();
       // Module display names the user pinned; they float to a "★ Pinned" group at the top of the grid.
       public java.util.List<String> pinnedModules = new java.util.ArrayList<>();
+      /** Reduced Motion: no sliding / bouncing in TurtMod's UI (menus, editor, toasts), only quick fades. */
+      public boolean reducedMotion = false;
+      /** Shell UI accent colour (RGB), General › Appearance. Every TurtMod menu follows it. */
+      public int shellAccent = 0x7CC35A;
+      /** Menu look: 0 = dark "Night Pond" (default), 1 = light "Paper Sand". */
+      public int uiTheme = 0;
+      /** Home: the first-visit card ("prefer the vanilla menu?") was answered. */
+      public boolean homeIntroSeen = false;
+      /** Play: tile size (0 = list, 1 = medium, 2 = large). */
+      public int playDensity = 1;
+      /** TurtMod Worlds browser instead of vanilla's world list. */
+      public boolean shellWorlds = true;
+      /** World thumbnails (saves/<world>/turtmod_thumb.png) for Worlds and Home. */
+      public boolean worldThumbs = true;
+      /** Round 12: server pictures (config/turtmod/server-pictures/<server>.png, world-only, never uploaded). */
+      public boolean serverPictures = true;
+      /** Round 12 server packs: keep them loaded after leaving (rejoining the same server = no download, no reload). */
+      public boolean serverPacksKeep = true;
+      /** Server packs can be moved / turned off in the pack screen. */
+      public boolean serverPacksUnlock = false;
+      /** Opt-in: never download server packs; the server is told the pack was loaded. Some servers still kick. */
+      public boolean serverPacksSkip = false;
+      /** First-run: the menu tour was shown / the "press Right Shift" welcome line was shown. */
+      public boolean menuTourSeen = false, welcomeShown = false;
+      /** Utility (round 9): Reconnect button + auto-reconnect seconds (0 = off), title-screen "last server" button, FPS caps (0 = off). */
+      public boolean reconnectButton = true;
+      public int autoReconnectSeconds = 0;
+      public boolean lastServerButton = true;
+      /** Search box on the multiplayer screen. */
+      public boolean serverSearch = true;
+      /** Server list cards + favourite stars (favourites = saved addresses, kept at the top). */
+      public boolean serverCards = true;
+      /** TurtMod server browser (cards grid, hero card, favourites) instead of vanilla's multiplayer screen. */
+      public boolean turtServerScreen = true;
+      /** World list cards + favourite stars + sort (0 last played, 1 name, 2 favourites only). */
+      public boolean worldCards = true;
+      public java.util.List<String> favoriteWorlds = new java.util.ArrayList<>();
+      public int worldSort = 0;
+      public java.util.List<String> favoriteServers = new java.util.ArrayList<>();
+      public String lastServerAddress = "";
+      /** Last 5 servers you joined, newest first (title screen quick join). */
+      public java.util.List<RecentServer> recentServers = new java.util.ArrayList<>();
+      public String lastServerName = "";
+      public int backgroundFps = 0;
+      public int menuFps = 0;
+      /** TurtMod resource pack screen instead of vanilla's (vanilla stays underneath and does the real work). */
+      public boolean turtPackScreen = true;
+      /** TurtMod loading screen: dark background, accent progress bar, a tip line. */
+      public boolean turtLoadingScreen = true;
+      /** Round 12: TurtMod's join screen (connecting / loading terrain) with the place's picture and real progress. */
+      public boolean turtJoinScreen = true;
+      /** TurtMod main menu instead of vanilla's title screen. */
+      public boolean turtTitleScreen = true;
+      /** Home parts: menuShowIsland = the You card (skin + profile), menuShowContinue = Continue + Recent (names kept from round 10). */
+      public boolean menuShowIsland = true, menuShowContinue = true;
+      /** Fullscreen as a borderless window covering the monitor. */
+      public boolean borderlessFullscreen = false;
+      /** Find resource packs inside sub-folders of resourcepacks/ (ids keep the folder: file/PvP/pack.zip). */
+      public boolean packFolders = false;
+      /** Turtmod pack screen sets: 3 saved lists of enabled pack ids (top first). */
+      public java.util.List<java.util.List<String>> packSets = new java.util.ArrayList<>();
+      /** Newest "What's new" release the player has opened (empty = never). */
+      public String lastSeenRelease = "";
+      /** Module names hidden from the menu list (still found by search; a "Hidden" chip shows them again). */
+      public java.util.List<String> hiddenModules = new java.util.ArrayList<>();
+      /** Your own module order in the menu (drag a module to move it). Empty = default order. */
+      public java.util.List<String> moduleOrder = new java.util.ArrayList<>();
+      /** Draw every vanilla button in the TurtMod style. */
+      public boolean turtButtons = true;
+      /** Nick Hider (your name -> nickname, only on your screen). */
+      public boolean nickHider = false;
+      public String nickHiderName = "You";
+      public String nickHiderServerNick = "";
+      public boolean nickHiderSkin = false;
+      /** Custom main-menu background (images in config/turtmod/backgrounds). */
+      public boolean menuBackgroundEnabled = true;
+      public String menuBackgroundFile = "";
+      public boolean menuBackgroundZoom = true;
+      public int menuBackgroundDarkenPercent = 0;
+      public int menuBackgroundSlideSeconds = 0;
+      public MenuBackgroundSource menuBackgroundSource = MenuBackgroundSource.FOLDER;
+      public boolean menuBackgroundRandom = false;
 
       /** Null-guards the pinned list for configs written before this field existed. */
       public void ensurePinned() {
          if (this.pinnedModules == null) {
             this.pinnedModules = new java.util.ArrayList<>();
+         }
+         if (this.hiddenModules == null) {
+            this.hiddenModules = new java.util.ArrayList<>();
          }
       }
    }
@@ -985,4 +1697,13 @@ public static final class Combat {
          this.max = max;
       }
    }
+
+   /** One vanilla HUD part in HUD Tweaks: shown, size %, and offset from where vanilla draws it. */
+   public static final class HudPart {
+      public boolean show = true;
+      public int size = 100;
+      public int x = 0;
+      public int y = 0;
+   }
+
 }
