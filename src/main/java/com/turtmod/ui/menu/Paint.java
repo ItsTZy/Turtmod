@@ -14,7 +14,34 @@ public final class Paint {
    }
 
    /** GUI scale (framebuffer pixels per GUI unit). */
+   /** Screen pixels per unit while a screen draws at its own scale (see UiScale); 0 = the GUI Scale. */
+   public static float pxOverride = 0f;
+
+   /** GUI units per drawing unit while a screen draws at its own scale (1 otherwise). */
+   public static float guiK() {
+      if (pxOverride <= 0f) return 1f;
+      return pxOverride / Math.max(1, class_310.method_1551().method_22683().method_4495());
+   }
+
+   /**
+    * A 3D entity in the GUI. Vanilla draws these in a separate pass that ignores the pose, so on our own-scale
+    * screens the box and scale are converted to GUI units here.
+    */
+   public static void entity(class_332 ctx, net.minecraft.class_10017 state, float scale, org.joml.Vector3f pos, org.joml.Quaternionf rot,
+                             org.joml.Quaternionf orbit, int x1, int y1, int x2, int y2) {
+      float k = guiK();
+      if (k != 1f) {
+         x1 = Math.round(x1 * k);
+         y1 = Math.round(y1 * k);
+         x2 = Math.round(x2 * k);
+         y2 = Math.round(y2 * k);
+         scale *= k;
+      }
+      ctx.method_70856(state, scale, pos, rot, orbit, x1, y1, x2, y2);
+   }
+
    public static float px() {
+      if (pxOverride > 0f) return pxOverride;
       class_310 mc = class_310.method_1551();
       return Math.max(1, mc.method_22683().method_4495());
    }
@@ -35,6 +62,10 @@ public final class Paint {
    public static void rect(class_332 ctx, float x, float y, float w, float h, int color) {
       if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
       float s = px();
+      if (s == 1f) {   // GUI scale 1: no matrix push/pop needed
+         ctx.method_25294(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + h), color);
+         return;
+      }
       ctx.method_51448().pushMatrix();
       ctx.method_51448().scale(1f / s, 1f / s);
       ctx.method_25294(Math.round(x * s), Math.round(y * s), Math.round((x + w) * s), Math.round((y + h) * s), color);
@@ -83,6 +114,7 @@ public final class Paint {
    /** Anti-aliased filled rounded rectangle (radius in GUI units). Rows with the same shape are merged. */
    public static void round(class_332 ctx, float x, float y, float w, float h, float r, int color) {
       if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
+      if (pxOverride > 0f && com.turtmod.ui.kit.Tokens.pixel()) r = 0f;   // Pixel style: square menus (HUDs keep their own shape)
       float s = px();
       int X = Math.round(x * s), Y = Math.round(y * s), W = Math.round(w * s), H = Math.round(h * s);
       int R = Math.max(0, Math.min(Math.round(r * s), Math.min(W, H) / 2));
@@ -216,8 +248,21 @@ public final class Paint {
       round(ctx, x + t, y + t, w - 2 * t, h - 2 * t, Math.max(0, r - t), inner);
    }
 
-   /** Soft drop shadow made of stacked translucent rounded rects. */
+   /** Menu chrome is flat in Turtle Flat: no drop shadows (kept so callers compile; draws nothing, costs nothing). */
    public static void shadow(class_332 ctx, float x, float y, float w, float h, float r, float spread, int color) {
+      com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      if (c != null && c.misc.uiTheme == 2) return;   // Glass: a shadow would just darken the game behind it
+      if (com.turtmod.ui.kit.Tokens.pixel()) return;   // Pixel style: flat, no shadows
+      int steps = 5;
+      for (int i = steps; i >= 1; i--) {   // soft, low, slightly below: 5 stacked rounded layers
+         float e = spread * 0.7f * i / steps;
+         com.turtmod.ui.kit.PixelBox.round(ctx, x - e, y - e + spread * 0.3f, w + 2 * e, h + 2 * e,
+            com.turtmod.ui.kit.PixelBox.RADIUS + e, alpha(color, 0.055f));
+      }
+   }
+
+   /** Soft drop shadow made of stacked translucent rounded rects: only for in-game HUD pieces (lyrics, chat preview). */
+   public static void hudShadow(class_332 ctx, float x, float y, float w, float h, float r, float spread, int color) {
       int steps = 6;
       for (int i = steps; i >= 1; i--) {
          float k = i / (float) steps;
@@ -242,6 +287,176 @@ public final class Paint {
          ctx.method_25294(px - half, py - half, px + half + 1, py + half + 1, color);
       }
       ctx.method_51448().popMatrix();
+   }
+
+   // ---- TurtMod's own menu font (turtmod:ui, Turtle Flat) ---------------------------------------------------------
+   // Always measure with uiWidth when drawing with uiText: the glyphs are narrower than vanilla's.
+
+   // Smooth fonts (Inter text, Lucide icons; OFL / ISC, licences in assets/turtmod/font). Minecraft samples font
+   // atlases NEAREST, so each font exists once per screen-pixel density (ui_1 .. ui_6): glyphs always land 1:1.
+   private static final net.minecraft.class_2583[][] STYLES = new net.minecraft.class_2583[4][7];   // [kind][level]
+   private static final String[] KIND = {"ui_", "h1_", "h2_", "h3_"};
+
+   /** Screen pixels per drawing unit right now (1..6). */
+   public static int fontLevel() {
+      return Math.max(1, Math.min(6, Math.round(px())));
+   }
+
+   static net.minecraft.class_2583 style(int kind, int level) {
+      net.minecraft.class_2583 st = STYLES[kind][level];
+      if (st == null) {
+         st = net.minecraft.class_2583.field_24360.method_27704(new net.minecraft.class_11719.class_11721(
+            net.minecraft.class_2960.method_60655("turtmod", KIND[kind] + level)));
+         STYLES[kind][level] = st;
+      }
+      return st;
+   }
+
+   private static final net.minecraft.class_11719[] FONTS = new net.minecraft.class_11719[7];
+
+   /** The body font for the current density (for styling text that is not ours, e.g. vanilla button labels). */
+   private static net.minecraft.class_11719 PIXEL_FONT;
+   private static net.minecraft.class_2583 PIXEL_STYLE;
+
+   public static net.minecraft.class_11719 uiFont() {
+      if (com.turtmod.ui.kit.Tokens.pixel()) {
+         if (PIXEL_FONT == null) PIXEL_FONT = new net.minecraft.class_11719.class_11721(net.minecraft.class_2960.method_60655("turtmod", "ui"));
+         return PIXEL_FONT;
+      }
+      int lv = fontLevel();
+      if (FONTS[lv] == null) FONTS[lv] = new net.minecraft.class_11719.class_11721(net.minecraft.class_2960.method_60655("turtmod", "ui_" + lv));
+      return FONTS[lv];
+   }
+
+   /** {@code s} in one specific style's body font (for showing both styles side by side). */
+   public static net.minecraft.class_5250 sample(boolean pixelStyle, int kind, String s) {
+      String id = pixelStyle ? "ui" : (kind == 0 ? "ui_" : "h" + kind + "_") + fontLevel();
+      return net.minecraft.class_2561.method_43470(s).method_10862(net.minecraft.class_2583.field_24360.method_27704(
+         new net.minecraft.class_11719.class_11721(net.minecraft.class_2960.method_60655("turtmod", id))));
+   }
+
+   /** Per-string styled text, so drawing a label allocates nothing per frame. Cleared when it grows (labels repeat). */
+
+   public static net.minecraft.class_5250 ui(String s) {
+      return styled(0, s);
+   }
+
+   /** kind 0 = body (Inter Medium), 1..3 = heading (Inter SemiBold) at 1x / 2x / 3x size. */
+   public static net.minecraft.class_5250 styled(int kind, String s) {
+      boolean px = com.turtmod.ui.kit.Tokens.pixel();
+      int slot = px ? 32 : Math.max(0, Math.min(31, kind * 8 + fontLevel()));
+      java.util.HashMap<String, net.minecraft.class_5250> m = STYLED[slot];   // no key string built per call
+      if (m == null) m = STYLED[slot] = new java.util.HashMap<>();
+      net.minecraft.class_5250 t = m.get(s);
+      if (t == null) {
+         if (m.size() > 1024) m.clear();
+         if (px) {
+            if (PIXEL_STYLE == null) PIXEL_STYLE = net.minecraft.class_2583.field_24360.method_27704(uiFont());
+            t = net.minecraft.class_2561.method_43470(s).method_10862(PIXEL_STYLE);
+         } else {
+            t = net.minecraft.class_2561.method_43470(s).method_10862(style(kind, fontLevel()));
+         }
+         m.put(s, t);
+      }
+      return t;
+   }
+
+   @SuppressWarnings("unchecked")
+   private static final java.util.HashMap<String, net.minecraft.class_5250>[] STYLED = new java.util.HashMap[33];
+   // The prepared (bidi-reordered) form of each cached text: vanilla redoes that for every draw call otherwise.
+   private static final java.util.IdentityHashMap<net.minecraft.class_2561, net.minecraft.class_5481> ORDERED = new java.util.IdentityHashMap<>();
+
+   static net.minecraft.class_5481 ordered(net.minecraft.class_2561 t) {
+      net.minecraft.class_5481 o = ORDERED.get(t);
+      if (o == null) {
+         if (ORDERED.size() > 4096) ORDERED.clear();
+         o = t.method_30937();
+         ORDERED.put(t, o);
+      }
+      return o;
+   }
+
+   /** Width of {@code s} in the menu font (GUI px). */
+   public static int uiWidth(class_327 font, String s) {
+      widthCacheCheck();
+      Integer w = WIDTHS.get(s);
+      if (w == null) {
+         w = font.method_27525(ui(s));
+         WIDTHS.put(s, w);
+      }
+      return w;
+   }
+
+   // Menu text widths and fitted labels, measured once (the menus draw the same labels every frame). Cleared when
+   // the font style flips, every 20 s (resource-pack font reloads) and when they grow large. Render thread only.
+   private static final java.util.HashMap<String, Integer> WIDTHS = new java.util.HashMap<>();
+   private static final java.util.HashMap<String, String> FITS = new java.util.HashMap<>();
+   private static long widthCacheAt;
+   private static boolean widthCachePixel;
+
+   private static void widthCacheCheck() {
+      long now = System.currentTimeMillis();
+      boolean px = com.turtmod.ui.kit.Tokens.pixel();
+      if (px != widthCachePixel || now - widthCacheAt > 20_000L || WIDTHS.size() > 4096 || FITS.size() > 2048) {
+         WIDTHS.clear();
+         FITS.clear();
+         ORDERED.clear();
+         widthCacheAt = now;
+         widthCachePixel = px;
+      }
+   }
+
+   /** Menu-font text on whole pixels, no shadow. */
+   public static void uiText(class_332 ctx, class_327 font, String s, float x, float y, int color) {
+      ctx.method_51430(font, ordered(ui(s)), Math.round(x), Math.round(y), color, false);
+   }
+
+   /** Menu-font text at a scale (prefer 1: the pixel font is sharpest at whole scales). */
+   public static void uiTextScaled(class_332 ctx, class_327 font, String s, float x, float y, float scale, int color) {
+      int sc = Math.max(1, Math.min(3, Math.round(scale)));   // real sizes, never a stretched bitmap
+      if (sc == 1) {
+         uiText(ctx, font, s, x, y, color);
+         return;
+      }
+      if (com.turtmod.ui.kit.Tokens.pixel()) {
+         ctx.method_51448().pushMatrix();
+         ctx.method_51448().translate(Math.round(x), Math.round(y));
+         ctx.method_51448().scale(sc, sc);
+         ctx.method_51430(font, ordered(ui(s)), 0, 0, color, false);
+         ctx.method_51448().popMatrix();
+         return;
+      }
+      ctx.method_51439(font, styled(sc, s), Math.round(x), Math.round(y), color, false);
+   }
+
+   /** {@link #uiFit} for text drawn at {@code scale}. */
+   public static String uiFit(class_327 font, String s, float maxW, float scale) {
+      return uiFit(font, s, scale <= 0f ? maxW : maxW / eff(scale));
+   }
+
+   /** The scale uiTextScaled really draws at (whole sizes 1-3, so the pixel font stays sharp). Measure with this. */
+   public static float eff(float scale) {
+      return Math.max(1, Math.min(3, Math.round(scale)));
+   }
+
+   /** Trim with an ellipsis so it fits {@code maxW} in the menu font. */
+   public static String uiFit(class_327 font, String s, float maxW) {
+      if (uiWidth(font, s) <= maxW) return s;
+      String key = s + '\u0000' + (int) maxW;
+      String hit = FITS.get(key);
+      if (hit != null) return hit;
+      String fit = uiFitMeasure(font, s, maxW);
+      FITS.put(key, fit);
+      return fit;
+   }
+
+   private static String uiFitMeasure(class_327 font, String s, float maxW) {
+      int lo = 0, hi = s.length();
+      while (lo < hi) {
+         int mid = (lo + hi + 1) / 2;
+         if (uiWidth(font, s.substring(0, mid) + "\u2026") <= maxW) lo = mid; else hi = mid - 1;
+      }
+      return s.substring(0, lo) + "\u2026";
    }
 
    public static void text(class_332 ctx, class_327 font, String s, float x, float y, int color) {

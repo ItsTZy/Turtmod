@@ -194,7 +194,7 @@ public final class ScenePreviews {
          on && v.customOffhandHeldItemSize, v.offhandHeldItemScaleX, v.offhandHeldItemScaleY, v.offhandHeldItemPosX, v.offhandHeldItemPosY, v.offhandHeldItemRotZ, w, h, true);
       Paint.rect(ctx, x + w / 2f - 0.5f, y + h * 0.42f - 4, 1, 9, 0xCCFFFFFF);
       Paint.rect(ctx, x + w / 2f - 4.5f, y + h * 0.42f - 0.5f, 9, 1, 0xCCFFFFFF);
-      caption(ctx, mc.field_1772, on ? "Your hands: " + v.heldItemScalePercent + "%, swing " + v.heldItemSwingPercent + "%" : "Vanilla hands", x, y, w, h);
+      caption(ctx, mc.field_1772, mc.field_1687 != null ? "Drag a slider to see it on your real hands" : (on ? "Your hands: " + v.heldItemScalePercent + "%" : "Vanilla hands"), x, y, w, h);
    }
 
    private static void handItem(class_332 ctx, String id, float cx, float cy, float k, float rot, float dx, float dy, boolean custom,
@@ -414,41 +414,27 @@ public final class ScenePreviews {
    }
 
    private static void colorFilter(class_332 ctx, class_310 mc, TurtModConfig c, float x, float y, float w, float h) {
-      TurtModConfig.ColorFilter fl = c.visual.colorFilter == null ? TurtModConfig.ColorFilter.OFF : c.visual.colorFilter;
+      TurtModConfig.Visual v = c.visual;
       shot(ctx, DAY, x, y, w, h, -1);
       ctx.method_44379((int) (x + w / 2), (int) y, (int) (x + w), (int) (y + h));
-      shot(ctx, DAY, x, y, w, h, filter(0xFFFFFFFF, fl) | 0xFF000000);   // warm / cool / bright tint the picture
-      float grey = switch (fl) {
-         case GRAYSCALE -> 0.85f;
-         case MUTED -> 0.4f;
-         default -> 0f;
-      };
-      if (grey > 0) ctx.method_25294((int) x, (int) y, (int) (x + w), (int) (y + h), (Math.round(grey * 150) << 24) | 0x808080);
+      // right half: an approximation of the shader (tint + grey veil); the real filter runs per pixel in game
+      float sat = v.colorGrayscale ? 0f : Math.max(0f, Math.min(200f, v.colorSaturationPct)) / 100f;
+      float bri = Math.max(0f, Math.min(200f, v.colorBrightnessPct)) / 100f;
+      float con = Math.max(0f, Math.min(200f, v.colorContrastPct)) / 100f;
+      float k = Math.max(0f, Math.min(1f, ((bri - 0.5f) * con + 0.5f)));
+      int tint = 0xFF000000;
+      if (v.colorHueDeg % 360f != 0f) {
+         int hc = java.awt.Color.HSBtoRGB(v.colorHueDeg / 360f, 0.35f, 1f);
+         tint |= Math.round(((hc >> 16) & 255) * k) << 16 | Math.round(((hc >> 8) & 255) * k) << 8 | Math.round((hc & 255) * k);
+      } else {
+         int g = Math.round(255 * k);
+         tint |= g << 16 | g << 8 | g;
+      }
+      shot(ctx, DAY, x, y, w, h, tint);
+      if (sat < 1f) ctx.method_25294((int) x, (int) y, (int) (x + w), (int) (y + h), (Math.round((1f - sat) * 140) << 24) | 0x808080);
       ctx.method_44380();
       ctx.method_25294((int) (x + w / 2), (int) y, (int) (x + w / 2) + 1, (int) (y + h), 0xCCFFFFFF);
-      caption(ctx, mc.field_1772, "Off  |  " + fl.name().toLowerCase(java.util.Locale.ROOT), x, y, w, h);
-   }
-
-   private static int filter(int argb, TurtModConfig.ColorFilter fl) {
-      float r = (argb >> 16 & 255) / 255f, g = (argb >> 8 & 255) / 255f, b = (argb & 255) / 255f;
-      float sat = 1, con = 1, bri = 1, tr = 1, tb = 1;
-      switch (fl) {
-         case VIVID -> { sat = 1.45f; con = 1.08f; }
-         case MUTED -> sat = 0.6f;
-         case GRAYSCALE -> sat = 0f;
-         case WARM -> { tr = 1.1f; tb = 0.88f; }
-         case COOL -> { tr = 0.9f; tb = 1.12f; }
-         case CONTRAST -> con = 1.3f;
-         case BRIGHT -> bri = 1.2f;
-         default -> {
-         }
-      }
-      float l = r * 0.299f + g * 0.587f + b * 0.114f;
-      r = ((l + (r - l) * sat) - 0.5f) * con + 0.5f;
-      g = ((l + (g - l) * sat) - 0.5f) * con + 0.5f;
-      b = ((l + (b - l) * sat) - 0.5f) * con + 0.5f;
-      int R = Math.round(Math.max(0, Math.min(1, r * tr * bri)) * 255), G = Math.round(Math.max(0, Math.min(1, g * bri)) * 255), B = Math.round(Math.max(0, Math.min(1, b * tb * bri)) * 255);
-      return (argb & 0xFF000000) | R << 16 | G << 8 | B;
+      caption(ctx, mc.field_1772, "Normal  |  Filtered", x, y, w, h);
    }
 
    private static void worldColors(class_332 ctx, class_310 mc, TurtModConfig c, float x, float y, float w, float h) {

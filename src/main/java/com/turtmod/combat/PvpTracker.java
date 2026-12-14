@@ -25,7 +25,7 @@ public final class PvpTracker {
    private PvpTracker() {
    }
 
-   private record Pending(class_1309 target, long tick, float hpBefore) {
+   private record Pending(class_1309 target, long tick, float hpBefore, boolean crit) {
    }
 
    private static final List<Pending> PENDING = new ArrayList<>();
@@ -33,7 +33,7 @@ public final class PvpTracker {
    private static class_1309 comboTarget;
    private static long comboAt, tick;
    private static int combo;
-   public static int hits, swings, kills, bestCombo;
+   public static int hits, swings, kills, bestCombo, crits;
    /** First-to score (keys): your wins vs theirs, shown in Combat Info while not 0 - 0. */
    public static int scoreMe, scoreThem;
    public static float dealt, taken;
@@ -45,7 +45,7 @@ public final class PvpTracker {
    }
 
    public static void reset() {
-      hits = swings = kills = bestCombo = combo = 0;
+      hits = swings = kills = bestCombo = combo = crits = 0;
       dealt = taken = 0;
    }
 
@@ -53,7 +53,11 @@ public final class PvpTracker {
    public static void onAttack(class_1297 target) {
       if (!(target instanceof class_1309 l)) return;
       swings++;
-      PENDING.add(new Pending(l, tick, l.method_6032() + l.method_6067()));
+      net.minecraft.class_746 me = class_310.method_1551().field_1724;
+      // same test as vanilla's private crit check (class_1657.method_75197) + a charged swing
+      boolean crit = me != null && me.method_7261(0.5f) > 0.9f && me.field_6017 > 0.0 && !me.method_24828() && !me.method_6101()
+         && !me.method_5799() && !me.method_74025() && !me.method_5765() && !me.method_5624();
+      PENDING.add(new Pending(l, tick, l.method_6032() + l.method_6067(), crit));
    }
 
    public static void tick(class_310 mc) {
@@ -84,6 +88,7 @@ public final class PvpTracker {
          if (p.target().field_6235 >= 8) {   // its hurt timer just started: the server confirmed the hit
             PENDING.remove(i);
             hits++;
+            if (p.crit()) crits++;
             float now = p.target().method_6032() + p.target().method_6067();
             if (p.hpBefore() > now) dealt += p.hpBefore() - now;
             combo = (p.target() == comboTarget && combo() > 0) ? combo + 1 : 1;
@@ -118,7 +123,7 @@ public final class PvpTracker {
    /** "12 hits · 80% · 34 dealt · best 5" */
    public static String statsLine() {
       int acc = swings == 0 ? 0 : Math.round(hits * 100f / swings);
-      return hits + " hits · " + acc + "% · " + Math.round(dealt) + " dealt · " + Math.round(taken) + " taken · best " + bestCombo
+      return hits + " hits · " + acc + "% · " + Math.round(dealt) + " dealt · " + Math.round(taken) + " taken · best " + bestCombo + (crits > 0 ? " · " + crits + " crits" : "")
          + (kills > 0 ? " · " + kills + " kills" : "");
    }
 }

@@ -213,9 +213,21 @@ public class TurtServersScreen extends ShellScreen {
       }
    }
 
+   // folder counts: recounted at most once a second (they were counted for every folder on every frame)
+   private final Map<String, Integer> counts = new HashMap<>();
+   private long countsAt;
+
    private int count(String f) {
+      long now = System.currentTimeMillis();
+      if (now - this.countsAt > 1000) {
+         this.counts.clear();
+         this.countsAt = now;
+      }
+      Integer c = this.counts.get(f);
+      if (c != null) return c;
       int n = 0;
       for (class_642 s : this.all) if (this.inFolder(s, f)) n++;
+      this.counts.put(f, n);
       return n;
    }
 
@@ -237,9 +249,21 @@ public class TurtServersScreen extends ShellScreen {
    // dominant favicon colour, computed once per icon (AWT decode of the PNG bytes)
    private static final Map<Integer, Integer> WASH = new HashMap<>();
 
+   // the same icon byte[] is handed out every frame: look it up by identity before hashing its bytes
+   private static final Map<byte[], Integer> WASH_BY_ARRAY = new java.util.IdentityHashMap<>();
+
    private static int wash(class_642 s) {
       byte[] b = s.method_49306();
       if (b == null) return TurtMenuScreen.ACCENT;
+      Integer known = WASH_BY_ARRAY.get(b);
+      if (known != null) return known;
+      if (WASH_BY_ARRAY.size() > 128) WASH_BY_ARRAY.clear();
+      int col = washOf(b);
+      WASH_BY_ARRAY.put(b, col);
+      return col;
+   }
+
+   private static int washOf(byte[] b) {
       int h = java.util.Arrays.hashCode(b);
       return WASH.computeIfAbsent(h, k -> {
          try {
@@ -294,17 +318,24 @@ public class TurtServersScreen extends ShellScreen {
    }
 
    /** Daily average ping for the last 7 days, as a tiny line. */
+   private static final Map<int[], float[]> DAYS = new java.util.IdentityHashMap<>();
+
    private static void sparkline(class_332 ctx, String address, float x, float y, float w, float h, int color) {
-      int[] hist = PlayData.history(address, PlayData.HOURS);
-      float[] day = new float[7];
-      int have = 0;
-      for (int d = 0; d < 7; d++) {
-         long sum = 0;
-         int n = 0;
-         for (int i = d * 24; i < d * 24 + 24; i++) if (hist[i] >= 0) { sum += hist[i]; n++; }
-         day[d] = n == 0 ? -1 : sum / (float) n;
-         if (n > 0) have++;
+      int[] hist = PlayData.history(address, PlayData.HOURS);   // cached: same array until the data changes
+      float[] day = DAYS.get(hist);
+      if (day == null) {
+         day = new float[7];
+         for (int d = 0; d < 7; d++) {
+            long sum = 0;
+            int n = 0;
+            for (int i = d * 24; i < d * 24 + 24; i++) if (hist[i] >= 0) { sum += hist[i]; n++; }
+            day[d] = n == 0 ? -1 : sum / (float) n;
+         }
+         if (DAYS.size() > 128) DAYS.clear();
+         DAYS.put(hist, day);
       }
+      int have = 0;
+      for (float v : day) if (v >= 0) have++;
       if (have < 2) return;
       float max = 1, min = Float.MAX_VALUE;
       for (float v : day) if (v >= 0) { max = Math.max(max, v); min = Math.min(min, v); }
@@ -321,9 +352,9 @@ public class TurtServersScreen extends ShellScreen {
 
    private float badge(class_332 ctx, float x, float y, String label, int color) {
       class_327 f = this.font();
-      float w = f.method_1727(label) * 0.62f + 8;
+      float w = Paint.uiWidth(f, label) * Paint.eff(0.62f) + 8;
       com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, 9, 4.5f, Paint.alpha(color, 0.22f));
-      Paint.textScaled(ctx, f, label, x + 4, y + 2, 0.62f, color);
+      Paint.uiTextScaled(ctx, f, label, x + 4, y + 2, 0.62f, color);
       return x + w + 3;
    }
 
@@ -353,18 +384,18 @@ public class TurtServersScreen extends ShellScreen {
       int density = cfg() == null ? 1 : Math.max(0, Math.min(2, cfg().misc.playDensity));
       // header
       com.turtmod.ui.kit.PixelBox.scute(ctx, x, y + 3, 10, TurtMenuScreen.ACCENT);
-      com.turtmod.ui.kit.Kit.drawHeading(ctx, f, "Play", x + 14, y + 1, 2, TurtMenuScreen.TEXT);
-      float tw = 14 + com.turtmod.ui.kit.Kit.headingWidth(f, "Play", 2f) + 8;
+      com.turtmod.ui.kit.Kit.drawHeading(ctx, f, "Servers", x + 14, y + 1, 2, TurtMenuScreen.TEXT);
+      float tw = 14 + com.turtmod.ui.kit.Kit.headingWidth(f, "Servers", 2f) + 8;
       this.search.method_46421(Math.round(x + tw + 4));
       this.search.method_46419(Math.round(y + 3));
       float bx = x + w;
       String[] acts = {"Classic list", "Refresh", "Direct", "Add"};
       float need = tw + 110 + 16;
-      for (String a : acts) need += f.method_1727(a) + 22;
+      for (String a : acts) need += Paint.uiWidth(f, a) + 22;
       if (need > w) acts = new String[]{"Classic", "Refresh", "Direct", "Add"};   // tight: shorter labels
       String[] kinds = {"classic", "refresh", "direct", "add"};
       for (int i = 0; i < acts.length; i++) {
-         float bw = f.method_1727(acts[i]) + 18;
+         float bw = Paint.uiWidth(f, acts[i]) + 18;
          bx -= bw;
          this.pill(ctx, mx, my, bx, y, acts[i], kinds[i], null, i == 3);
          bx -= 4;
@@ -372,7 +403,7 @@ public class TurtServersScreen extends ShellScreen {
       // search box takes what's left between the title and the buttons
       int sw = (int) Math.max(40, Math.min(150, bx - 8 - (x + tw)));
       this.search.method_25358(sw - 8);
-      String ph = sw >= f.method_1727("Search servers") + 14 ? "Search servers" : "Search";
+      String ph = sw >= Paint.uiWidth(f, "Search servers") + 14 ? "Search servers" : "Search";
       if (!ph.equals(this.searchHint)) {   // placeholder text must fit inside the box
          this.searchHint = ph;
          this.search.method_47404(class_2561.method_43470(ph));
@@ -404,9 +435,9 @@ public class TurtServersScreen extends ShellScreen {
       boolean editing = key.startsWith("f:") && this.renaming == Integer.parseInt(key.substring(2));
       String shownLabel = editing ? this.renameText + (com.turtmod.ui.Motion.caretOn() ? "_" : "") : label;
       String cnt = n < 0 ? "" : String.valueOf(n);
-      float cw = f.method_1727(cnt) * 0.72f;
-      Paint.text(ctx, f, Paint.fit(f, shownLabel, w - 30 - cw, 1f), x + 19, y + 4, editing ? TurtMenuScreen.ACCENT : on ? TurtMenuScreen.TEXT : Paint.mix(TurtMenuScreen.MUTED, TurtMenuScreen.TEXT, 0.6f));
-      if (!cnt.isEmpty()) Paint.textScaled(ctx, f, cnt, x + w - cw - 5, y + 5, 0.72f, TurtMenuScreen.FAINT);
+      float cw = Paint.uiWidth(f, cnt) * Paint.eff(0.72f);
+      Paint.uiText(ctx, f, Paint.uiFit(f, shownLabel, w - 30 - cw, 1f), x + 19, y + 4, editing ? TurtMenuScreen.ACCENT : on ? TurtMenuScreen.TEXT : Paint.mix(TurtMenuScreen.MUTED, TurtMenuScreen.TEXT, 0.6f));
+      if (!cnt.isEmpty()) Paint.uiTextScaled(ctx, f, cnt, x + w - cw - 5, y + 5, 0.72f, TurtMenuScreen.FAINT);
       this.hits.add(new Hit("folder", x, y, w, 15, key));
    }
 
@@ -423,7 +454,7 @@ public class TurtServersScreen extends ShellScreen {
       cy += 20;
       this.caption(ctx, "Folders", x + 10, cy);
       boolean ph = this.hover(mx, my, x + w - 20, cy - 3, 14, 12);
-      Paint.text(ctx, this.font(), "+", x + w - 16, cy - 2, ph ? TurtMenuScreen.ACCENT : TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, this.font(), "+", x + w - 16, cy - 2, ph ? TurtMenuScreen.ACCENT : TurtMenuScreen.MUTED);
       this.hits.add(new Hit("newFolder", x + w - 20, cy - 3, 14, 12, null));
       cy += 10;
       List<PlayData.Folder> fs = PlayData.folders();
@@ -443,7 +474,7 @@ public class TurtServersScreen extends ShellScreen {
       }
       if (cy + 15 <= y + h - 22) {
          boolean hov = this.hover(mx, my, x + 4, cy, w - 8, 15);
-         Paint.textScaled(ctx, this.font(), "+ New folder", x + 12, cy + 4, 0.8f, hov ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, this.font(), "+ New folder", x + 12, cy + 4, 0.8f, hov ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
          this.hits.add(new Hit("newFolder", x + 4, cy, w - 8, 15, null));
       }
       // tile size at the bottom: list / medium / large
@@ -464,7 +495,7 @@ public class TurtServersScreen extends ShellScreen {
       if (this.shown.isEmpty()) {
          this.card(ctx, x, y, w, Math.min(h, 40), false);
          String msg = this.all.isEmpty() ? "No servers yet. Click Add to save one." : this.folder.startsWith("f:") ? "Empty folder. Pick a server and set its Folder." : "Nothing here right now.";
-         Paint.textScaled(ctx, f, Paint.fit(f, msg, (w - 24) / 0.85f, 1f), x + 12, y + 16, 0.85f, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, msg, (w - 24) / Paint.eff(0.85f), 1f), x + 12, y + 16, 0.85f, TurtMenuScreen.MUTED);
          return;
       }
       float gap = 6;
@@ -520,7 +551,7 @@ public class TurtServersScreen extends ShellScreen {
       this.drawIcon(ctx, s, x + 6, y + (density == 0 ? 4 : 6), is);
       float tx = x + is + 12;
       String pingTxt = ok(s) ? s.field_3758 + " ms" : s.method_55825() == class_642.class_9083.field_47881 ? "..." : "offline";
-      float pw = f.method_1727(pingTxt) * 0.75f;
+      float pw = Paint.uiWidth(f, pingTxt) * Paint.eff(0.75f);
       boolean fav = isFav(s);
       float sx = x + w - 13, sy = y + 4;
       if ((fav || hov) && density > 0) {
@@ -529,22 +560,19 @@ public class TurtServersScreen extends ShellScreen {
       }
       if (density == 0) {
          if (fav) ShellIcons.draw(ctx, ShellIcons.STAR, x + w * 0.45f, y + 8, 7, 0xFFE7C35A);
-         Paint.text(ctx, f, Paint.fit(f, this.name(s), w * 0.4f, 1f), tx, y + 8, TurtMenuScreen.TEXT);
-         if (s.field_3753 != null && ok(s)) Paint.textScaled(ctx, f, s.field_3753.getString(), x + w * 0.55f, y + 9, 0.75f, TurtMenuScreen.MUTED);
-         Paint.textScaled(ctx, f, pingTxt, x + w - 24 - pw, y + 9, 0.75f, TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, Paint.uiFit(f, this.name(s), w * 0.4f, 1f), tx, y + 8, TurtMenuScreen.TEXT);
+         if (s.field_3753 != null && ok(s)) Paint.uiTextScaled(ctx, f, s.field_3753.getString(), x + w * 0.55f, y + 9, 0.75f, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, pingTxt, x + w - 24 - pw, y + 9, 0.75f, TurtMenuScreen.MUTED);
          bars(ctx, s, x + w - 19, y + 8);
          return;
       }
-      Paint.text(ctx, f, Paint.fit(f, this.name(s), w - (tx - x) - 20, 1f), tx, y + 7, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, this.name(s), w - (tx - x) - 20, 1f), tx, y + 7, TurtMenuScreen.TEXT);
       // MOTD, 1 or 2 lines, in the server's own colours
       if (s.field_3757 != null) {
-         List<class_5481> lines = f.method_1728(s.field_3757, (int) ((w - (tx - x) - 8) / 0.75f));
+         net.minecraft.class_11719 uf = Paint.uiFont();   // the server's own colours, in the smooth font
+         List<class_5481> lines = f.method_1728(s.field_3757.method_27661().method_27694(st -> st.method_27704(uf)), (int) (w - (tx - x) - 8));
          int max = density == 2 ? 2 : 1;
-         ctx.method_51448().pushMatrix();
-         ctx.method_51448().translate(tx, y + 18);
-         ctx.method_51448().scale(0.75f, 0.75f);
-         for (int i = 0; i < Math.min(max, lines.size()); i++) ctx.method_51430(f, lines.get(i), 0, i * 10, Paint.mix(TurtMenuScreen.MUTED, TurtMenuScreen.TEXT, 0.6f), false);
-         ctx.method_51448().popMatrix();
+         for (int i = 0; i < Math.min(max, lines.size()); i++) ctx.method_51430(f, lines.get(i), Math.round(tx), Math.round(y + 17 + i * 10), Paint.mix(TurtMenuScreen.MUTED, TurtMenuScreen.TEXT, 0.6f), false);
       }
       float by = y + h - 13;
       float bx2 = tx;
@@ -556,9 +584,9 @@ public class TurtServersScreen extends ShellScreen {
       if (PlayData.watching(s.field_3761)) ShellIcons.draw(ctx, ShellIcons.EYE, bx2 + 1, by + 1, 7, TurtMenuScreen.MUTED);
       if (s.field_3753 != null && ok(s)) {
          String pl = s.field_3753.getString();
-         Paint.textScaled(ctx, f, pl, x + w - 8 - f.method_1727(pl) * 0.7f, by - 10, 0.7f, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, pl, x + w - 8 - Paint.uiWidth(f, pl) * Paint.eff(0.7f), by - 10, 0.7f, TurtMenuScreen.MUTED);
       }
-      Paint.textScaled(ctx, f, pingTxt, x + w - 24 - pw, by + 1, 0.75f, ok(s) ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, f, pingTxt, x + w - 24 - pw, by + 1, 0.75f, ok(s) ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
       bars(ctx, s, x + w - 19, by);
       if (density == 2) sparkline(ctx, s.field_3761, x + w - 70, by - 26, 60, 10, Paint.alpha(TurtMenuScreen.ACCENT, 0.8f));
    }
@@ -570,15 +598,15 @@ public class TurtServersScreen extends ShellScreen {
       this.card(ctx, x, y, w, Math.min(h, 30 + Math.max(1, this.lanCache.size()) * 22), false);
       this.caption(ctx, "LAN games on your network", x + 12, y + 9);
       if (this.lanCache.isEmpty()) {
-         Paint.textScaled(ctx, f, Paint.fit(f, "Looking for games... (Open to LAN on another PC here)", (w - 24) / 0.75f, 1f), x + 12, y + 20, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, "Looking for games... (Open to LAN on another PC here)", (w - 24) / Paint.eff(0.75f), 1f), x + 12, y + 20, 0.75f, TurtMenuScreen.FAINT);
          return;
       }
       float ry = y + 22;
       for (net.minecraft.class_1131 e : this.lanCache) {
          boolean hov = this.hover(mx, my, x + 6, ry, w - 12, 20);
          com.turtmod.ui.kit.PixelBox.round(ctx, x + 6, ry, w - 12, 20, 6, hov ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
-         Paint.text(ctx, f, Paint.fit(f, e.method_4813(), w * 0.6f, 1f), x + 14, ry + 6, TurtMenuScreen.TEXT);
-         Paint.textScaled(ctx, f, e.method_4812(), x + w - 14 - f.method_1727(e.method_4812()) * 0.75f, ry + 7, 0.75f, TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, Paint.uiFit(f, e.method_4813(), w * 0.6f, 1f), x + 14, ry + 6, TurtMenuScreen.TEXT);
+         Paint.uiTextScaled(ctx, f, e.method_4812(), x + w - 14 - Paint.uiWidth(f, e.method_4812()) * Paint.eff(0.75f), ry + 7, 0.75f, TurtMenuScreen.MUTED);
          this.hits.add(new Hit("lanJoin", x + 6, ry, w - 12, 20, e));
          ry += 22;
       }
@@ -592,11 +620,11 @@ public class TurtServersScreen extends ShellScreen {
       class_2960 pic = ShellImages.serverPicture(s.field_3761);
       if (pic != null) ShellImages.fullBackdrop(ctx, pic, x, y, w, 46, 3, 6, ShellScreen.CARD, -1);
       this.drawIcon(ctx, s, x + 10, y + 10, 32);
-      Paint.text(ctx, f, Paint.fit(f, this.name(s), w - 56, 1f), x + 48, y + 12, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, Paint.fit(f, s.field_3761, (w - 56) / 0.72f, 1f), x + 48, y + 24, 0.72f, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, Paint.uiFit(f, this.name(s), w - 56, 1f), x + 48, y + 12, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, Paint.uiFit(f, s.field_3761, (w - 56) / Paint.eff(0.72f), 1f), x + 48, y + 24, 0.72f, TurtMenuScreen.MUTED);
       String st = ok(s) ? s.field_3758 + " ms" + (s.field_3753 != null ? " · " + s.field_3753.getString() + " online" : "")
          : s.method_55825() == class_642.class_9083.field_47881 ? "Pinging..." : "Offline";
-      Paint.textScaled(ctx, f, Paint.fit(f, st, (w - 56) / 0.72f, 1f), x + 48, y + 33, 0.72f, ok(s) ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, f, Paint.uiFit(f, st, (w - 56) / Paint.eff(0.72f), 1f), x + 48, y + 33, 0.72f, ok(s) ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
       float cy = y + 50;
       this.caption(ctx, "Ping, last 7 days", x + 10, cy);
       cy += 10;
@@ -613,16 +641,16 @@ public class TurtServersScreen extends ShellScreen {
          int col = hist[i] < 80 ? 0xFF7CC35A : hist[i] < 200 ? 0xFFE7C35A : TurtMenuScreen.DANGER;
          Paint.rect(ctx, x + 12 + (gw - 4) * i / hist.length, cy + gh - 2 - bh, Math.max(0.6f, (gw - 4) / hist.length), bh, Paint.alpha(col, 0.85f));
       }
-      if (!any) Paint.textScaled(ctx, f, "Fills in as you use Play", x + 16, cy + 10, 0.7f, TurtMenuScreen.FAINT);
-      else Paint.textScaled(ctx, f, "max " + max + " ms", x + w - 16 - f.method_1727("max " + max + " ms") * 0.62f, cy + 3, 0.62f, TurtMenuScreen.FAINT);
+      if (!any) Paint.uiTextScaled(ctx, f, "Fills in as you use Play", x + 16, cy + 10, 0.7f, TurtMenuScreen.FAINT);
+      else Paint.uiTextScaled(ctx, f, "max " + max + " ms", x + w - 16 - Paint.uiWidth(f, "max " + max + " ms") * Paint.eff(0.62f), cy + 3, 0.62f, TurtMenuScreen.FAINT);
       cy += gh + 6;
       PlayData.Stats stat = PlayData.stats(s.field_3761);
       String pl = stat.sessions == 0 ? "Not played yet" : "Played " + played(stat.minutes) + " · " + stat.sessions + " session" + (stat.sessions == 1 ? "" : "s");
-      Paint.textScaled(ctx, f, Paint.fit(f, pl, (w - 20) / 0.75f, 1f), x + 10, cy, 0.75f, TurtMenuScreen.MUTED);
+      Paint.uiTextScaled(ctx, f, Paint.uiFit(f, pl, (w - 20) / Paint.eff(0.75f), 1f), x + 10, cy, 0.75f, TurtMenuScreen.MUTED);
       cy += 10;
       int usual = PlayData.usualPing(s.field_3761);
       if (usual >= 0) {
-         Paint.textScaled(ctx, f, "Usually " + usual + " ms around now", x + 10, cy, 0.75f, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, "Usually " + usual + " ms around now", x + 10, cy, 0.75f, TurtMenuScreen.MUTED);
          cy += 10;
       }
       cy += 4;
@@ -633,21 +661,21 @@ public class TurtServersScreen extends ShellScreen {
       boolean watching = PlayData.watching(s.field_3761);
       this.detailRow(ctx, mx, my, x, cy, w, "Watch", watching ? "On" : "Off", "watch");
       float by = y + h - 22;
-      float jw = f.method_1727("Join") + 18;
+      float jw = Paint.uiWidth(f, "Join") + 18;
       this.pill(ctx, mx, my, x + w - jw - 10, by, "Join", "join", s, true);
       float ax = x + 10;
       ax += this.pill(ctx, mx, my, ax, by, "Edit", "edit", s, false) + 4;
       ax += this.pill(ctx, mx, my, ax, by, "Delete", "delete", s, false) + 4;
-      if (ax + f.method_1727("Copy IP") + 18 < x + w - jw - 14) this.pill(ctx, mx, my, ax, by, "Copy IP", "copy", s, false);
+      if (ax + Paint.uiWidth(f, "Copy IP") + 18 < x + w - jw - 14) this.pill(ctx, mx, my, ax, by, "Copy IP", "copy", s, false);
    }
 
    private float detailRow(class_332 ctx, int mx, int my, float x, float y, float w, String label, String value, String kind) {
       class_327 f = this.font();
       boolean hov = this.hover(mx, my, x + 6, y, w - 12, 15);
       if (hov) com.turtmod.ui.kit.PixelBox.round(ctx, x + 6, y, w - 12, 15, 5, TurtMenuScreen.SURFACE_2);
-      Paint.textScaled(ctx, f, label, x + 12, y + 4, 0.8f, TurtMenuScreen.MUTED);
-      String v = Paint.fit(f, value + " ›", w * 0.55f / 0.8f, 1f);
-      Paint.textScaled(ctx, f, v, x + w - 12 - f.method_1727(v) * 0.8f, y + 4, 0.8f, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, label, x + 12, y + 4, 0.8f, TurtMenuScreen.MUTED);
+      String v = Paint.uiFit(f, value + " ›", w * 0.55f / Paint.eff(0.8f), 1f);
+      Paint.uiTextScaled(ctx, f, v, x + w - 12 - Paint.uiWidth(f, v) * Paint.eff(0.8f), y + 4, 0.8f, TurtMenuScreen.TEXT);
       this.hits.add(new Hit(kind, x + 6, y, w - 12, 15, this.selected));
       return y + 16;
    }
@@ -672,7 +700,7 @@ public class TurtServersScreen extends ShellScreen {
          float iy = y + 3 + i * 15;
          boolean hov = this.hover(mx, my, x + 3, iy, w - 6, 15);
          if (hov) com.turtmod.ui.kit.PixelBox.round(ctx, x + 3, iy, w - 6, 15, 4, TurtMenuScreen.SURFACE_2);
-         Paint.text(ctx, f, items[i], x + 9, iy + 4, i == 2 ? TurtMenuScreen.DANGER : hov ? TurtMenuScreen.TEXT : Paint.mix(TurtMenuScreen.MUTED, TurtMenuScreen.TEXT, 0.6f));
+         Paint.uiText(ctx, f, items[i], x + 9, iy + 4, i == 2 ? TurtMenuScreen.DANGER : hov ? TurtMenuScreen.TEXT : Paint.mix(TurtMenuScreen.MUTED, TurtMenuScreen.TEXT, 0.6f));
          this.hits.add(new Hit("folderMenu", x + 3, iy, w - 6, 15, i));
       }
    }
@@ -898,7 +926,19 @@ public class TurtServersScreen extends ShellScreen {
    }
 
    @Override
+   protected boolean fullBleed() {
+      return true;
+   }
+
+   @Override
+   protected boolean panelPage() {
+      return true;
+   }
+
+   @Override
    public boolean method_25401(double mx, double my, double ha, double va) {
+      mx /= this.uiK;   // the page draws in menu px
+      my /= this.uiK;
       for (Hit h : this.hits) {
          if (h.kind().equals("gridArea") && h.in(mx, my)) {
             this.scrollTarget = (float) Math.max(0, Math.min(this.maxScroll, this.scrollTarget - va * 30));

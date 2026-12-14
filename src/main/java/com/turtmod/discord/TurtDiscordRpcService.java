@@ -252,7 +252,13 @@ public final class TurtDiscordRpcService {
          String largeKey = rpc.showDimension ? dimensionAsset(client) : "logo";
          // activityKey carries scene + dimension so changing server/world/dimension refreshes the card.
          String activityKey = (singleplayer ? "singleplayer:" : "multiplayer:") + scene + ":" + largeKey;
-         return new PresenceSnapshot(activityKey, trim("Playing " + scene), trim(onVersion), largeKey, trim(scene));
+         // Own text: {server} = server or world name, {version}, {name} = your username
+         String details = "Playing " + scene, state = onVersion;
+         String uname = client.method_1548() != null ? client.method_1548().method_1676() : "";
+         if (rpc.customDetails != null && !rpc.customDetails.isBlank()) details = rpc.customDetails.replace("{server}", scene).replace("{world}", scene).replace("{version}", mcVersion()).replace("{name}", uname);
+         if (rpc.customState != null && !rpc.customState.isBlank()) state = rpc.customState.replace("{server}", scene).replace("{world}", scene).replace("{version}", mcVersion()).replace("{name}", uname);
+         activityKey += ":" + details.hashCode() + ":" + state.hashCode();
+         return new PresenceSnapshot(activityKey, trim(details), trim(state), largeKey, trim(scene));
       }
 
       // Menus / config — keep the same name + version line, large image is the TurtMod logo.

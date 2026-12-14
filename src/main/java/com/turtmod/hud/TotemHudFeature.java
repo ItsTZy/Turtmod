@@ -77,7 +77,7 @@ public final class TotemHudFeature {
       }
 
       if (value <= 0 && !c.combat.totemHudShowZero && !edit) return;
-      String text = c.combat.totemHudShowPops ? (value > 0 ? "-" + value : "0") : String.valueOf(value);
+      String text = c.combat.totemHudShowPops ? (value > 0 ? "-" + value : "0") : CustomThemeRenderer.num(value);
       float s = scale(c);
       ctx.method_51448().pushMatrix();
       ctx.method_51448().translate(displayX(mc, c), displayY(mc, c));

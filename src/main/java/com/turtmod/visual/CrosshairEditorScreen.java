@@ -113,7 +113,7 @@ public class CrosshairEditorScreen extends class_437 {
          return;
       }
       int FH = com.turtmod.ui.kit.SaveFooter.H;
-      float pw = Math.min(this.field_22789 - 16, 500), ph = Math.min(this.field_22790 - 16 - FH, 310);
+      float pw = com.turtmod.ui.kit.PanelSize.w(this.field_22789), ph = com.turtmod.ui.kit.PanelSize.h(this.field_22790) - FH;
       float px = (this.field_22789 - pw) / 2f, py = (this.field_22790 - ph - FH) / 2f;
       Paint.shadow(ctx, px, py, pw, ph + FH, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.box(ctx, px, py, pw, ph + FH, TurtMenuScreen.PANEL, TurtMenuScreen.LINE);
@@ -122,23 +122,23 @@ public class CrosshairEditorScreen extends class_437 {
 
       // header: back, title, Draw / Presets tabs
       this.button(ctx, mx, my, px + 8, py + 8, 16, 16, "‹", "back", null, false);
-      Paint.text(ctx, f, "Crosshair", px + 30, py + 12, TurtMenuScreen.TEXT);
-      float tabX = px + 30 + f.method_1727("Crosshair") + 14;
+      Paint.uiText(ctx, f, "Crosshair", px + 30, py + 12, TurtMenuScreen.TEXT);
+      float tabX = px + 30 + Paint.uiWidth(f, "Crosshair") + 14;
       tabX = this.tab(ctx, mx, my, tabX, py + 8, "Draw", !this.presetsTab, false);
       this.tab(ctx, mx, my, tabX + 2, py + 8, "Presets", this.presetsTab, true);
       Paint.rect(ctx, px, py + 31, pw, 1, TurtMenuScreen.LINE);
       // layer picker: its own row, shrinks its text to always fit
       PixelCrosshair.Layer[] ls = PixelCrosshair.Layer.values();
       float total = 0;
-      for (PixelCrosshair.Layer l : ls) total += f.method_1727(l.label) + 12;
+      for (PixelCrosshair.Layer l : ls) total += Paint.uiWidth(f, l.label) + 12;
       float ks = Math.min(0.75f, (pw - 20 - 3 * (ls.length - 1) - 12 * ls.length) / Math.max(1f, total - 12 * ls.length));
       float lx = px + 10, ly = py + 36;
       for (PixelCrosshair.Layer l : ls) {
-         float tw = f.method_1727(l.label) * ks + 12;
+         float tw = Paint.uiWidth(f, l.label) * ks + 12;
          boolean on = l == this.layer;
          boolean hov = mx >= lx && mx < lx + tw && my >= ly && my < ly + 14;
          com.turtmod.ui.kit.PixelBox.round(ctx, lx, ly, tw, 14, 7, on ? TurtMenuScreen.ACCENT : (hov ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE));
-         Paint.textScaled(ctx, f, l.label, lx + 6, ly + 7 - 3.5f * ks, ks, on ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, l.label, lx + 6, ly + 7 - 3.5f * ks, ks, on ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
          this.hits.add(new Hit("layer", lx, ly, tw, 14, l));
          lx += tw + 3;
       }
@@ -180,12 +180,12 @@ public class CrosshairEditorScreen extends class_437 {
       float y = top;
       com.turtmod.ui.kit.PixelBox.round(ctx, rx, y, rightW, pvH, 8, TurtMenuScreen.SURFACE);
       this.preview(ctx, rx + 4, y + 4, rightW - 8, pvH - 8, 1f);
-      Paint.textScaled(ctx, f, "LIVE", rx + 8, y + 8, 0.6f, 0xCCFFFFFF);
+      Paint.uiTextScaled(ctx, f, "LIVE", rx + 8, y + 8, 0.6f, 0xCCFFFFFF);
       y += pvH + 8;
       float cardH = bottom - y;
       com.turtmod.ui.kit.PixelBox.round(ctx, rx, y, rightW, cardH, 8, TurtMenuScreen.SURFACE);
       float ix = rx + 8, iy = y + 8;
-      Paint.textScaled(ctx, f, this.layer.label + " colour", ix, iy, 0.75f, TurtMenuScreen.MUTED);
+      Paint.uiTextScaled(ctx, f, this.layer.label + " colour", ix, iy, 0.75f, TurtMenuScreen.MUTED);
       iy += 11;
       int cur = this.paintColor() | 0xFF000000;
       for (int i = 0; i < SWATCHES.length; i++) {
@@ -208,13 +208,13 @@ public class CrosshairEditorScreen extends class_437 {
          : new String[][]{{"Left", "Draw"}, {"Right", "Erase"}, {"Arrows", "Move"}, {"Ctrl+Z", "Undo"}, {"Tab", "Preview"}};
       if (ph >= 290) com.turtmod.ui.kit.KeyHints.draw(ctx, f, px + 10, py + ph - 14, pw - 120, hint);   // short window: the tool rail needs that row
       if (this.toast != null && System.currentTimeMillis() - this.toastAt < 1800) {
-         Paint.textScaled(ctx, f, this.toast, px + pw - 10 - f.method_1727(this.toast) * 0.75f, py + ph - 13, 0.75f, TurtMenuScreen.ACCENT);
+         Paint.uiTextScaled(ctx, f, this.toast, px + pw - 10 - Paint.uiWidth(f, this.toast) * Paint.eff(0.75f), py + ph - 13, 0.75f, TurtMenuScreen.ACCENT);
       }
    }
 
    private float tab(class_332 ctx, int mx, int my, float x, float y, String label, boolean on, boolean presets) {
       class_327 f = this.field_22793;
-      float w = f.method_1727(label) + 14;
+      float w = Paint.uiWidth(f, label) + 14;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 16;
       if (on || hov) com.turtmod.ui.kit.TurtButton.legacy(ctx, f, x, y, w, 16, label, TurtMenuScreen.SURFACE, mx, my, 1f);
       if (on) com.turtmod.ui.kit.PixelBox.round(ctx, x + 7, y + 14, w - 14, 2, 1, TurtMenuScreen.ACCENT);
@@ -226,8 +226,8 @@ public class CrosshairEditorScreen extends class_437 {
       class_327 f = this.field_22793;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 16;
       com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, 16, 4, hov ? TurtMenuScreen.ROW_HOVER : TurtMenuScreen.SURFACE_2);
-      float tw = f.method_1727(label) * 0.8f;
-      Paint.textScaled(ctx, f, label, x + w / 2f - tw / 2f, y + 4.5f, 0.8f, TurtMenuScreen.TEXT);
+      float tw = Paint.uiWidth(f, label) * Paint.eff(0.8f);
+      Paint.uiTextScaled(ctx, f, label, x + w / 2f - tw / 2f, y + 4.5f, 0.8f, TurtMenuScreen.TEXT);
       this.hits.add(new Hit(kind, x, y, w, 16, null));
    }
 
@@ -316,7 +316,7 @@ public class CrosshairEditorScreen extends class_437 {
       float x = (this.field_22789 - w) / 2f, y = (this.field_22790 - h) / 2f;
       Paint.shadow(ctx, x, y, w, h, 10, 10, 0xFF000000);
       this.preview(ctx, x, y, w, h, 3f);
-      Paint.textScaled(ctx, this.field_22793, "Preview (3x)  ·  let go of Tab to edit", x + 6, y + h + 4, 0.75f, TurtMenuScreen.MUTED);
+      Paint.uiTextScaled(ctx, this.field_22793, "Preview (3x)  ·  let go of Tab to edit", x + 6, y + h + 4, 0.75f, TurtMenuScreen.MUTED);
    }
 
    /** Presets tab: every preset as a picture card (Lunar's Presets tab idea). */
@@ -336,8 +336,8 @@ public class CrosshairEditorScreen extends class_437 {
          for (int py = 0; py < N; py++) for (int px = 0; px < N; px++) {
             if (g[py * N + px]) ctx.method_25294((int) (gx0 + px * cs), (int) (gy0 + py * cs), (int) (gx0 + (px + 1) * cs), (int) (gy0 + (py + 1) * cs), 0xFFFFFFFF);
          }
-         String n = Paint.fit(f, name, (cw - 8) / 0.75f, 1f);
-         Paint.textScaled(ctx, f, n, cx + cw / 2f - f.method_1727(n) * 0.375f, cy + chh - 12, 0.75f, hov ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+         String n = Paint.uiFit(f, name, (cw - 8) / Paint.eff(0.75f), 1f);
+         Paint.uiTextScaled(ctx, f, n, cx + cw / 2f - Paint.uiWidth(f, n) * Paint.eff(0.375f), cy + chh - 12, 0.75f, hov ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
          this.hits.add(new Hit("preset", cx, cy, cw, chh, name));
       }
    }
@@ -445,7 +445,7 @@ public class CrosshairEditorScreen extends class_437 {
 
    private float chip(class_332 ctx, int mx, int my, float x, float y, String label, String kind, boolean on) {
       class_327 f = this.field_22793;
-      float w = f.method_1727(label) * 0.8f + 12;
+      float w = Paint.uiWidth(f, label) * Paint.eff(0.8f) + 12;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 14;
       com.turtmod.ui.kit.TurtButton.chip(ctx, f, x, y, w, 14, label, on, mx, my, 0.8f);
       this.hits.add(new Hit(kind, x, y, w, 14, null));

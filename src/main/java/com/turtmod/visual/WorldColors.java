@@ -147,7 +147,7 @@ public final class WorldColors {
       var v = c.visual;
       return java.util.Objects.hash(c.misc.enabled, v.worldColorsEnabled, v.worldFireOn, v.worldFireColor, v.worldLavaOn, v.worldLavaColor,
          v.worldMossOn, v.worldMossColor, v.worldPickedOn, v.worldPickedColor, String.valueOf(v.worldPickedBlocks), v.worldAllBlocksOn,
-         v.worldAllColor, v.worldAllStrength, v.worldAllMono, String.valueOf(v.worldKeepBlocks), v.glintColorOn, v.glintColor);
+         v.worldAllColor, v.worldAllStrength, v.worldAllMono, String.valueOf(v.worldKeepBlocks), v.glintColorOn, v.glintColor, v.glintPattern, v.glintColor2, v.glintCustomColor);
    }
 
    private static float lum(int argb) {

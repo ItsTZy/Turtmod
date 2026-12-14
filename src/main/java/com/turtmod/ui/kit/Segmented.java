@@ -23,9 +23,9 @@ public final class Segmented {
       // each cell as wide as its label (+ equal share of the spare room), so a long label isn't cut while short ones have space
       float[] edge = new float[n + 1];
       float textSum = 0;
-      for (int i = 0; i < n; i++) textSum += font.method_1727(cells[i]) + 8;
+      for (int i = 0; i < n; i++) textSum += Paint.uiWidth(font, cells[i]) + 8;
       float spare = Math.max(0, inner - textSum) / n, scale = textSum > inner ? inner / textSum : 1f;
-      for (int i = 0; i < n; i++) edge[i + 1] = edge[i] + ((font.method_1727(cells[i]) + 8) * scale + spare);
+      for (int i = 0; i < n; i++) edge[i + 1] = edge[i] + ((Paint.uiWidth(font, cells[i]) + 8) * scale + spare);
       for (int i = 0; i < n; i++) {
          int cx = x + 1 + Math.round(edge[i] * inner / Math.max(1f, edge[n])), cw = x + 1 + Math.round(edge[i + 1] * inner / Math.max(1f, edge[n])) - cx;
          int cy = y + 1, ch = h - 2;
@@ -40,8 +40,8 @@ public final class Segmented {
             faceY = PixelBox.pressable(ctx, cx, cy, cw, ch, t.light > 0.5f ? t.card : t.raised, 0, st);
          }
          int ink = !enabled ? t.faint : on ? t.accentText : st.hover() ? t.text : t.muted;
-         String s = Paint.fit(font, cells[i], cw - 4, 1f);
-         Paint.text(ctx, font, s, Math.round(cx + (cw - font.method_1727(s)) / 2f),
+         String s = Paint.uiFit(font, cells[i], cw - 4);
+         Paint.uiText(ctx, font, s, Math.round(cx + (cw - Paint.uiWidth(font, s)) / 2f),
             Math.round(faceY + (ch - Tokens.BEVEL - 8) / 2f), ink);
          if (out != null && enabled) out.add(new Kit.Hit(id + ":" + i, cx, cy, cw, ch));
       }

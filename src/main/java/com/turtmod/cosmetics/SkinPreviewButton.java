@@ -126,7 +126,7 @@ public class SkinPreviewButton extends class_4185.class_12231 {
    }
 
    /** The player's live skin when in-world, else the account skin, else a default skin — never null. */
-   private static class_8685 currentSkin() {
+   public static class_8685 currentSkin() {
       class_310 mc = class_310.method_1551();
       if (mc == null) {
          return null;
@@ -138,11 +138,17 @@ public class SkinPreviewButton extends class_4185.class_12231 {
          }
       }
       try {
-         if (turtmod$skinSupplier == null) {
+         long now = System.currentTimeMillis();
+         if (turtmod$skinSupplier == null || (turtmod$skinIsDefault && now - turtmod$skinAskedAt > 8000)) {
+            // asked again while we only have the default skin: the account lookup can fail or be slow at startup
+            turtmod$skinAskedAt = now;
             turtmod$skinSupplier = mc.method_1582().method_73544(mc.method_53462(), false);
          }
          class_8685 s = turtmod$skinSupplier.get();
-         if (s != null) return s;
+         if (s != null) {
+            turtmod$skinIsDefault = s.equals(class_1068.method_52854(mc.method_53462()));
+            return s;
+         }
       } catch (Exception ignored) {
       }
       // Guaranteed fallback so a preview always shows on the title screen.
@@ -181,9 +187,36 @@ public class SkinPreviewButton extends class_4185.class_12231 {
       Quaternionf tilt = new Quaternionf().rotateX(tiltPitch);
       baseRot.mul(tilt);
       Vector3f pos = new Vector3f(0.0f, state.field_53330 / 2.0f + 0.0625f, 0.0f);
-      ctx.method_70856(state, scale, pos, baseRot, tilt, x1, y1, x2, y2);
+      com.turtmod.ui.menu.Paint.entity(ctx, state, scale, pos, baseRot, tilt, x1, y1, x2, y2);
    }
 
    /** Skin lookup reused across frames (it used to be re-requested every frame). */
    private static java.util.function.Supplier<class_8685> turtmod$skinSupplier;
+   private static boolean turtmod$skinIsDefault;
+   private static long turtmod$skinAskedAt;
+   private static String turtmod$wornFile;
+   private static class_8685 turtmod$worn, turtmod$wornBase;
+   private static boolean turtmod$wornSlim;
+
+   /** The skin you are wearing: the Wardrobe skin you picked ("only me") if any, else your account skin. */
+   public static class_8685 wornSkin() {
+      class_8685 base = currentSkin();
+      try {
+         com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+         if (base == null || c == null || c.hud.localSkinFile == null) return base;
+         if (class_310.method_1551().field_1724 != null) return base;   // in a world the player mixin already swaps it
+         net.minecraft.class_2960 tex = com.turtmod.cosmetics.skin.SkinLoader.getTexture(java.nio.file.Paths.get(c.hud.localSkinFile));
+         if (tex == null) return base;
+         if (turtmod$worn == null || !c.hud.localSkinFile.equals(turtmod$wornFile) || turtmod$wornSlim != c.hud.localSkinSlim || turtmod$wornBase != base) {
+            turtmod$wornFile = c.hud.localSkinFile;
+            turtmod$wornSlim = c.hud.localSkinSlim;
+            turtmod$wornBase = base;
+            turtmod$worn = new class_8685(new net.minecraft.class_12079.class_10726(tex, tex), base.comp_1627(), base.comp_1628(),
+               c.hud.localSkinSlim ? net.minecraft.class_7920.field_41122 : net.minecraft.class_7920.field_41123, base.comp_1630());
+         }
+         return turtmod$worn;
+      } catch (Exception e) {
+         return base;
+      }
+   }
 }

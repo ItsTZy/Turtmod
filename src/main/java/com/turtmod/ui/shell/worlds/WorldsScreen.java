@@ -233,7 +233,7 @@ public class WorldsScreen extends ShellScreen {
       String[] acts = {"Classic list", "Create"};
       String[] kinds = {"classic", "create"};
       for (int i = 0; i < acts.length; i++) {
-         float bw = f.method_1727(acts[i]) + 18;
+         float bw = Paint.uiWidth(f, acts[i]) + 18;
          bx -= bw;
          this.pill(ctx, mx, my, bx, y, acts[i], kinds[i], null, i == 1);
          bx -= 4;
@@ -252,27 +252,27 @@ public class WorldsScreen extends ShellScreen {
          int n = 0;
          if (this.worlds != null) for (class_34 wd : this.worlds) if (this.inTab(wd, t)) n++;
          String label = t + " " + n;
-         float tw = f.method_1727(label) * 0.8f + 14;
+         float tw = Paint.uiWidth(f, label) * Paint.eff(0.8f) + 14;
          boolean on = t.equals(this.tab), hov = this.hover(mx, my, tx, ty, tw, 15);
          com.turtmod.ui.kit.PixelBox.round(ctx, tx, ty, tw, 15, 7.5f, on ? TurtMenuScreen.ACCENT : hov ? TurtMenuScreen.SURFACE_2 : Paint.alpha(TurtMenuScreen.SURFACE, 0.8f));
-         Paint.textScaled(ctx, f, label, tx + 7, ty + 4, 0.8f, on ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, label, tx + 7, ty + 4, 0.8f, on ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
          this.hits.add(new Hit("tab", tx, ty, tw, 15, t));
          tx += tw + 4;
       }
       int sort = cfg() == null ? 0 : Math.floorMod(cfg().misc.worldSort, 3);
       String sl = "Sort: " + SORTS[sort];
-      float slw = f.method_1727(sl) * 0.8f + 14;
+      float slw = Paint.uiWidth(f, sl) * Paint.eff(0.8f) + 14;
       if (tx + slw < x + w) {
          boolean hov = this.hover(mx, my, x + w - slw, ty, slw, 15);
          com.turtmod.ui.kit.PixelBox.round(ctx, x + w - slw, ty, slw, 15, 7.5f, hov ? TurtMenuScreen.SURFACE_2 : Paint.alpha(TurtMenuScreen.SURFACE, 0.8f));
-         Paint.textScaled(ctx, f, sl, x + w - slw + 7, ty + 4, 0.8f, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, sl, x + w - slw + 7, ty + 4, 0.8f, TurtMenuScreen.MUTED);
          this.hits.add(new Hit("sort", x + w - slw, ty, slw, 15, null));
       }
 
       float gy = ty + 22, gh = h - (gy - y);
       if (this.worlds == null) {   // loading
          float a = (this.time * 4) % 1f;
-         Paint.text(ctx, f, "Loading worlds" + ".".repeat(1 + (int) (this.time * 3) % 3), x + 4, gy + 10, TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, "Loading worlds" + ".".repeat(1 + (int) (this.time * 3) % 3), x + 4, gy + 10, TurtMenuScreen.MUTED);
          com.turtmod.ui.kit.PixelBox.round(ctx, x + 4, gy + 24, 80, 2, 1, TurtMenuScreen.SURFACE_2);
          com.turtmod.ui.kit.PixelBox.round(ctx, x + 4 + 60 * a, gy + 24, 20, 2, 1, TurtMenuScreen.ACCENT);
          return;
@@ -281,7 +281,7 @@ public class WorldsScreen extends ShellScreen {
          this.card(ctx, x, gy, w, 44, false);
          String msg = this.loadError != null ? this.loadError : this.worlds.isEmpty() ? "No worlds yet. Click Create to make one."
             : this.tab.equals("Practice") ? "No practice world yet. Right click a world and pick Practice." : "Nothing here.";
-         Paint.textScaled(ctx, f, Paint.fit(f, msg, (w - 24) / 0.85f, 1f), x + 12, gy + 18, 0.85f, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, msg, (w - 24) / Paint.eff(0.85f), 1f), x + 12, gy + 18, 0.85f, TurtMenuScreen.MUTED);
          return;
       }
       this.drawGrid(ctx, mx, my, x, gy, w, gh);
@@ -343,13 +343,13 @@ public class WorldsScreen extends ShellScreen {
          if (my >= clipTop && my < clipBottom) this.hits.add(new Hit("star", x + w - 16, y + 4, 13, 13, wd));
       }
       float ty = y + thumbH + 4;
-      Paint.text(ctx, f, Paint.fit(f, wd.method_252(), w - 12, 1f), x + 6, ty, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, wd.method_252(), w - 12, 1f), x + 6, ty, TurtMenuScreen.TEXT);
       String sub = ago(wd.method_249());
       String pl = playedLabel(this.played(wd));
       if (!pl.isEmpty()) sub += " · " + pl;
       String sz = size(wd);
       if (!sz.isEmpty()) sub += " · " + sz;
-      Paint.textScaled(ctx, f, Paint.fit(f, sub, (w - 12) / 0.7f, 1f), x + 6, ty + 11, 0.7f, TurtMenuScreen.MUTED);
+      Paint.uiTextScaled(ctx, f, Paint.uiFit(f, sub, (w - 12) / Paint.eff(0.7f), 1f), x + 6, ty + 11, 0.7f, TurtMenuScreen.MUTED);
       // badges
       float bx = x + 6, by = ty + 20;
       String m = mode(wd);
@@ -362,9 +362,9 @@ public class WorldsScreen extends ShellScreen {
 
    private float badge(class_332 ctx, float x, float y, String label, int color) {
       class_327 f = this.font();
-      float w = f.method_1727(label) * 0.62f + 8;
+      float w = Paint.uiWidth(f, label) * Paint.eff(0.62f) + 8;
       com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, 9, 4.5f, Paint.alpha(color, 0.22f));
-      Paint.textScaled(ctx, f, label, x + 4, y + 2, 0.62f, color);
+      Paint.uiTextScaled(ctx, f, label, x + 4, y + 2, 0.62f, color);
       return x + w + 3;
    }
 
@@ -373,7 +373,7 @@ public class WorldsScreen extends ShellScreen {
    private void drawMenu(class_332 ctx, int mx, int my) {
       class_327 f = this.font();
       float w = 0;
-      for (String s : MENU) w = Math.max(w, f.method_1727(s));
+      for (String s : MENU) w = Math.max(w, Paint.uiWidth(f, s));
       w += 20;
       float h = MENU.length * 15 + 6;
       float x = Math.min(this.menuX, this.field_22789 - w - 4), y = Math.min(this.menuY, this.field_22790 - h - 4);
@@ -383,7 +383,7 @@ public class WorldsScreen extends ShellScreen {
          float iy = y + 3 + i * 15;
          boolean hov = this.hover(mx, my, x + 3, iy, w - 6, 15);
          if (hov) com.turtmod.ui.kit.PixelBox.round(ctx, x + 3, iy, w - 6, 15, 4, TurtMenuScreen.SURFACE_2);
-         Paint.text(ctx, f, MENU[i], x + 9, iy + 4, i == MENU.length - 1 ? TurtMenuScreen.DANGER : hov ? TurtMenuScreen.TEXT : Paint.mix(TurtMenuScreen.MUTED, TurtMenuScreen.TEXT, 0.6f));
+         Paint.uiText(ctx, f, MENU[i], x + 9, iy + 4, i == MENU.length - 1 ? TurtMenuScreen.DANGER : hov ? TurtMenuScreen.TEXT : Paint.mix(TurtMenuScreen.MUTED, TurtMenuScreen.TEXT, 0.6f));
          this.hits.add(new Hit("menu", x + 3, iy, w - 6, 15, i));
       }
    }
@@ -481,7 +481,19 @@ public class WorldsScreen extends ShellScreen {
    }
 
    @Override
+   protected boolean fullBleed() {
+      return true;
+   }
+
+   @Override
+   protected boolean panelPage() {
+      return true;
+   }
+
+   @Override
    public boolean method_25401(double mx, double my, double ha, double va) {
+      mx /= this.uiK;   // the page draws in menu px
+      my /= this.uiK;
       for (Hit h : this.hits) {
          if (h.kind().equals("gridArea") && h.in(mx, my)) {
             this.scrollTarget = (float) Math.max(0, Math.min(this.maxScroll, this.scrollTarget - va * 30));

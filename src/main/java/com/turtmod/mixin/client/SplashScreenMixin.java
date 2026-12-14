@@ -36,7 +36,7 @@ public abstract class SplashScreenMixin {
    /** Background colour: TurtMod's dark panel colour instead of Mojang red (keeps vanilla's fade alpha). */
    @Redirect(method = "method_25394", at = @At(value = "INVOKE", target = "Ljava/util/function/IntSupplier;getAsInt()I"), require = 0)
    private int turtmod$bg(java.util.function.IntSupplier s) {
-      return turtmod$on() ? 0xFF0F1216 : s.getAsInt();
+      return turtmod$on() ? 0xFF0F1513 : s.getAsInt();
    }
 
    /** Progress bar: a thin rounded bar in the TurtMod accent colour (vanilla's white box bar otherwise). */
@@ -49,16 +49,16 @@ public abstract class SplashScreenMixin {
       float a = Math.max(0f, Math.min(1f, opacity));
       float w = x2 - x1, h = 4, y = (y1 + y2) / 2f - h / 2f;
       float p = Math.max(0f, Math.min(1f, this.field_17770));
-      com.turtmod.ui.kit.PixelBox.round(ctx, x1, y, w, h, 2, com.turtmod.ui.menu.Paint.alpha(0xFF262C35, a));
-      if (p > 0) com.turtmod.ui.kit.PixelBox.round(ctx, x1, y, Math.max(h, w * p), h, 2, com.turtmod.ui.menu.Paint.alpha(com.turtmod.ui.menu.TurtMenuScreen.ACCENT, a));
+      com.turtmod.ui.kit.PixelBox.shape(ctx, x1, y, w, h, 0, com.turtmod.ui.menu.Paint.alpha(0xFF1D2622, a));
+      if (p > 0) com.turtmod.ui.kit.PixelBox.shape(ctx, x1, y, Math.max(2, Math.round(w * p)), h, 0, com.turtmod.ui.menu.Paint.alpha(com.turtmod.ui.menu.TurtMenuScreen.ACCENT, a));
       if (a > 0.5f) com.turtmod.ui.JoinScreenArt.turtle(ctx, x1 + (w - 10) * p, y - 5, com.turtmod.ui.menu.TurtMenuScreen.ACCENT, 0xFFB8D99A);   // walks to the REAL %
       class_310 mc = class_310.method_1551();
       if (mc.field_1687 == null && mc.field_1755 == null) return;   // first start-up load: text shaders aren't ready yet
       net.minecraft.class_327 f = mc.field_1772;
       String tip = TURTMOD$TIPS[TURTMOD$TIP];
       String pct = "Loading resources  " + Math.round(p * 100) + "%  \u00b7  " + net.fabricmc.loader.api.FabricLoader.getInstance().getAllMods().size() + " mods";   // vanilla's own reload progress
-      com.turtmod.ui.menu.Paint.textScaled(ctx, f, pct, (x1 + x2) / 2f - f.method_1727(pct) * 0.7f / 2f, y + 8, 0.7f, com.turtmod.ui.menu.Paint.alpha(0xFF5E6672, a));
-      com.turtmod.ui.menu.Paint.text(ctx, f, tip, (x1 + x2) / 2f - f.method_1727(tip) / 2f, y + 18, com.turtmod.ui.menu.Paint.alpha(0xFF8A93A0, a));
+      com.turtmod.ui.menu.Paint.textScaled(ctx, f, pct, (x1 + x2) / 2f - f.method_1727(pct) * 0.7f / 2f, y + 8, 0.7f, com.turtmod.ui.menu.Paint.alpha(0xFF66776F, a));
+      com.turtmod.ui.menu.Paint.text(ctx, f, tip, (x1 + x2) / 2f - f.method_1727(tip) / 2f, y + 18, com.turtmod.ui.menu.Paint.alpha(0xFF92A89D, a));
    }
 
    private float turtmod$fade = 0f;
@@ -96,6 +96,6 @@ public abstract class SplashScreenMixin {
       com.turtmod.ui.menu.Paint.text(context, font, "TurtMod", w / 2f - font.method_1727("TurtMod") / 2f, ly + logoH + 4,
          com.turtmod.ui.menu.Paint.alpha(com.turtmod.ui.menu.TurtMenuScreen.ACCENT, k));
       if (sub) com.turtmod.ui.menu.Paint.text(context, font, "Made by Tzy", w / 2f - font.method_1727("Made by Tzy") / 2f, ly + logoH + 16,
-         com.turtmod.ui.menu.Paint.alpha(0xFFB4B4B4, k));
+         com.turtmod.ui.menu.Paint.alpha(0xFF92A89D, k));
    }
 }

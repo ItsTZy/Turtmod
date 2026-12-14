@@ -11,7 +11,7 @@ import net.minecraft.class_332;
 import net.minecraft.class_437;
 
 /**
- * Dev-only "Style guide": every kit widget in every state, Night Pond on the left and Paper Sand on the right.
+ * Dev-only "Style guide" (Turtle Flat living reference): every kit widget in every state, Dark on the left and Light on the right.
  * Toggles and segmented controls in the "live" rows react to the mouse. Opened by the dev hook "style".
  */
 public final class StyleGuideScreen extends class_437 {
@@ -62,7 +62,7 @@ public final class StyleGuideScreen extends class_437 {
                };
                TurtButton.draw(ctx, f, "-", x + v * (bw + 4), y, bw, 16, label, vs[v], st[s]);
             }
-            Paint.text(ctx, f, states[s], Math.round(x + 4 * (bw + 4)), Math.round(y + 4), t.faint);
+            Paint.uiText(ctx, f, states[s], Math.round(x + 4 * (bw + 4)), Math.round(y + 4), t.faint);
             y += 19;
          }
 
@@ -73,10 +73,10 @@ public final class StyleGuideScreen extends class_437 {
             float tx = x + s * 46;
             IOToggle.draw(ctx, f, tag + "on" + s, tx, y, true, st[s]);
             IOToggle.draw(ctx, f, tag + "off" + s, tx, y + 17, false, st[s]);
-            Paint.textScaled(ctx, f, states[s], tx, y + 34, 0.75f, t.faint);
+            Paint.uiText(ctx, f, states[s], tx, y + 34, t.faint);
          }
          this.hits.add(IOToggle.draw(ctx, f, "live", x + 4 * 46, y + 8, this.liveOn, true, mx, my));
-         Paint.textScaled(ctx, f, "Live", x + 4 * 46, y + 34, 0.75f, t.faint);
+         Paint.uiText(ctx, f, "Live", x + 4 * 46, y + 34, t.faint);
          y += 46;
 
          PageHeader.section(ctx, f, "Segmented", x, y);
@@ -92,11 +92,21 @@ public final class StyleGuideScreen extends class_437 {
          y += 10;
          PixelBox.box(ctx, x, y, Math.min(cw, 180), 40, t.card, t.line);
          PixelBox.scute(ctx, x + 8, y + 8, 12, t.accent);
-         Paint.text(ctx, f, "Hit Color", Math.round(x + 26), Math.round(y + 8), t.text);
-         Paint.text(ctx, f, Paint.fit(f, "Tints players when you hit them", Math.min(cw, 180) - 32, 1f), Math.round(x + 26), Math.round(y + 20), t.muted);
+         Paint.uiText(ctx, f, "Hit color", Math.round(x + 26), Math.round(y + 8), t.text);
+         Paint.uiText(ctx, f, Paint.uiFit(f, "Tints players when you hit them.", Math.min(cw, 180) - 32), Math.round(x + 26), Math.round(y + 20), t.muted);
          PixelBox.spinner(ctx, x + Math.min(cw, 180) + 8, y + 14, 8, t.accent);
          PixelBox.scute(ctx, x + Math.min(cw, 180) + 8, y - 2, 16, t.gold);
          y += 48;
+
+         PageHeader.section(ctx, f, "Type", x, y);
+         y += 10;
+         Kit.drawTitle(ctx, f, "Toggle sprint", x, y, t);
+         y += 20;
+         Paint.uiText(ctx, f, "Setting title", x, y, t.text);
+         Paint.uiText(ctx, f, "One line that says what it does, in plain words.", x, y + 10, t.muted);
+         Paint.uiText(ctx, f, "Disabled or placeholder text", x, y + 20, t.faint);
+         Paint.uiText(ctx, f, "0123456789  FPS 144  -> 98%", x, y + 30, t.accentText);
+         y += 44;
 
          PageHeader.section(ctx, f, "Swatches", x, y);
          y += 10;

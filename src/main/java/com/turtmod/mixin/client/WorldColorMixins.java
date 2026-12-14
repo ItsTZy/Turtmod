@@ -70,17 +70,15 @@ public final class WorldColorMixins {
    /** Sky / fog / cloud / underwater-fog colours: the environment attribute lookups (class_12205, 1.21.11). */
    @Mixin(net.minecraft.class_12205.class)
    public abstract static class Colors {
-      @Inject(method = "method_75694", at = @At("RETURN"), cancellable = true, require = 0)
-      private void turtmod$get(net.minecraft.class_12197<?> attr, CallbackInfoReturnable<Object> cir) {
-         Object v = WorldColors.attribute(attr, cir.getReturnValue());
-         if (v != cir.getReturnValue()) cir.setReturnValue(v);
+      // looked up many times a frame: one flag check, no callback object (World Colors off = untouched)
+      @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "method_75694", at = @At("RETURN"), require = 0)
+      private Object turtmod$get(Object original, @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) net.minecraft.class_12197<?> attr) {
+         return com.turtmod.utils.Hot.worldAttr ? WorldColors.attribute(attr, original) : original;
       }
 
-      @Inject(method = "method_75696", at = @At("RETURN"), cancellable = true, require = 0)
-      private void turtmod$getAt(net.minecraft.class_12197<?> attr, net.minecraft.class_243 pos, net.minecraft.class_12211 blend,
-                                 CallbackInfoReturnable<Object> cir) {
-         Object v = WorldColors.attribute(attr, cir.getReturnValue());
-         if (v != cir.getReturnValue()) cir.setReturnValue(v);
+      @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "method_75696", at = @At("RETURN"), require = 0)
+      private Object turtmod$getAt(Object original, @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) net.minecraft.class_12197<?> attr) {
+         return com.turtmod.utils.Hot.worldAttr ? WorldColors.attribute(attr, original) : original;
       }
    }
 

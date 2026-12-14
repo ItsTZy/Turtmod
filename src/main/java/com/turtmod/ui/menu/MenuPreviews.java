@@ -43,7 +43,7 @@ public final class MenuPreviews {
    private static final java.util.Set<ModuleKind> FAILED = java.util.EnumSet.noneOf(ModuleKind.class);
 
    public static boolean has(ModuleKind kind) {
-      if (RealPreviews.has(kind) || ScenePreviews.has(kind)) return true;
+      if (ClipPreviews.has(kind) || RealPreviews.has(kind) || ScenePreviews.has(kind)) return true;
       return switch (kind) {
          case FULLBRIGHT, CUSTOM_HITBOXES, HIT_COLOR, LOW_SHIELD, BLOCK_OUTLINE, TNT_TIMER, KEYSTROKES, CPS_COUNTER, FPS_PING,
             ARMOR_HUD, POTION_HUD, COORDINATES_HUD, REACH, SPRINT_HUD, INVENTORY_HUD, MENU_BACKGROUND,
@@ -58,6 +58,10 @@ public final class MenuPreviews {
       if (cfg == null || mc == null) return;
       ctx.method_44379((int) x, (int) y, (int) (x + w), (int) (y + h));
       try {
+         if (ClipPreviews.has(m.kind())) {   // recorded clips for things a still picture can't show
+            ClipPreviews.render(ctx, m.kind(), x, y, w, h, t);
+            return;
+         }
          if (ScenePreviews.has(m.kind())) {   // real models / textures inside the box, main menu and world alike
             ScenePreviews.render(ctx, mc, cfg, m.kind(), x, y, w, h, t);
             return;
@@ -310,7 +314,7 @@ public final class MenuPreviews {
       int y1 = Math.round(feetY - hh), y2 = Math.round(feetY);
       Vector3f pos = new Vector3f(0.0F, 1.0F + 0.0625F, 0.0F);
       Quaternionf rot = new Quaternionf().rotateZ((float) Math.PI);
-      ctx.method_70856(state, scale, pos, rot, null, x1, y1, x2, y2);
+      com.turtmod.ui.menu.Paint.entity(ctx, state, scale, pos, rot, null, x1, y1, x2, y2);
       if (label != null) {   // the GUI entity renderer skips nametags: draw it above the head like the game does
          TurtModConfig c = com.turtmod.TurtModClient.getConfig();
          float k = c == null ? 1f : Math.max(0.4f, c.visual.nametagSizePercent / 100f);

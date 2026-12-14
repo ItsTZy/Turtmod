@@ -65,8 +65,11 @@ public abstract class LocatorBarMixin {
          class_640 entry = w.method_70763().left().map(u -> mc.method_1562() == null ? null : mc.method_1562().method_2871(u)).orElse(null);
          if (entry != null) {
             int sz = 9;
-            ctx.method_25294(x - 1, barY - 3, x + sz + 1, barY - 3 + sz + 2, 0xFF000000 | (icon.field_59791.orElse(0x202020) & 0xFFFFFF));
-            net.minecraft.class_7532.method_52722(ctx, entry.method_52810(), x, barY - 2, sz);
+            // "Fade Far Players": full at 20 m or closer, down to 35% at 300 m+
+            float fa = c.visual.locatorFadeFar ? 1f - 0.65f * Math.max(0f, Math.min(1f, (dist - 20f) / 280f)) : 1f;
+            int ai = Math.round(fa * 255) << 24;
+            ctx.method_25294(x - 1, barY - 3, x + sz + 1, barY - 3 + sz + 2, ai | (icon.field_59791.orElse(0x202020) & 0xFFFFFF));
+            net.minecraft.class_7532.method_44443(ctx, entry.method_52810(), x, barY - 2, sz, ai | 0xFFFFFF);
             String label = (c.visual.locatorNames ? entry.method_2966().name() : "")
                + (c.visual.locatorDistance ? (c.visual.locatorNames ? " " : "") + Math.round(dist) + "m" : "");
             if (!label.isEmpty()) {

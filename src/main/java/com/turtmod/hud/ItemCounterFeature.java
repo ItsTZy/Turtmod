@@ -191,7 +191,7 @@ public final class ItemCounterFeature {
                ctx.method_25294(cx, cy + 1 + 16 - h, cx + 16, cy + 17, 0x7FFFFFFF);
             }
          }
-         String c = String.valueOf(counts[i]);
+         String c = CustomThemeRenderer.num(counts[i]);
          int col = counts[i] == 0 ? 0xFFFF6B6B : (counts[i] <= cfg.hud.itemCounterLowAt ? 0xFFFFD54A : CustomThemeRenderer.getTextColor(cfg));
          CustomThemeRenderer.drawHudLabel(ctx, f, c, cx + CELL_W - 1 - CustomThemeRenderer.textWidth(f, c, cfg), cy + 5, col, cfg);
          if (cfg.hud.itemCounterHorizontal) cx += CELL_W;

@@ -228,8 +228,8 @@ public class ModrinthPacksScreen extends class_437 {
       class_327 f = this.field_22793;
       int sw = this.field_22789, sh = this.field_22790;
       ctx.method_25294(0, 0, sw, sh, 0xB0000000);
-      this.pw = Math.min(560, sw - 16);
-      this.ph = Math.min(360, sh - 16);
+      this.pw = com.turtmod.ui.kit.PanelSize.w(sw);
+      this.ph = com.turtmod.ui.kit.PanelSize.h(sh);
       this.px = (sw - this.pw) / 2f;
       this.py = (sh - this.ph) / 2f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
@@ -240,7 +240,7 @@ public class ModrinthPacksScreen extends class_437 {
    }
 
    private float chip(class_332 ctx, class_327 f, int mx, int my, float x, float y, String label, boolean on, Object payload) {
-      float w = f.method_1727(label) * 0.75f + 12;
+      float w = Paint.uiWidth(f, label) * Paint.eff(0.75f) + 12;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 13;
       com.turtmod.ui.kit.TurtButton.chip(ctx, f, x, y, w, 13, label, on, mx, my, 0.75f);
       this.hits.add(new Object[]{x, y, w, 13f, payload});
@@ -254,25 +254,25 @@ public class ModrinthPacksScreen extends class_437 {
    }
 
    private void renderBrowse(class_332 ctx, class_327 f, int mx, int my) {
-      Paint.text(ctx, f, "Get packs", px + 12, py + 11, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, "Get packs", px + 12, py + 11, TurtMenuScreen.TEXT);
       float sx = px + 74, swd = pw - 86 - 60;
       com.turtmod.ui.kit.PixelBox.round(ctx, sx, py + 6, swd, 17, 5, TurtMenuScreen.SURFACE);
       String shown = this.query.isEmpty() ? "Search Modrinth packs, press Enter" : this.query + (com.turtmod.ui.Motion.caretOn() ? "_" : "");
-      Paint.text(ctx, f, Paint.fit(f, shown, swd - 10, 1f), sx + 6, py + 11, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, shown, swd - 10, 1f), sx + 6, py + 11, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
       this.button(ctx, f, mx, my, px + pw - 66, py + 7, 54, "Back", false, "back");
       // sort + categories
       float cx = px + 12, cy = py + 29;
-      Paint.textScaled(ctx, f, "Sort", cx, cy + 3.5f, 0.75f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, f, "Sort", cx, cy + 3.5f, 0.75f, TurtMenuScreen.FAINT);
       cx += 22;
       for (int i = 0; i < SORTS.length; i++) cx = this.chip(ctx, f, mx, my, cx, cy, SORT_NAMES[i], this.sort == i, new int[]{0, i});
       cx = px + 12;
       cy += 16;
       for (int i = 0; i < CATS.length; i++) {
-         float w = f.method_1727(CAT_NAMES[i]) * 0.75f + 12;
+         float w = Paint.uiWidth(f, CAT_NAMES[i]) * Paint.eff(0.75f) + 12;
          if (cx + w > px + pw - 12) break;
          cx = this.chip(ctx, f, mx, my, cx, cy, CAT_NAMES[i], this.cat == i, new int[]{1, i});
       }
-      Paint.textScaled(ctx, f, this.status, px + 12, py + ph - 14, 0.7f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, f, this.status, px + 12, py + ph - 14, 0.7f, TurtMenuScreen.FAINT);
       // card grid
       float top = py + 64, bottom = py + ph - 20;
       int cols = pw > 420 ? 3 : 2;
@@ -292,25 +292,25 @@ public class ModrinthPacksScreen extends class_437 {
          com.turtmod.ui.kit.PixelBox.round(ctx, x + 6, y + 6, 40, 40, 6, com.turtmod.ui.menu.TurtMenuScreen.SURFACE);
          if (!WebImages.draw(ctx, p.icon(), (int) x + 8, (int) y + 8, 36, 36, 96)) {
             String l = p.title().isEmpty() ? "?" : p.title().substring(0, 1).toUpperCase(Locale.ROOT);
-            Paint.text(ctx, f, l, x + 26 - f.method_1727(l) / 2f, y + 22, TurtMenuScreen.MUTED);
+            Paint.uiText(ctx, f, l, x + 26 - Paint.uiWidth(f, l) / 2f, y + 22, TurtMenuScreen.MUTED);
          }
          float tx = x + 52, tw = cw - 58;
-         Paint.text(ctx, f, Paint.fit(f, p.title(), tw, 1f), tx, y + 7, TurtMenuScreen.TEXT);
-         Paint.textScaled(ctx, f, Paint.fit(f, "by " + p.author() + " · " + compact(p.downloads()) + " ↓", tw / 0.7f, 1f), tx, y + 19, 0.7f, TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, Paint.uiFit(f, p.title(), tw, 1f), tx, y + 7, TurtMenuScreen.TEXT);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, "by " + p.author() + " · " + compact(p.downloads()) + " ↓", tw / 0.7f, 1f), tx, y + 19, 0.7f, TurtMenuScreen.MUTED);
          float tagX = tx;
          for (String c : p.cats()) {
-            float w = f.method_1727(c) * 0.6f + 8;
+            float w = Paint.uiWidth(f, c) * Paint.eff(0.6f) + 8;
             if (tagX + w > x + cw - 6) break;
             com.turtmod.ui.kit.PixelBox.round(ctx, tagX, y + 33, w, 10, 5, com.turtmod.ui.menu.TurtMenuScreen.SURFACE_2);
-            Paint.textScaled(ctx, f, c, tagX + 4, y + 35.5f, 0.6f, TurtMenuScreen.MUTED);
+            Paint.uiTextScaled(ctx, f, c, tagX + 4, y + 35.5f, 0.6f, TurtMenuScreen.MUTED);
             tagX += w + 3;
          }
          String st = this.state.get(p.id());
          String badge = st != null && st.startsWith("Downloading") ? "Downloading" : this.isInstalled(p) ? "Installed" : null;
          if (badge != null) {
-            float bw = f.method_1727(badge) * 0.6f + 8;
+            float bw = Paint.uiWidth(f, badge) * Paint.eff(0.6f) + 8;
             com.turtmod.ui.kit.PixelBox.round(ctx, x + cw - bw - 5, y + 5, bw, 10, 5, badge.equals("Installed") ? 0xFF2E5B3A : 0xFF3A4A5E);
-            Paint.textScaled(ctx, f, badge, x + cw - bw - 1, y + 7.5f, 0.6f, 0xFFFFFFFF);
+            Paint.uiTextScaled(ctx, f, badge, x + cw - bw - 1, y + 7.5f, 0.6f, 0xFFFFFFFF);
          }
          if (my >= top && my < bottom) this.hits.add(new Object[]{x, y, cw, ch, p});
       }
@@ -326,14 +326,14 @@ public class ModrinthPacksScreen extends class_437 {
       this.button(ctx, f, mx, my, px + 10, py + 8, 46, "‹ Back", false, "close");
       com.turtmod.ui.kit.PixelBox.round(ctx, px + 12, py + 30, 56, 56, 8, com.turtmod.ui.menu.TurtMenuScreen.SURFACE);
       WebImages.draw(ctx, p.icon(), (int) px + 15, (int) py + 33, 50, 50, 128);
-      Paint.textScaled(ctx, f, Paint.fit(f, p.title(), (pw - 200) / 1.2f, 1f), px + 76, py + 32, 1.2f, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, "by " + p.author() + " · " + compact(p.downloads()) + " downloads", px + 76, py + 47, 0.75f, TurtMenuScreen.MUTED);
+      Paint.uiTextScaled(ctx, f, Paint.uiFit(f, p.title(), (pw - 200) / Paint.eff(1.2f), 1f), px + 76, py + 32, 1.2f, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, "by " + p.author() + " · " + compact(p.downloads()) + " downloads", px + 76, py + 47, 0.75f, TurtMenuScreen.MUTED);
       String st = this.state.get(p.id());
       Version best = newest(this.versions);
       boolean inst = this.isInstalled(p);
       String main = st != null && st.startsWith("Downloading") ? "Downloading..." : inst ? "Installed" : "Install";
       if (best != null) this.button(ctx, f, mx, my, px + 76, py + 60, 90, main, !inst, new Object[]{p, best});
-      if (st != null && st.startsWith("Failed")) Paint.textScaled(ctx, f, st, px + 172, py + 64, 0.7f, 0xFFFF8A80);
+      if (st != null && st.startsWith("Failed")) Paint.uiTextScaled(ctx, f, st, px + 172, py + 64, 0.7f, 0xFFFF8A80);
       // left: description + gallery (scrolls); right: versions
       float colW = pw * 0.58f, top = py + 94, bottom = py + ph - 10;
       ctx.method_44379((int) px + 8, (int) top, (int) (px + colW), (int) bottom);
@@ -352,31 +352,27 @@ public class ModrinthPacksScreen extends class_437 {
             y += 4;
             continue;
          }
-         for (net.minecraft.class_5481 line : f.method_1728(class_2561.method_43470(para.trim()), (int) ((colW - 24) / 0.8f))) {
-            ctx.method_51448().pushMatrix();
-            ctx.method_51448().translate(px + 12, y);
-            ctx.method_51448().scale(0.8f, 0.8f);
-            ctx.method_51430(f, line, 0, 0, TurtMenuScreen.MUTED, false);
-            ctx.method_51448().popMatrix();
-            y += 8;
+         for (net.minecraft.class_5481 line : f.method_1728(Paint.ui(para.trim()), (int) (colW - 24))) {
+            ctx.method_51430(f, line, Math.round(px + 12), Math.round(y), TurtMenuScreen.MUTED, false);
+            y += 11;
          }
       }
       this.dmax = Math.max(0, y + this.dscroll - bottom + 6);
       ctx.method_44380();
       float vx = px + colW + 8, vw = pw - colW - 18;
-      Paint.textScaled(ctx, f, "VERSIONS", vx, top, 0.7f, TurtMenuScreen.FAINT);
-      if (!this.detailStatus.isEmpty()) Paint.textScaled(ctx, f, this.detailStatus, vx, top + 12, 0.75f, TurtMenuScreen.MUTED);
+      Paint.uiTextScaled(ctx, f, "VERSIONS", vx, top, 0.7f, TurtMenuScreen.FAINT);
+      if (!this.detailStatus.isEmpty()) Paint.uiTextScaled(ctx, f, this.detailStatus, vx, top + 12, 0.75f, TurtMenuScreen.MUTED);
       float vy = top + 10;
       for (Version v : this.versions) {
          if (vy + 24 > bottom) break;
          boolean hov = mx >= vx && mx < vx + vw && my >= vy && my < vy + 22;
          com.turtmod.ui.kit.PixelBox.round(ctx, vx, vy, vw, 22, 5, hov ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
-         Paint.textScaled(ctx, f, Paint.fit(f, v.name().isEmpty() ? v.number() : v.name(), (vw - 50) / 0.75f, 1f), vx + 5, vy + 3, 0.75f, TurtMenuScreen.TEXT);
-         Paint.textScaled(ctx, f, v.gameVersions(), vx + 5, vy + 13, 0.65f, v.gameVersions().startsWith("✓") ? 0xFF5AD16B : TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, v.name().isEmpty() ? v.number() : v.name(), (vw - 50) / Paint.eff(0.75f), 1f), vx + 5, vy + 3, 0.75f, TurtMenuScreen.TEXT);
+         Paint.uiTextScaled(ctx, f, v.gameVersions(), vx + 5, vy + 13, 0.65f, v.gameVersions().startsWith("✓") ? 0xFF5AD16B : TurtMenuScreen.FAINT);
          float bw = 40, bx = vx + vw - bw - 4;
          boolean bh = mx >= bx && mx < bx + bw && my >= vy + 4 && my < vy + 18;
          com.turtmod.ui.kit.PixelBox.round(ctx, bx, vy + 4, bw, 14, 4, bh ? TurtMenuScreen.ACCENT : TurtMenuScreen.SURFACE_2);
-         Paint.textScaled(ctx, f, "Install", bx + 6, vy + 7.5f, 0.7f, bh ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.TEXT);
+         Paint.uiTextScaled(ctx, f, "Install", bx + 6, vy + 7.5f, 0.7f, bh ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.TEXT);
          this.hits.add(new Object[]{bx, vy + 4, bw, 14f, new Object[]{p, v}});
          vy += 25;
       }

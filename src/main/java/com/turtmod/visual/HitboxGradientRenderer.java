@@ -86,7 +86,7 @@ public final class HitboxGradientRenderer {
       if (!GHOSTS.isEmpty()) renderGhosts(ctx, mc);
       if (!active(cfg) || mc.field_1687 == null || mc.field_1724 == null || ctx.matrices() == null || ctx.consumers() == null) return;
       boolean f3b = mc.field_61504 != null && mc.field_61504.method_72772(net.minecraft.class_11631.field_61581);
-      if (!f3b && !cfg.hud.hitboxAlwaysShow) return;
+      if (!f3b && !cfg.hud.hitboxAlwaysShow && PreviewSim.active() != PreviewSim.Sim.DUMMY) return;
       if (cfg.hud.hitboxWeaponOnly && !holdingWeapon(mc)) return;
 
       var camera = mc.field_1773.method_19418();
@@ -95,16 +95,40 @@ public final class HitboxGradientRenderer {
       float td = mc.method_61966().method_60637(false);
       Matrix4f m = ctx.matrices().method_23760().method_23761();
       float width = Math.max(0.5f, cfg.hud.hitboxLineWidth / 10f);
+      DEPTH = TurtRenderLayers.Depth.NORMAL;   // never through walls: that would be ESP (a cheat on every server)
+      CORNER = EdgeDraw.corner(cfg.hud.hitboxCornerPercent);
+      TAPER = EdgeDraw.taper(cfg.hud.hitboxTaperPercent);
       class_1297 targeted = mc.field_1765 instanceof net.minecraft.class_3966 ehr ? ehr.method_17782() : null;
       double maxSq = (double) cfg.hud.hitboxMaxDistance * cfg.hud.hitboxMaxDistance;
       boolean firstPerson = mc.field_1690.method_31044() == net.minecraft.class_5498.field_26664;   // same check vanilla uses
 
+      // which entities to draw, and their boxes: worked out ONCE per frame (both passes used to redo it)
+      // the candidates (type / setting / distance checks over EVERY entity) change at most once a game tick:
+      // worked out 20 times a second instead of every frame
+      long tick = mc.field_1724.field_6012;   // player age: +1 every client tick, never frozen by the server
+      if (tick != candTick || firstPerson != candFirst || cfg != candCfg || mc.field_1687 != candWorld) {
+         candTick = tick;
+         candFirst = firstPerson;
+         candCfg = cfg;
+         candWorld = mc.field_1687;
+         CAND.clear();
+         for (class_1297 e : mc.field_1687.method_18112()) if (shouldDraw(e, mc, cfg, maxSq, firstPerson)) CAND.add(e);
+      }
+      VIS_E.clear();
+      VIS_B.clear();
+      for (int ci = 0, cn = CAND.size(); ci < cn; ci++) {
+         class_1297 e = CAND.get(ci);
+         if (e.method_31481() || behind(e)) continue;   // removed this frame / nothing of it can be on screen
+         VIS_E.add(e);
+         VIS_B.add(box(e, td));
+      }
+      if (VIS_E.isEmpty()) return;
       // pass 1: fills (translucent quads), pass 2: lines, so the two buffers never interleave
       if (cfg.hud.hitboxFillAlpha > 0 || cfg.hud.hitboxFillHurt > 0 || cfg.hud.hitboxFillTarget > 0 || cfg.hud.hitboxFillInRange > 0) {
-         class_4588 q = ctx.consumers().method_73477(class_12249.method_76023());
-         for (class_1297 e : mc.field_1687.method_18112()) {
-            if (!shouldDraw(e, mc, cfg, maxSq, firstPerson)) continue;
-            class_238 b = box(e, td);
+         class_4588 q = ctx.consumers().method_73477(TurtRenderLayers.quads(DEPTH));
+         for (int vi = 0, vn = VIS_E.size(); vi < vn; vi++) {
+            class_1297 e = VIS_E.get(vi);
+            class_238 b = VIS_B.get(vi);
             Grad g = grad(e, targeted, cfg);
             int a = switch (lastState) {   // each state can have its own fill (e.g. fill only while hurt)
                case 1 -> cfg.hud.hitboxFillHurt;
@@ -115,12 +139,12 @@ public final class HitboxGradientRenderer {
             if (a < 0) a = cfg.hud.hitboxFillAlpha;
             if (a > 0) fill(q, m, b, g, Math.round(a * fadeFor(e, cfg)));
          }
-         flush(ctx, class_12249.method_76023());
+         flush(ctx, TurtRenderLayers.quads(DEPTH));
       }
-      class_4588 vc = ctx.consumers().method_73477(class_12249.method_76015());
-      for (class_1297 e : mc.field_1687.method_18112()) {
-         if (!shouldDraw(e, mc, cfg, maxSq, firstPerson)) continue;
-         class_238 b = box(e, td);
+      class_4588 vc = ctx.consumers().method_73477(TurtRenderLayers.lines(DEPTH));
+      for (int vi = 0, vn = VIS_E.size(); vi < vn; vi++) {
+         class_1297 e = VIS_E.get(vi);
+         class_238 b = VIS_B.get(vi);
          Grad g = grad(e, targeted, cfg);
          FADE = fadeFor(e, cfg);
          outline(vc, m, b, g, width);
@@ -147,7 +171,7 @@ public final class HitboxGradientRenderer {
                new Grad(new int[]{0xFFFFFF00}), width);
          }
       }
-      flush(ctx, class_12249.method_76015());
+      flush(ctx, TurtRenderLayers.lines(DEPTH));
    }
 
    /** Draw a finished layer now (class_4597.class_4598.method_22994), so fills and lines never share a batch. */
@@ -163,6 +187,7 @@ public final class HitboxGradientRenderer {
    }
 
    private static boolean shouldDraw(class_1297 e, class_310 mc, TurtModConfig cfg, double maxSq, boolean firstPerson) {
+      if (PreviewSim.isDummy(e)) return true;   // menu preview dummy
       if (e == mc.field_1724 && (!cfg.hud.hitboxSelf || firstPerson)) return false;
       if (e.method_5767() && !(e instanceof class_1657 p && cfg.hud.hitboxShowInvisible && hasArmor(p))) return false;
       if (cfg.hud.hitboxHideFireworks && e instanceof net.minecraft.class_1671) return false;
@@ -172,12 +197,28 @@ public final class HitboxGradientRenderer {
       return e instanceof class_1296 ? cfg.hud.hitboxPassive : cfg.hud.hitboxOthers;
    }
 
+   /** Whole box behind the camera plane (centre distance along the view < -radius). */
+   private static boolean behind(class_1297 e) {
+      if (PreviewSim.isDummy(e)) return false;
+      double w = e.method_17681(), h = e.method_17682();
+      double r = Math.sqrt(w * w * 0.5 + h * h * 0.25) + 0.5;   // + margin for movement within the frame
+      double dx = e.method_23317() - cam.field_1352, dy = e.method_23318() + h * 0.5 - cam.field_1351, dz = e.method_23321() - cam.field_1350;
+      return dx * fwd.x + dy * fwd.y + dz * fwd.z < -r;
+   }
+
    private static boolean hasArmor(class_1657 p) {
       return !p.method_6118(net.minecraft.class_1304.field_6169).method_7960() || !p.method_6118(net.minecraft.class_1304.field_6174).method_7960()
          || !p.method_6118(net.minecraft.class_1304.field_6172).method_7960() || !p.method_6118(net.minecraft.class_1304.field_6166).method_7960();
    }
 
    /** Interpolated box for this frame (moves smoothly between ticks). */
+   private static final java.util.ArrayList<class_1297> CAND = new java.util.ArrayList<>();
+   private static long candTick = Long.MIN_VALUE;
+   private static boolean candFirst;
+   private static Object candCfg, candWorld;
+   private static final java.util.ArrayList<class_1297> VIS_E = new java.util.ArrayList<>();
+   private static final java.util.ArrayList<class_238> VIS_B = new java.util.ArrayList<>();
+
    private static class_238 box(class_1297 e, float td) {
       class_243 off = e.method_30950(td).method_1020(e.method_73189());
       return e.method_5829().method_997(off);
@@ -194,10 +235,18 @@ public final class HitboxGradientRenderer {
       }
    }
 
+   private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<Grad> SOLIDS = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+   private static final java.util.Map<int[], Grad> GRADS = new java.util.WeakHashMap<>();
+
    private static Grad solidOrGradient(TurtModConfig cfg, String key, int solid) {
       TurtModConfig.GradientDef d = cfg.gradients.get(key);
-      if (d != null && d.isGradient()) return new Grad(d.stops);
-      return new Grad(new int[]{solid});
+      if (d != null && d.isGradient()) return GRADS.computeIfAbsent(d.stops, Grad::new);   // same stops array -> same Grad
+      Grad g = SOLIDS.get(solid);
+      if (g == null) {
+         if (SOLIDS.size() > 64) SOLIDS.clear();
+         SOLIDS.put(solid, g = new Grad(new int[]{solid}));
+      }
+      return g;
    }
 
    /** State of the last grad() call: 0 normal / own entity colour, 1 hurt, 2 looked at, 3 in range. */
@@ -236,23 +285,55 @@ public final class HitboxGradientRenderer {
       return custom != null ? solidOrGradient(cfg, GradientKeys.HITBOX_ENTITY + id, custom) : base;
    }
 
-   private static void outline(class_4588 vc, Matrix4f m, class_238 b, Grad g, float w) {
-      int lo = g.at(0f), hi = g.at(1f);
-      double x1 = b.field_1323, y1 = b.field_1322, z1 = b.field_1321, x2 = b.field_1320, y2 = b.field_1325, z2 = b.field_1324;
-      // bottom and top rings
-      line(vc, m, x1, y1, z1, x2, y1, z1, lo, lo, w); line(vc, m, x2, y1, z1, x2, y1, z2, lo, lo, w);
-      line(vc, m, x2, y1, z2, x1, y1, z2, lo, lo, w); line(vc, m, x1, y1, z2, x1, y1, z1, lo, lo, w);
-      line(vc, m, x1, y2, z1, x2, y2, z1, hi, hi, w); line(vc, m, x2, y2, z1, x2, y2, z2, hi, hi, w);
-      line(vc, m, x2, y2, z2, x1, y2, z2, hi, hi, w); line(vc, m, x1, y2, z2, x1, y2, z1, hi, hi, w);
-      // vertical edges, split at each stop so multi-stop gradients are exact
-      int seg = Math.max(1, g.stops.length - 1);
-      for (int s = 0; s < seg; s++) {
-         float t0 = s / (float) seg, t1 = (s + 1) / (float) seg;
-         double ya = y1 + (y2 - y1) * t0, yb = y1 + (y2 - y1) * t1;
-         int ca = g.at(t0), cb = g.at(t1);
-         line(vc, m, x1, ya, z1, x1, yb, z1, ca, cb, w); line(vc, m, x2, ya, z1, x2, yb, z1, ca, cb, w);
-         line(vc, m, x2, ya, z2, x2, yb, z2, ca, cb, w); line(vc, m, x1, ya, z2, x1, yb, z2, ca, cb, w);
+   private static TurtRenderLayers.Depth DEPTH = TurtRenderLayers.Depth.NORMAL;
+   private static float CORNER = 0f, TAPER = 1f;
+
+   /** One reused edge painter (render thread only): no arrays or lambdas per box per frame. */
+   private static final class Painter implements EdgeDraw.Color, EdgeDraw.Line {
+      class_4588 vc;
+      Matrix4f m;
+      Grad g;
+      double y1, span;
+
+      @Override
+      public int at(double x, double y, double z) {
+         return this.g.at((float) Math.max(0, Math.min(1, (y - this.y1) / this.span)));
       }
+
+      @Override
+      public void line(double ax, double ay, double az, double bx, double by, double bz, int ca, int cb, float wa, float wb) {
+         HitboxGradientRenderer.line(this.vc, this.m, ax, ay, az, bx, by, bz, ca, cb, wa, wb);
+      }
+   }
+
+   private static final Painter PAINTER = new Painter();
+   private static final double[] EDGES = new double[72];
+
+   private static void outline(class_4588 vc, Matrix4f m, class_238 b, Grad g, float w) {
+      double x1 = b.field_1323, y1 = b.field_1322, z1 = b.field_1321, x2 = b.field_1320, y2 = b.field_1325, z2 = b.field_1324;
+      Painter p = PAINTER;
+      p.vc = vc;
+      p.m = m;
+      p.g = g;
+      p.y1 = y1;
+      p.span = Math.max(1e-6, y2 - y1);
+      int seg = Math.max(1, g.stops.length - 1);
+      if (com.turtmod.utils.DetailBudget.level() > 0) seg = 1;   // low FPS: one segment per edge (still blends end to end)
+      double[] e = EDGES;   // bottom ring, top ring, then the vertical edges (6 numbers each)
+      int i = 0;
+      i = put(e, i, x1, y1, z1, x2, y1, z1); i = put(e, i, x2, y1, z1, x2, y1, z2); i = put(e, i, x2, y1, z2, x1, y1, z2); i = put(e, i, x1, y1, z2, x1, y1, z1);
+      i = put(e, i, x1, y2, z1, x2, y2, z1); i = put(e, i, x2, y2, z1, x2, y2, z2); i = put(e, i, x2, y2, z2, x1, y2, z2); i = put(e, i, x1, y2, z2, x1, y2, z1);
+      i = put(e, i, x1, y1, z1, x1, y2, z1); i = put(e, i, x2, y1, z1, x2, y2, z1); i = put(e, i, x2, y1, z2, x2, y2, z2); put(e, i, x1, y1, z2, x1, y2, z2);
+      for (int k = 0; k < 12; k++) {
+         int o = k * 6;
+         EdgeDraw.edge(p, p, e[o], e[o + 1], e[o + 2], e[o + 3], e[o + 4], e[o + 5], w, CORNER, TAPER, k >= 8 ? seg : 1);
+      }
+      p.vc = null;   // don't hold the buffer between frames
+   }
+
+   private static int put(double[] e, int i, double a, double b, double c, double d, double f, double g) {
+      e[i] = a; e[i + 1] = b; e[i + 2] = c; e[i + 3] = d; e[i + 4] = f; e[i + 5] = g;
+      return i + 6;
    }
 
    private static void fill(class_4588 q, Matrix4f m, class_238 b, Grad g, int alpha) {
@@ -289,6 +370,10 @@ public final class HitboxGradientRenderer {
 
    /** One line with per-end colours, clipped at the near plane so boxes right next to you don't smear. */
    private static void line(class_4588 vc, Matrix4f m, double ax, double ay, double az, double bx, double by, double bz, int ca, int cb, float w) {
+      line(vc, m, ax, ay, az, bx, by, bz, ca, cb, w, w);
+   }
+
+   private static void line(class_4588 vc, Matrix4f m, double ax, double ay, double az, double bx, double by, double bz, int ca, int cb, float w, float w2) {
       float x0 = rx(ax), y0 = ry(ay), z0 = rz(az), x1 = rx(bx), y1 = ry(by), z1 = rz(bz);
       float d0 = x0 * fwd.x + y0 * fwd.y + z0 * fwd.z, d1 = x1 * fwd.x + y1 * fwd.y + z1 * fwd.z;
       final float near = 0.05f;
@@ -305,7 +390,7 @@ public final class HitboxGradientRenderer {
       m.transformPosition(x0, y0, z0, TMP);   // round 12 (JFR): one reused vector instead of a new one per vertex
       vc.method_22912(TMP.x, TMP.y, TMP.z).method_39415(ca).method_22914(nx, ny, nz).method_75298(w);
       m.transformPosition(x1, y1, z1, TMP);
-      vc.method_22912(TMP.x, TMP.y, TMP.z).method_39415(cb).method_22914(nx, ny, nz).method_75298(w);
+      vc.method_22912(TMP.x, TMP.y, TMP.z).method_39415(cb).method_22914(nx, ny, nz).method_75298(w2);
    }
 
    /** Round 12 "Fade With Distance": alpha x (1 at 30% of the max distance -> 0.15 at the max). */

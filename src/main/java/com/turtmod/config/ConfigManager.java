@@ -131,11 +131,26 @@ public final class ConfigManager {
          if (config.visual != null && config.visual.crosshairLayers == null) {
             config.visual.crosshairLayers = new java.util.HashMap<>();
          }
+         if (config.visual != null) {   // lists added later: an old or hand-edited config may hold null
+            if (config.visual.highlighterCustom == null) config.visual.highlighterCustom = new java.util.LinkedHashMap<>();
+            if (config.visual.highlighterEnchants == null) config.visual.highlighterEnchants = new java.util.LinkedHashMap<>();
+            if (config.visual.highlighterItemEnchants == null) config.visual.highlighterItemEnchants = new java.util.LinkedHashMap<>();
+         }
          if (config.hud != null) {
             config.hud.ensureCleanF3();
          }
          if (config.theme != null) {
             config.theme.forceCleanTheme();
+            if (!config.misc.seeThroughDefaultSet) {   // See-Through became the default: switch once, the player can change it back
+               config.misc.seeThroughDefaultSet = true;
+               config.misc.uiTheme = 4;
+               config.misc.livePreviewSeeThrough = true;
+            }
+            if (!config.misc.themesV3) {   // old 5 themes -> Dark / Light / Glass, nearest look
+               config.misc.themesV3 = true;
+               int old = config.misc.uiTheme;
+               config.misc.uiTheme = old == 4 ? 2 : (old == 1 || old == 3) ? 1 : 0;
+            }
          }
          if (config.visual != null && config.visual.oldHurtCameraStyle) {
             config.visual.hurtCamMode = TurtModConfig.HurtCamMode.OLD_NON_DIRECTIONAL;

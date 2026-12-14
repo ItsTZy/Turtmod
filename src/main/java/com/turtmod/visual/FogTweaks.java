@@ -26,7 +26,7 @@ public final class FogTweaks {
    private FogTweaks() {
    }
 
-   private static TurtModConfig active() {
+   public static TurtModConfig active() {
       TurtModConfig c = TurtModClient.getConfig();
       if (c == null || !c.misc.enabled || !c.visual.fogTweaksEnabled) return null;
       migrate(c);

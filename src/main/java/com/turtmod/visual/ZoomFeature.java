@@ -15,10 +15,14 @@ public class ZoomFeature {
    private static boolean initialized = false;
    private static final class_304 zoomKey;
 
+   /** Menu live preview: zoom as if the key were held (the menu is open, so the key itself can't be). */
+   public static boolean previewForce;
+
    public static boolean isZooming() {
       TurtModConfig config = TurtModClient.getConfig();
       class_310 client = class_310.method_1551();
       if (config != null && client != null && config.misc.enabled && config.visual.zoomEnabled) {
+         if (previewForce) return true;   // menu live preview
          if (client.field_1755 != null) {
             return false;   // a screen is open
          } else {

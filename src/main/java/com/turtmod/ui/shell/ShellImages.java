@@ -14,14 +14,21 @@ import net.minecraft.class_310;
 
 /**
  * Lazy image cache for Shell screens (server favicons, world icons). A texture is made the first time a card needs
- * it and kept in a small LRU (48 entries); evicted textures are released. Screens call {@link #releaseAll()} when
+ * it and kept in an LRU (160 pictures); evicted textures are released. Screens call {@link #releaseAll()} when
  * they close, so nothing stays in memory after you leave the menus.
  */
 public final class ShellImages {
    private ShellImages() {
    }
 
-   private static final int MAX = 48;
+   /**
+    * Loaded pictures kept at once. Must stay well above what one screen draws (a server list shows an icon AND a
+    * picture per server): at 48 a long list evicted its own icons every frame and re-made them, so icons glitched.
+    */
+   private static final int MAX = 160;
+   /** "No picture" markers are free; only this many are kept. */
+   private static final int MAX_NONE = 1024;
+   private static int images;
    private static final Object NONE = new Object();
    /** key -> class_2960 or NONE (no image), oldest first. */
    private static final Map<String, Object> CACHE = new LinkedHashMap<>(64, 0.75f, true);
@@ -74,14 +81,25 @@ public final class ShellImages {
       class_2960 id = class_2960.method_60655("turtmod", "shell/" + Integer.toHexString(key.hashCode()) + "_" + (seq++));
       DIMS.put(id, new int[]{img.method_4307(), img.method_4323()});
       class_310.method_1551().method_1531().method_4616(id, new class_1043(() -> "turtmod shell image", img));
-      CACHE.put(key, id);
-      while (CACHE.size() > MAX) {
-         Map.Entry<String, Object> old = CACHE.entrySet().iterator().next();
+      Object prev = CACHE.put(key, id);
+      if (prev instanceof class_2960 pid && !pid.equals(id)) {
+         class_310.method_1551().method_1531().method_4615(pid);
+         DIMS.remove(pid);
+      } else {
+         images++;
+      }
+      java.util.Iterator<Map.Entry<String, Object>> it = CACHE.entrySet().iterator();
+      while ((images > MAX || CACHE.size() - images > MAX_NONE) && it.hasNext()) {   // oldest first
+         Map.Entry<String, Object> old = it.next();
+         boolean isImg = old.getValue() instanceof class_2960;
+         if (isImg ? images <= MAX : CACHE.size() - images <= MAX_NONE) continue;
+         if (old.getKey().equals(key)) continue;
          if (old.getValue() instanceof class_2960 oid) {
             class_310.method_1551().method_1531().method_4615(oid);
             DIMS.remove(oid);
+            images--;
          }
-         CACHE.remove(old.getKey());
+         it.remove();
       }
       return id;
    }
@@ -167,6 +185,7 @@ public final class ShellImages {
    public static void invalidate(String key) {
       Object o = CACHE.remove(key);
       if (o instanceof class_2960 id) {
+         images--;
          class_310.method_1551().method_1531().method_4615(id);
          DIMS.remove(id);
       }
@@ -175,6 +194,7 @@ public final class ShellImages {
    public static void releaseAll() {
       for (Object o : CACHE.values()) if (o instanceof class_2960 id) class_310.method_1551().method_1531().method_4615(id);
       CACHE.clear();
+      images = 0;
       DIMS.clear();
    }
 }

@@ -55,6 +55,6 @@ public final class WorldSort {
          b.method_25355(class_2561.method_43470("Sort: " + NAMES[c.misc.worldSort]));
          refresh(((com.turtmod.mixin.client.SelectWorldAccessor) sw).turtmod$list());
       }).method_46434(w - 112, 6, 106, 18).method_46431();
-      net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(btn);
+      net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(com.turtmod.ui.ForeignButtons.ours(btn));
    }
 }

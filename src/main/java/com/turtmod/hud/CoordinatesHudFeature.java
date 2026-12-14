@@ -99,6 +99,11 @@ public final class CoordinatesHudFeature {
             if (config.hud.coordsShowBiome) {
                if (sb.length() > 0) sb.append("  |  ");
                sb.append(biome(client, block));
+               try {
+                  biomeColor = 0xFF000000 | ((net.minecraft.class_1959) client.field_1687.method_23753(block).comp_349()).method_8711(block.method_10263(), block.method_10260());
+               } catch (RuntimeException ignored) {
+                  biomeColor = 0;
+               }
             }
             lines.add(new String[]{config.hud.coordsShowDimension ? "Dim " : "Biome ", sb.toString()});
          }
@@ -195,11 +200,18 @@ public final class CoordinatesHudFeature {
       // Compute the panel size for THIS frame first, so the on-screen clamp uses the current footprint
       // (not last frame's cached value — which was 0 on the first frame and let it start off-screen).
       int pad = 5;
-      int panelW = 0;
-      for (String[] pair : lines) {
-         panelW = Math.max(panelW, CustomThemeRenderer.textWidth(client.field_1772, pair[0], config) + CustomThemeRenderer.textWidth(client.field_1772, pair[1], config));
+      int panelW;
+      if (lines == widthFor && config == widthCfg) panelW = widthCache;   // measured once per new set of lines
+      else {
+         panelW = 0;
+         for (String[] pair : lines) {
+            panelW = Math.max(panelW, CustomThemeRenderer.textWidth(client.field_1772, pair[0], config) + CustomThemeRenderer.textWidth(client.field_1772, pair[1], config));
+         }
+         panelW += pad * 2;
+         widthFor = lines;
+         widthCfg = config;
+         widthCache = panelW;
       }
-      panelW += pad * 2;
       int panelH = lines.size() * 10 + 6;
 
       float scale = CustomThemeRenderer.getHudScale(config, config.hud.coordinatesHudScalePercent);
@@ -227,10 +239,35 @@ public final class CoordinatesHudFeature {
             CustomThemeRenderer.drawHudLabel(context, client.field_1772, pair[0], lx, ty + i * 10, muted, config);
             lx += CustomThemeRenderer.textWidth(client.field_1772, pair[0], config);
          }
-         CustomThemeRenderer.drawHudLabel(context, client.field_1772, pair[1], lx, ty + i * 10, main, config);
+         int vc = main;
+         if (config.hud.coordsBiomeColor && biomeColor != 0 && config.hud.coordsShowBiome && (pair[0].equals("Dim ") || pair[0].equals("Biome "))) vc = biomeColor;
+         if (config.hud.coordsAxisColors && pair[0].equals("XYZ ")) {
+            if (!pair[1].equals(xyzSplitFrom)) {   // split once per new value (a 3-char split is a regex every call)
+               xyzSplitFrom = pair[1];
+               xyzParts = pair[1].split(" / ");
+            }
+            String[] parts = xyzParts;
+            for (int k = 0; k < parts.length; k++) {
+               int col = k == 0 ? config.hud.coordsXColor : k == 1 ? config.hud.coordsYColor : config.hud.coordsZColor;
+               if (k > 0) {
+                  CustomThemeRenderer.drawHudLabel(context, client.field_1772, " / ", lx, ty + i * 10, muted, config);
+                  lx += CustomThemeRenderer.textWidth(client.field_1772, " / ", config);
+               }
+               CustomThemeRenderer.drawHudLabel(context, client.field_1772, parts[k], lx, ty + i * 10, 0xFF000000 | col, config);
+               lx += CustomThemeRenderer.textWidth(client.field_1772, parts[k], config);
+            }
+            continue;
+         }
+         CustomThemeRenderer.drawHudLabel(context, client.field_1772, pair[1], lx, ty + i * 10, vc, config);
       }
       context.method_51448().popMatrix();
    }
+
+   private static List<String[]> widthFor;
+   private static TurtModConfig widthCfg;
+   private static int widthCache;
+   private static String xyzSplitFrom;
+   private static String[] xyzParts;
 
    private static String facing(class_310 client) {
       return client.field_1724.method_5735().method_15434().toUpperCase();
@@ -238,6 +275,15 @@ public final class CoordinatesHudFeature {
 
    private static String dimension(class_310 client) {
       return client.field_1687.method_27983().method_29177().method_12832();
+   }
+
+   private static int biomeColor;
+
+   /** "Share Coords" key: posts your position in chat. */
+   public static void shareCoords(class_310 mc) {
+      if (mc.field_1724 == null || mc.method_1562() == null) return;
+      class_2338 b = mc.field_1724.method_24515();
+      mc.method_1562().method_45729("X " + b.method_10263() + " Y " + b.method_10264() + " Z " + b.method_10260() + " (" + dimension(mc) + ")");
    }
 
    private static String biome(class_310 client, class_2338 pos) {

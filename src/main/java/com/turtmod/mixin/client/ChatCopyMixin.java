@@ -42,7 +42,7 @@ public abstract class ChatCopyMixin {
       int rowH = (int) (mc.field_1772.field_2000 * (spacing + 1.0));
       int bottom = (int) Math.floor((mc.method_22683().method_4502() - 40) / scale);
       double cy = click.comp_4799() / scale, cx = click.comp_4798() / scale;
-      if (rowH <= 0 || cx < 0 || cx > net.minecraft.class_338.method_1806((Double) mc.field_1690.method_42556().method_41753()) + 12) return;
+      if (rowH <= 0 || cx < 0 || cx > com.turtmod.chat.ChatHover.chatBoxUnits()) return;
       int row = (int) Math.floor((bottom - cy) / rowH);
       int idx = row + acc.turtmod$scroll();
       if (row < 0 || idx < 0 || idx >= lines.size() || row >= chat.method_1813()) return;

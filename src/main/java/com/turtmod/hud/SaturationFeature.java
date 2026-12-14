@@ -20,6 +20,9 @@ import net.minecraft.class_9334;
  * Vanilla food bar: icon i at x = width/2 + 91 - i*8 - 9, y = height - 39 (sprites hud/food_*).
  */
 public final class SaturationFeature {
+   private static String satText;
+   private static int satTextBits;
+
    private static final class_2960 FULL = class_2960.method_60656("hud/food_full");
    private static final class_2960 HALF = class_2960.method_60656("hud/food_half");
    private static final int GOLD = 0xFFD54A;
@@ -106,7 +109,11 @@ public final class SaturationFeature {
       }
 
       if (cfg.hud.saturationShowNumber) {
-         String s = String.format(java.util.Locale.ROOT, "%.1f", sat);
+         if (Float.floatToIntBits(sat) != satTextBits || satText == null) {   // only rebuild when the value changes
+            satText = String.format(java.util.Locale.ROOT, "%.1f", sat);
+            satTextBits = Float.floatToIntBits(sat);
+         }
+         String s = satText;
          int col = sat >= 10f ? 0xFF55FF55 : sat >= 5f ? 0xFFFFD54A : sat > 0f ? 0xFFFFAA00 : 0xFFFF5555;
          ctx.method_51433(mc.field_1772, s, right - mc.field_1772.method_1727(s), y - 10, col, true);
       }

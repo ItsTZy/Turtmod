@@ -36,7 +36,7 @@ import net.minecraft.class_437;
  * Screenshot gallery in the TurtMod menu style: one calm panel, search + sort, a grid of rounded
  * thumbnails with hover actions (view, edit, copy, delete), and a footer with folder actions.
  */
-public class GalleryScreen extends class_437 {
+public class GalleryScreen extends com.turtmod.ui.kit.ScaledScreen {
    private static final String[] SORTS = {"Newest", "Oldest", "Today"};
    private static final int THUMB_W = 160, THUMB_H = 90;
    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
@@ -164,7 +164,7 @@ public class GalleryScreen extends class_437 {
    // ------------------------------------------------------------------ render
 
    @Override
-   public void method_25394(class_332 ctx, int mx, int my, float delta) {
+   protected void renderScaled(class_332 ctx, int mx, int my, float delta) {
       com.turtmod.ui.shell.ShellTheme.refresh();   // kit theme colours
       long now = System.nanoTime();
       float dt = Math.min((now - this.lastNs) / 1e9f, 0.1f);
@@ -176,8 +176,8 @@ public class GalleryScreen extends class_437 {
       class_327 f = this.field_22793;
 
       int sw = this.field_22789, sh = this.field_22790;
-      this.pw = Math.min(sw - 8, Math.max(300, Math.min(sw - 24, 560)));
-      this.ph = Math.min(sh - 8, Math.max(210, Math.min(sh - 24, 330)));
+      this.pw = com.turtmod.ui.kit.PanelSize.w(sw);
+      this.ph = com.turtmod.ui.kit.PanelSize.h(sh);
       this.px = (sw - this.pw) / 2f;
       this.py = (sh - this.ph) / 2f + (1f - this.open) * 6f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
@@ -185,11 +185,11 @@ public class GalleryScreen extends class_437 {
 
       // header: title · search · close
       com.turtmod.ui.TurtModuleIcons.drawItem(ctx, com.turtmod.ui.TurtModuleIcons.forModule("Gallery"), (int) px + 10, (int) py + 7);
-      Paint.text(ctx, f, "Gallery", px + 30, py + 11, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, "Gallery", px + 30, py + 11, TurtMenuScreen.TEXT);
       float sx = px + 84, sy = py + 7, sW = pw - 84 - 34, sH = 17;
       com.turtmod.ui.kit.PixelBox.round(ctx, sx, sy, sW, sH, 5, this.query.isEmpty() ? TurtMenuScreen.SURFACE : Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.18f));
       String shownQ = this.query.isEmpty() ? "Type to search by date or name" : this.query + ((this.time % 1f) < 0.5f ? "_" : "");
-      Paint.text(ctx, f, Paint.fit(f, shownQ, sW - 14, 1f), sx + 7, sy + 5, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, shownQ, sW - 14, 1f), sx + 7, sy + 5, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
       float cx = px + pw - 22, cy = py + 7;
       boolean ch = mx >= cx && mx < cx + 15 && my >= cy && my < cy + 15;
       com.turtmod.ui.kit.PixelBox.round(ctx, cx, cy, 15, 15, 4, ch ? TurtMenuScreen.SURFACE_2 : 0);
@@ -200,9 +200,9 @@ public class GalleryScreen extends class_437 {
       float tx = px + 8, ty = py + 30;
       for (int i = 0; i < SORTS.length; i++) {
          String t = SORTS[i];
-         float w = f.method_1727(t) + 12;
+         float w = Paint.uiWidth(f, t) + 12;
          boolean act = i == this.sort;
-         Paint.text(ctx, f, t, tx + 6, ty, act ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, t, tx + 6, ty, act ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
          if (act) com.turtmod.ui.kit.PixelBox.round(ctx, tx + 6, ty + 12, w - 12, 1.5f, 1, TurtMenuScreen.ACCENT);
          this.hits.add(new Hit("sort", tx, ty - 3, w, 16, i));
          tx += w;
@@ -217,7 +217,7 @@ public class GalleryScreen extends class_437 {
       float cardW = (gw - gap * (cols - 1) - 6) / cols, cardH = cardW * 9f / 16f + 16;
       if (this.shown.isEmpty()) {
          String msg = this.all.isEmpty() ? "No screenshots yet. Press F2 in game to take one." : "Nothing matches that search.";
-         Paint.text(ctx, f, msg, gx + gw / 2f - f.method_1727(msg) / 2f, gy + gh / 2f - 4, TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, msg, gx + gw / 2f - Paint.uiWidth(f, msg) / 2f, gy + gh / 2f - 4, TurtMenuScreen.MUTED);
       }
       for (int i = 0; i < this.shown.size(); i++) {
          File file = this.shown.get(i);
@@ -238,19 +238,20 @@ public class GalleryScreen extends class_437 {
             LocalDate d = Instant.ofEpochMilli(this.mt(ff)).atZone(ZoneId.systemDefault()).toLocalDate();
             return (d.equals(LocalDate.now()) ? "Today" : DAY.format(d)) + "  " + TIME.format(Instant.ofEpochMilli(this.mt(ff)).atZone(ZoneId.systemDefault()));
          });
-         Paint.textScaled(ctx, f, Paint.fit(f, label, cardW - 10, 0.75f), x + 5, y + imgH + 4, 0.75f, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, label, cardW - 10, 0.75f), x + 5, y + imgH + 4, 0.75f, TurtMenuScreen.MUTED);
          this.hits.add(new Hit("card", x, Math.max(y, gy), cardW, Math.min(cardH, gy + gh - Math.max(y, gy)), file));
+         if (hov && id != null) com.turtmod.ui.pet.TurtPet.INSTANCE.holdUp(id, (cardW - 4) / Math.max(1f, imgH - 2));   // the pet holds it up
          if (hov) {
             // hover actions along the top of the image
             String[] acts = {"View", "Edit", "Copy", this.armedDelete == file && System.currentTimeMillis() - this.armedAt < 3000 ? "Sure?" : "Delete"};
             float bx = x + 5;
             for (String a : acts) {
-               float bw = f.method_1727(a) * 0.75f + 8;
+               float bw = Paint.uiWidth(f, a) * Paint.eff(0.75f) + 8;
                boolean danger = a.equals("Delete") || a.equals("Sure?");
                boolean bh = mx >= bx && mx < bx + bw && my >= y + 5 && my < y + 15;
                int fill = a.equals("Sure?") ? TurtMenuScreen.DANGER : (bh ? com.turtmod.ui.menu.TurtMenuScreen.SURFACE_2 : com.turtmod.ui.menu.TurtMenuScreen.PANEL);
                com.turtmod.ui.kit.PixelBox.round(ctx, bx, y + 5, bw, 10, 3, fill);
-               Paint.textScaled(ctx, f, a, bx + 4, y + 7.5f, 0.75f, danger && !a.equals("Sure?") ? TurtMenuScreen.DANGER : TurtMenuScreen.TEXT);
+               Paint.uiTextScaled(ctx, f, a, bx + 4, y + 7.5f, 0.75f, danger && !a.equals("Sure?") ? TurtMenuScreen.DANGER : TurtMenuScreen.TEXT);
                this.hits.add(new Hit("act:" + a, bx, y + 5, bw, 10, file));
                bx += bw + 3;
             }
@@ -267,16 +268,16 @@ public class GalleryScreen extends class_437 {
       Paint.rect(ctx, px, fy - 5, pw, 1, TurtMenuScreen.LINE);
       String count = this.shown.size() + (this.shown.size() == 1 ? " screenshot" : " screenshots");
       boolean showToast = this.toast != null && System.currentTimeMillis() - this.toastAt < 1800;
-      Paint.text(ctx, f, showToast ? this.toast : count, px + 12, fy + 4, showToast ? TurtMenuScreen.ACCENT : TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, showToast ? this.toast : count, px + 12, fy + 4, showToast ? TurtMenuScreen.ACCENT : TurtMenuScreen.MUTED);
       float bx = px + pw - 10;
-      bx -= f.method_1727("Refresh") + 14;
+      bx -= Paint.uiWidth(f, "Refresh") + 14;
       this.button(ctx, mx, my, bx, fy, "Refresh", "refresh", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
-      bx -= f.method_1727("Open folder") + 14 + 4;
+      bx -= Paint.uiWidth(f, "Open folder") + 14 + 4;
       this.button(ctx, mx, my, bx, fy, "Open folder", "folder", TurtMenuScreen.ACCENT, TurtMenuScreen.ACCENT_INK);
    }
 
    private void button(class_332 ctx, int mx, int my, float x, float y, String label, String kind, int fill, int text) {
-      float w = this.field_22793.method_1727(label) + 14;
+      float w = Paint.uiWidth(this.field_22793, label) + 14;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 15;
       com.turtmod.ui.kit.TurtButton.legacy(ctx, this.field_22793, x, y, w, 15, label, fill, mx, my, 1f);
       this.hits.add(new Hit(kind, x, y, w, 15, null));
@@ -285,7 +286,7 @@ public class GalleryScreen extends class_437 {
    // ------------------------------------------------------------------ input
 
    @Override
-   public boolean method_25402(class_11909 click, boolean doubled) {
+   protected boolean clickScaled(class_11909 click, boolean doubled) {
       double mx = click.comp_4798(), my = click.comp_4799();
       for (int i = this.hits.size() - 1; i >= 0; i--) {
          Hit h = this.hits.get(i);
@@ -314,11 +315,11 @@ public class GalleryScreen extends class_437 {
          }
          return true;
       }
-      return super.method_25402(click, doubled);
+      return super.clickScaled(click, doubled);
    }
 
    @Override
-   public boolean method_25401(double mx, double my, double h, double v) {
+   protected boolean scrollScaled(double mx, double my, double h, double v) {
       this.scrollTarget = (float) Math.max(0, Math.min(this.maxScroll, this.scrollTarget - v * 30));
       return true;
    }

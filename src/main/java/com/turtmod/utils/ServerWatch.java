@@ -38,6 +38,11 @@ public final class ServerWatch {
       class_310 mc = class_310.method_1551();
       String name = nameOf(s.field_3761);
       String msg = name + " is back online";
+      try {   // TurtPet cheers for it
+         com.turtmod.ui.pet.TurtPet.INSTANCE.react("cheer");
+         com.turtmod.ui.pet.TurtPet.INSTANCE.talk(name + " is up!", 3f);
+      } catch (Throwable ignored) {
+      }
       if (mc.field_1755 != null || mc.field_1724 == null) {
          com.turtmod.ui.shell.ShellToasts.push(msg, 0);
       }

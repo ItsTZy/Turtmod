@@ -17,7 +17,7 @@ final class SettingHelp {
       h("Scale %", "Size of this element.");
       h("Opacity", "How see-through it is.");
       h("Background", "Draw a panel behind it.");
-      h("Menu Theme", "Night Pond is dark; Paper Sand is a light, warm look for every TurtMod screen.");
+      h("Menu Theme", "Dark, Light, or Glass (see-through: your game shows behind every TurtMod menu).");
       h("Menu Accent Colour", "The highlight colour of every TurtMod menu.");
       h("Show Background", "Draw a panel behind it.");
       h("Hide Background", "Text only, no panel.");

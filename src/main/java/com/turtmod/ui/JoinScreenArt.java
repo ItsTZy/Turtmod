@@ -67,6 +67,13 @@ public final class JoinScreenArt {
       return placeName;
    }
 
+   /** "12m played" since you joined this place, or null. */
+   public static String playedShort() {
+      if (placeSince <= 0) return null;
+      long m = (System.currentTimeMillis() - placeSince) / 60000L;
+      return (m < 1 ? "just joined" : m < 60 ? m + "m played" : (m / 60) + "h " + (m % 60) + "m played");
+   }
+
    private static String played() {
       if (placeSince <= 0) return null;
       long m = (System.currentTimeMillis() - placeSince) / 60000L;
@@ -78,8 +85,15 @@ public final class JoinScreenArt {
    public static boolean leavingBackground(class_332 ctx, int w, int h) {
       if (!on() || placeSince <= 0) return false;
       try {
-         Paint.rect(ctx, 0, 0, w, h, 0xFF0F1216);
-         if (placePic != null && !isIconOnly(placePic)) ShellImages.drawCover(ctx, placePic, 0, 0, w, h, 0x38FFFFFF);
+         Paint.rect(ctx, 0, 0, w, h, 0xFF000000 | (com.turtmod.ui.kit.Tokens.cur().bg & 0xFFFFFF));
+         class_2960 pic = null;
+         try {
+            pic = (class_2960) target()[0];   // fetched again: the one from when you joined may have left the image cache
+         } catch (Throwable ignored) {
+         }
+         if (pic == null) pic = placePic;
+         // only draw a picture that is still loaded (a freed one shows as the purple/black missing texture)
+         if (pic != null && ShellImages.dims(pic) != null && !isIconOnly(pic)) ShellImages.drawCover(ctx, pic, 0, 0, w, h, 0x38FFFFFF);
          ctx.method_25296(0, h / 2, w, h, 0x000F1216, 0xCC0F1216);
          return true;
       } catch (Throwable t) {
@@ -94,9 +108,11 @@ public final class JoinScreenArt {
       String s = played();
       if (s == null) return;
       class_327 f = class_310.method_1551().field_1772;
-      float tw = f.method_1727(s) * 0.8f;
-      com.turtmod.ui.kit.PixelBox.round(ctx, w / 2f - tw / 2f - 8, y - 4, tw + 16, 14, 7, 0xC0141820);
-      Paint.textScaled(ctx, f, s, w / 2f - tw / 2f, y, 0.8f, TurtMenuScreen.MUTED);
+      com.turtmod.ui.kit.Tokens tk = com.turtmod.ui.kit.Tokens.cur();
+      float tw = Paint.uiWidth(f, s);
+      float bx = Math.round(w / 2f - tw / 2f - 8);
+      com.turtmod.ui.kit.PixelBox.box(ctx, bx, y - 4, tw + 16, 16, 0xE0000000 | (tk.bg & 0xFFFFFF), tk.line);
+      Paint.uiText(ctx, f, s, bx + 8, y, TurtMenuScreen.MUTED);
    }
 
    /** TurtMod's own turtle logo, small: walks along a bar to the REAL progress, or paces when there is no number yet. */
@@ -152,13 +168,13 @@ public final class JoinScreenArt {
    public static boolean background(class_332 ctx, int w, int h) {
       if (!on()) return false;
       try {
-         Paint.rect(ctx, 0, 0, w, h, 0xFF0F1216);
+         Paint.rect(ctx, 0, 0, w, h, 0xFF000000 | (com.turtmod.ui.kit.Tokens.cur().bg & 0xFFFFFF));
          class_2960 pic = (class_2960) target()[0];
-         if (pic != null && !isIconOnly(pic)) {
+         if (pic != null && ShellImages.dims(pic) != null && !isIconOnly(pic)) {
             int a = lastProgress < 0 ? 0x40 : 0x30 + Math.round(0x70 * Math.min(1f, lastProgress));   // brightens as it really loads
             ShellImages.drawCover(ctx, pic, 0, 0, w, h, (a << 24) | 0xFFFFFF);   // the place you're joining
          }
-         Paint.rect(ctx, 0, h * 0.55f, w, h * 0.45f, 0x660F1216);
+         ctx.method_25296(0, h / 2, w, h, 0, 0x8C05070A);   // same bottom fade as Home
          return true;
       } catch (Throwable t) {
          fail(t);
@@ -177,75 +193,99 @@ public final class JoinScreenArt {
     */
    public static boolean info(class_332 ctx, int w, int h, String status, float progress) {
       if (!on()) return false;
+      float k = com.turtmod.ui.kit.UiScale.factor();   // draw in menu px, like every TurtMod screen
+      ctx.method_51448().pushMatrix();
+      ctx.method_51448().scale(k, k);
+      com.turtmod.ui.menu.Paint.pxOverride = com.turtmod.ui.kit.UiScale.px();
       try {
-         class_310 mc = class_310.method_1551();
-         class_327 f = mc.field_1772;
-         Object[] t = target();
-         class_2960 pic = (class_2960) t[0];
-         String name = (String) t[1], sub = (String) t[2];
-         float cw = Math.min(320, w - 32), ch = 64, cx = (w - cw) / 2f, cy = h / 2f - 92;
-         if (cy < 8) cy = 8;
-         Paint.shadow(ctx, cx, cy, cw, ch, 10, 8, 0x55000000);
-         com.turtmod.ui.kit.PixelBox.round(ctx, cx, cy, cw, ch, 10, 0xF0141820);
-         float is = ch - 16;
-         float tx = cx + 12;
-         if (pic != null) {
-            float iw = isIconOnly(pic) ? is : Math.min(cw * 0.35f, is * 16f / 9f);
-            ShellImages.drawCover(ctx, pic, cx + 8, cy + 8, iw, is, -1);
-            Paint.cornerMask(ctx, cx + 8, cy + 8, iw, is, 6, 0xF0141820);
-            tx = cx + 8 + iw + 10;
-         }
-         float tw = cx + cw - 12 - tx;
-         Paint.textScaled(ctx, f, Paint.fit(f, name == null ? "" : name, tw / 1.2f, 1f), tx, cy + 12, 1.2f, TurtMenuScreen.TEXT);
-         Paint.textScaled(ctx, f, Paint.fit(f, sub, tw / 0.7f, 1f), tx, cy + 25, 0.7f, TurtMenuScreen.FAINT);
-         lastProgress = progress;
-         net.minecraft.class_642 si = mc.method_1576() == null ? mc.method_1558() : null;
-         if (si != null && si.field_3757 != null && !si.field_3757.getString().isBlank()) {   // the server's own MOTD, in its colours
-            ctx.method_51448().pushMatrix();
-            ctx.method_51448().translate(cx, cy + ch + 4);
-            float mw = Math.min(cw, f.method_27525(si.field_3757) * 0.75f + 16);
-            com.turtmod.ui.kit.PixelBox.round(ctx, (cw - mw) / 2f, 0, mw, 12, 6, 0xC0141820);
-            ctx.method_51448().translate(cw / 2f - Math.min(cw - 16, f.method_27525(si.field_3757) * 0.75f) / 2f, 2.5f);
-            ctx.method_51448().scale(0.75f, 0.75f);
-            ctx.method_51439(f, si.field_3757, 0, 0, 0xFFFFFFFF, false);
-            ctx.method_51448().popMatrix();
-         }
-         if (si != null && si.field_3758 > 0) {   // last ping + players from the server list
-            String pp = si.field_3758 + " ms" + (si.field_3753 != null ? "  \u00b7  " + si.field_3753.getString() + " online" : "");
-            Paint.textScaled(ctx, f, pp, cx + cw - 12 - f.method_1727(pp) * 0.65f, cy + 12, 0.65f, TurtMenuScreen.FAINT);
-         }
-         String st = status == null ? "" : status;
-         if (progress >= 0) st += "  " + Math.round(Math.min(1f, progress) * 100) + "%";
-         Paint.textScaled(ctx, f, Paint.fit(f, st, tw / 0.8f, 1f), tx, cy + 37, 0.8f, TurtMenuScreen.MUTED);
-         // bar: real percentage, or a moving stripe when vanilla has no number yet (never a made-up value)
-         float by = cy + ch - 12, bw = tw;
-         com.turtmod.ui.kit.PixelBox.round(ctx, tx, by, bw, 3, 1.5f, 0xFF262C35);
-         if (progress >= 0) {
-            float p = Math.max(0, Math.min(1, progress));
-            if (p > 0) com.turtmod.ui.kit.PixelBox.round(ctx, tx, by, Math.max(3, bw * p), 3, 1.5f, TurtMenuScreen.ACCENT);
-         } else {
-            float seg = bw * 0.25f;
-            float ph = (System.currentTimeMillis() % 1400) / 1400f;
-            float sx = tx + (bw + seg) * ph - seg;
-            float a = Math.max(tx, sx), b = Math.min(tx + bw, sx + seg);
-            if (b > a) com.turtmod.ui.kit.PixelBox.round(ctx, a, by, b - a, 3, 1.5f, TurtMenuScreen.ACCENT);
-         }
-         // the turtle: at the real % when there is one, pacing back and forth when vanilla has no number
-         float tp;
-         if (progress >= 0) tp = Math.max(0, Math.min(1, progress));
-         else {
-            float ph = (System.currentTimeMillis() % 4000) / 4000f;
-            tp = ph < 0.5f ? ph * 2f : 2f - ph * 2f;
-         }
-         turtle(ctx, tx + (bw - 10) * tp, by - 5, TurtMenuScreen.ACCENT, 0xFFB8D99A);
-         if (System.currentTimeMillis() - shownAt < 2000) return true;   // short waits: no tip at all
-         String tipText = "Tip: " + TIPS[tip];
-         float tipW = f.method_1727(tipText) * 0.75f;
-         Paint.textScaled(ctx, f, Paint.fit(f, tipText, (w - 32) / 0.75f, 1f), Math.max(16, (w - tipW) / 2f), cy + ch + 22, 0.75f, TurtMenuScreen.FAINT);
-         return true;
+         return infoScaled(ctx, (int) Math.floor(w / k), (int) Math.floor(h / k), status, progress);
       } catch (Throwable t) {
          fail(t);
          return false;
+      } finally {
+         com.turtmod.ui.menu.Paint.pxOverride = 0f;
+         ctx.method_51448().popMatrix();
       }
+   }
+
+   private static long petLastNs;
+
+   private static boolean infoScaled(class_332 ctx, int w, int h, String status, float progress) {
+      class_310 mc = class_310.method_1551();
+      class_327 f = mc.field_1772;
+      com.turtmod.ui.kit.Tokens tk = com.turtmod.ui.kit.Tokens.cur();
+      int face = 0xF2000000 | (tk.bg & 0xFFFFFF);
+      Object[] t = target();
+      class_2960 pic = (class_2960) t[0];
+      String name = (String) t[1], sub = (String) t[2];
+      float cw = Math.min(340, w - 32), ch = 72, cx = Math.round((w - cw) / 2f), cy = Math.round(h / 2f - 96);
+      if (cy < 8) cy = 8;
+      com.turtmod.ui.kit.PixelBox.box(ctx, cx, cy, cw, ch, face, tk.line);
+      float is = ch - 16;
+      float tx = cx + 12;
+      if (pic != null && ShellImages.dims(pic) != null) {
+         float iw = isIconOnly(pic) ? is : Math.round(Math.min(cw * 0.35f, is * 16f / 9f));
+         ShellImages.drawCover(ctx, pic, cx + 8, cy + 8, iw, is, -1);
+         com.turtmod.ui.kit.PixelBox.box(ctx, cx + 8, cy + 8, iw, is, 0, tk.line);
+         tx = cx + 8 + iw + 10;
+      }
+      float tw = cx + cw - 12 - tx;
+      String nm = name == null ? "" : name;
+      com.turtmod.ui.kit.Kit.drawHeading(ctx, f, Paint.uiFit(f, nm, tw / 2f), tx, cy + 10, 2, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, sub == null ? "" : sub, tw), tx, cy + 30, TurtMenuScreen.FAINT);
+      lastProgress = progress;
+      net.minecraft.class_642 si = mc.method_1576() == null ? mc.method_1558() : null;
+      if (si != null && si.field_3757 != null && !si.field_3757.getString().isBlank()) {   // the server's own MOTD, in its colours
+         float mw = Math.min(cw, f.method_27525(si.field_3757) + 16);
+         com.turtmod.ui.kit.PixelBox.box(ctx, cx + (cw - mw) / 2f, cy + ch + 4, mw, 16, face, tk.line);
+         ctx.method_51439(f, si.field_3757, Math.round(cx + (cw - Math.min(cw - 16, f.method_27525(si.field_3757))) / 2f), Math.round(cy + ch + 8), 0xFFFFFFFF, false);
+      }
+      if (si != null && si.field_3758 > 0) {   // last ping + players from the server list
+         String pp = si.field_3758 + " ms" + (si.field_3753 != null ? "  \u00b7  " + si.field_3753.getString() + " online" : "");
+         Paint.uiText(ctx, f, pp, cx + cw - 12 - Paint.uiWidth(f, pp), cy + 8, TurtMenuScreen.FAINT);
+      }
+      String st = status == null ? "" : status;
+      if (progress >= 0) st += "  " + Math.round(Math.min(1f, progress) * 100) + "%";
+      Paint.uiText(ctx, f, Paint.uiFit(f, st, tw), tx, cy + 42, TurtMenuScreen.MUTED);
+      // bar: real percentage, or a moving stripe when vanilla has no number yet (never a made-up value)
+      float by = cy + ch - 14, bw = tw;
+      com.turtmod.ui.kit.PixelBox.shape(ctx, tx, by, bw, 4, 0, tk.well);
+      if (progress >= 0) {
+         float p = Math.max(0, Math.min(1, progress));
+         if (p > 0) com.turtmod.ui.kit.PixelBox.shape(ctx, tx, by, Math.max(2, Math.round(bw * p)), 4, 0, TurtMenuScreen.ACCENT);
+      } else {
+         float seg = bw * 0.25f;
+         float ph = (System.currentTimeMillis() % 1400) / 1400f;
+         float sx = tx + (bw + seg) * ph - seg;
+         float a = Math.max(tx, sx), b = Math.min(tx + bw, sx + seg);
+         if (b > a) com.turtmod.ui.kit.PixelBox.shape(ctx, Math.round(a), by, Math.round(b - a), 4, 0, TurtMenuScreen.ACCENT);
+      }
+      // the turtle: at the real % when there is one, pacing back and forth when vanilla has no number
+      float tp;
+      if (progress >= 0) tp = Math.max(0, Math.min(1, progress));
+      else {
+         float ph = (System.currentTimeMillis() % 4000) / 4000f;
+         tp = ph < 0.5f ? ph * 2f : 2f - ph * 2f;
+      }
+      com.turtmod.ui.pet.TurtPet pet = com.turtmod.ui.pet.TurtPet.INSTANCE;
+      if (com.turtmod.ui.pet.TurtPet.enabled()) {   // TurtPet walks along the top of the card, keeping up with the real progress
+         long nowNs = System.nanoTime();
+         float pdt = petLastNs == 0 ? 0.016f : Math.min(0.05f, (nowNs - petLastNs) / 1e9f);
+         petLastNs = nowNs;
+         pet.zone(cx + 10, cx + cw - 10);
+         pet.bubbleBounds(8, w - 8);
+         pet.target(cx + 14 + (cw - 28) * tp);
+         if (pet.update(-1000, -1000, pdt, cy, cx + 4, cx + cw - 4, 44f)) {
+            pet.drawBack(ctx);
+            pet.drawFront(ctx);
+         }
+      } else {
+         turtle(ctx, Math.round(tx + (bw - 10) * tp), by - 6, TurtMenuScreen.ACCENT, 0xFFB8D99A);
+      }
+      if (System.currentTimeMillis() - shownAt < 2000) return true;   // short waits: no tip at all
+      String tipText = "Tip: " + TIPS[tip];
+      String fitTip = Paint.uiFit(f, tipText, w - 32);
+      Paint.uiText(ctx, f, fitTip, Math.max(16, (w - Paint.uiWidth(f, fitTip)) / 2f), cy + ch + 28, TurtMenuScreen.FAINT);
+      return true;
    }
 }

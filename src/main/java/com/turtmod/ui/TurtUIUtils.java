@@ -100,21 +100,34 @@ public final class TurtUIUtils {
    }
 
    public static void drawGradientText(class_332 context, class_327 tr, String text, int x, int y, Color start, Color end, boolean center, boolean bold) {
-      // Render each character with interpolated color (no §l§r — they break char-by-char rendering)
-      int drawX = center ? x - tr.method_1727(text) / 2 : x;
-      int charWidth = 0;
-      for (int i = 0; i < text.length(); i++) {
-         String c = String.valueOf(text.charAt(i));
-         float t = text.length() > 1 ? (float)i / (float)(text.length() - 1) : 0f;
-         Color color = blend(start, end, t);
-         if (bold) {
-            context.method_25303(tr, c, drawX + charWidth, y, color.getRGB());
-         } else {
-            context.method_51433(tr, c, drawX + charWidth, y, color.getRGB(), false);
+      // One cached per-letter-coloured string (same colours and positions as drawing letter by letter), one draw.
+      String key = text + '\u0000' + start.getRGB() + '\u0000' + end.getRGB() + (bold ? "b" : "");
+      net.minecraft.class_5481 seq = GRAD_TEXT.get(key);
+      if (seq == null) {
+         int n = text.length();
+         net.minecraft.class_2583[] st = new net.minecraft.class_2583[n];
+         for (int i = 0; i < n; i++) {
+            float t = n > 1 ? (float) i / (float) (n - 1) : 0f;
+            net.minecraft.class_2583 s0 = net.minecraft.class_2583.field_24360.method_36139(blend(start, end, t).getRGB() & 0xFFFFFF);
+            st[i] = s0;   // 'bold' here has always meant 'with shadow'
          }
-         charWidth += tr.method_1727(c);
+         final String txt = text;
+         seq = visitor -> {
+            for (int i = 0; i < txt.length(); i++) if (!visitor.accept(i, st[i], txt.charAt(i))) return false;
+            return true;
+         };
+         GRAD_TEXT.put(key, seq);
       }
+      int drawX = center ? x - tr.method_30880(seq) / 2 : x;
+      context.method_51430(tr, seq, drawX, y, (start.getAlpha() << 24) | 0xFFFFFF, bold);
    }
+
+   private static final java.util.Map<String, net.minecraft.class_5481> GRAD_TEXT = new java.util.LinkedHashMap<>(32, 0.75f, true) {
+      @Override
+      protected boolean removeEldestEntry(java.util.Map.Entry<String, net.minecraft.class_5481> e) {
+         return size() > 128;
+      }
+   };
 
    public static void drawGradientText(class_332 context, class_327 tr, String text, int x, int y, Color start, Color end, boolean center) {
       drawGradientText(context, tr, text, x, y, start, end, center, false);
@@ -174,22 +187,27 @@ public final class TurtUIUtils {
 
    /** Same as the Color version without allocating a Color (hot HUD paths). */
    public static void drawRoundedRect(class_332 context, int x, int y, int w, int h, int radius, int argb) {
-      int r = Math.min(radius, Math.min(w, h) / 2);
-      if (r <= 0) {
-         context.method_25294(x, y, x + w, y + h, argb);
-         return;
-      }
-      // Crisp corners: each arc row is filled to a single integer inset (no fractional-alpha fringe, which
-      // smears/blurs once the UI is drawn inside a scaled matrix). Sharp at the small radii the mod uses.
-      context.method_25294(x, y + r, x + w, y + h - r, argb);   // body between the two arc bands
-      int[] t = insets(r);
-      for (int i = 0; i < r; i++) {
-         int left = x + t[i];
-         int right = x + w - t[i];
-         if (right > left) {
-            context.method_25294(left, y + i, right, y + i + 1, argb);
-            context.method_25294(left, y + h - i - 1, right, y + h - i, argb);
+      com.turtmod.hud.GuiBatch.begin();   // all rows as one GUI element
+      try {
+         int r = Math.min(radius, Math.min(w, h) / 2);
+         if (r <= 0) {
+            com.turtmod.hud.GuiBatch.fill(context, x, y, x + w, y + h, argb);
+            return;
          }
+         // Crisp corners: each arc row is filled to a single integer inset (no fractional-alpha fringe, which
+         // smears/blurs once the UI is drawn inside a scaled matrix). Sharp at the small radii the mod uses.
+         com.turtmod.hud.GuiBatch.fill(context, x, y + r, x + w, y + h - r, argb);   // body between the two arc bands
+         int[] t = insets(r);
+         for (int i = 0; i < r; i++) {
+            int left = x + t[i];
+            int right = x + w - t[i];
+            if (right > left) {
+               com.turtmod.hud.GuiBatch.fill(context, left, y + i, right, y + i + 1, argb);
+               com.turtmod.hud.GuiBatch.fill(context, left, y + h - i - 1, right, y + h - i, argb);
+            }
+         }
+      } finally {
+         com.turtmod.hud.GuiBatch.end(context);
       }
    }
 
@@ -199,34 +217,39 @@ public final class TurtUIUtils {
    }
 
    public static void drawRoundedBorder(class_332 context, int x, int y, int w, int h, int radius, int argb) {
-      int r = Math.min(radius, Math.min(w, h) / 2);
-      if (r <= 0) {
-         context.method_73198(x, y, w, h, argb);
-         return;
-      }
-      // Straight edges between the corner arcs.
-      context.method_25294(x + r, y, x + w - r, y + 1, argb);
-      context.method_25294(x + r, y + h - 1, x + w - r, y + h, argb);
-      context.method_25294(x, y + r, x + 1, y + h - r, argb);
-      context.method_25294(x + w - 1, y + r, x + w, y + h - r, argb);
-      // Corner arcs: a horizontal run per row that connects to the previous row's inset (continuous staircase).
-      int[] t = insets(r);
-      int prevInset = r;
-      for (int i = 0; i < r; i++) {
-         int inset = t[i];
-         int runL = x + inset;
-         int runR = x + prevInset + 1;
-         int rMirrorL = x + w - prevInset - 1;
-         int rMirrorR = x + w - inset;
-         if (runR > runL) {
-            context.method_25294(runL, y + i, runR, y + i + 1, argb);            // top-left
-            context.method_25294(runL, y + h - i - 1, runR, y + h - i, argb);    // bottom-left
+      com.turtmod.hud.GuiBatch.begin();   // all rows as one GUI element
+      try {
+         int r = Math.min(radius, Math.min(w, h) / 2);
+         if (r <= 0) {
+            context.method_73198(x, y, w, h, argb);
+            return;
          }
-         if (rMirrorR > rMirrorL) {
-            context.method_25294(rMirrorL, y + i, rMirrorR, y + i + 1, argb);          // top-right
-            context.method_25294(rMirrorL, y + h - i - 1, rMirrorR, y + h - i, argb);  // bottom-right
+         // Straight edges between the corner arcs.
+         com.turtmod.hud.GuiBatch.fill(context, x + r, y, x + w - r, y + 1, argb);
+         com.turtmod.hud.GuiBatch.fill(context, x + r, y + h - 1, x + w - r, y + h, argb);
+         com.turtmod.hud.GuiBatch.fill(context, x, y + r, x + 1, y + h - r, argb);
+         com.turtmod.hud.GuiBatch.fill(context, x + w - 1, y + r, x + w, y + h - r, argb);
+         // Corner arcs: a horizontal run per row that connects to the previous row's inset (continuous staircase).
+         int[] t = insets(r);
+         int prevInset = r;
+         for (int i = 0; i < r; i++) {
+            int inset = t[i];
+            int runL = x + inset;
+            int runR = x + prevInset + 1;
+            int rMirrorL = x + w - prevInset - 1;
+            int rMirrorR = x + w - inset;
+            if (runR > runL) {
+               com.turtmod.hud.GuiBatch.fill(context, runL, y + i, runR, y + i + 1, argb);            // top-left
+               com.turtmod.hud.GuiBatch.fill(context, runL, y + h - i - 1, runR, y + h - i, argb);    // bottom-left
+            }
+            if (rMirrorR > rMirrorL) {
+               com.turtmod.hud.GuiBatch.fill(context, rMirrorL, y + i, rMirrorR, y + i + 1, argb);          // top-right
+               com.turtmod.hud.GuiBatch.fill(context, rMirrorL, y + h - i - 1, rMirrorR, y + h - i, argb);  // bottom-right
+            }
+            prevInset = inset;
          }
-         prevInset = inset;
+      } finally {
+         com.turtmod.hud.GuiBatch.end(context);
       }
    }
 

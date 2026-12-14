@@ -382,15 +382,18 @@ public final class TurtKeys {
          for (ModuleEntry e : moduleEntries()) e.wasDown = false;
          return;
       }
-      int held = heldMods();
-      List<ModuleEntry> fresh = new ArrayList<>();
+      List<ModuleEntry> fresh = null;   // created only on a key press (nothing allocated on a normal tick)
       for (ModuleEntry e : moduleEntries()) {
          Combo c = e.get();
          boolean d = physicallyDown(c);
-         if (d && !e.wasDown && mc.field_1755 == null && mc.field_1724 != null) fresh.add(e);
+         if (d && !e.wasDown && mc.field_1755 == null && mc.field_1724 != null) {
+            if (fresh == null) fresh = new ArrayList<>();
+            fresh.add(e);
+         }
          e.wasDown = d;
       }
-      if (fresh.isEmpty()) return;
+      if (fresh == null) return;
+      int held = heldMods();
       // best (most modifiers) matching combo per key code
       Map<String, Integer> best = new HashMap<>();
       for (ModuleEntry e : fresh) {

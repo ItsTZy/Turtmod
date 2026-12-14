@@ -54,13 +54,13 @@ public abstract class EffectTimersMixin {
             y += 26;
          }
          boolean inf = e.method_48559();
+         if (c.hud.effectTimerHideAmbient && (inf || e.method_5591())) continue;   // beacon / infinite: no timer
          int ticks = e.method_5584();
          String t;
          if (inf) {
             t = "∞";
          } else {
-            int s = ticks / 20;
-            t = s >= 3600 ? (s / 3600) + "h" : s >= 60 ? (s / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60) : s + "s";
+            t = com.turtmod.utils.Fmt.timer(ticks / 20);   // cached: no string building per effect per frame
          }
          int col = c.hud.effectTimerWarn && !inf && ticks < 200 ? 0xFFFF6B6B : base;
          // time: under the icon (default) or over the bottom of the icon
@@ -89,8 +89,10 @@ public abstract class EffectTimersMixin {
             int max = Math.max(ticks, turtmod$max.getOrDefault(key, 0));
             turtmod$max.put(key, max);
             int bw = Math.round(20 * Math.max(0f, Math.min(1f, ticks / (float) Math.max(1, max))));
-            ctx.method_25294(x + 2, y + 21, x + 22, y + 22, 0x66000000);
-            if (bw > 0) ctx.method_25294(x + 2, y + 21, x + 2 + bw, y + 22, col);
+            int by = c.hud.effectTimerBarTop ? y + 2 : y + 21;
+            int barCol = c.hud.effectTimerBarOwnColor && col == base ? (0xFF000000 | c.hud.effectTimerBarColor) : col;
+            ctx.method_25294(x + 2, by, x + 22, by + 1, 0x66000000);
+            if (bw > 0) ctx.method_25294(x + 2, by, x + 2 + bw, by + 1, barCol);
          }
       }
    }

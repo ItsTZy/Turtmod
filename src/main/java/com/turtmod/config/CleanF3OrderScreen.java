@@ -135,8 +135,8 @@ public class CleanF3OrderScreen extends class_437 {
       float px = (sw - pw) / 2f, py = (sh - ph) / 2f + (1f - this.open) * 6f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
-      Paint.text(ctx, f, "Clean F3 lines", px + 12, py + 11, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, "switch lines on/off and move them up or down", px + 12 + f.method_1727("Clean F3 lines") + 8, py + 12.5f, 0.75f, TurtMenuScreen.FAINT);
+      Paint.uiText(ctx, f, "Clean F3 lines", px + 12, py + 11, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, "switch lines on/off and move them up or down", px + 12 + Paint.uiWidth(f, "Clean F3 lines") + 8, py + 12.5f, 0.75f, TurtMenuScreen.FAINT);
       Paint.rect(ctx, px, py + 29, pw, 1, TurtMenuScreen.LINE);
 
       // list
@@ -149,8 +149,8 @@ public class CleanF3OrderScreen extends class_437 {
          boolean on = enabled(cfg, key);
          boolean hov = mx >= lx && mx < lx + lw && my >= Math.max(y, ly) && my < Math.min(y + ROW - 2, ly + lh);
          com.turtmod.ui.kit.PixelBox.round(ctx, lx, y, lw, ROW - 2, 5, hov ? TurtMenuScreen.ROW_HOVER : TurtMenuScreen.SURFACE);
-         Paint.textScaled(ctx, f, String.valueOf(i + 1), lx + 6, y + 6, 0.75f, TurtMenuScreen.FAINT);
-         Paint.text(ctx, f, labelFor(key), lx + 20, y + 5, on ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, f, String.valueOf(i + 1), lx + 6, y + 6, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiText(ctx, f, labelFor(key), lx + 20, y + 5, on ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
          // up / down
          float ax = lx + lw - 72;
          this.arrow(ctx, f, mx, my, ax, y + 2, "\u25b2", i > 0, i, 1, ly, lh);
@@ -168,7 +168,7 @@ public class CleanF3OrderScreen extends class_437 {
       if (showPreview) {
          float vx = lx + lw + 10, vw = px + pw - 8 - vx;
          com.turtmod.ui.kit.PixelBox.round(ctx, vx, ly, vw, lh, 6, 0xFF0D1015);
-         Paint.textScaled(ctx, f, "PREVIEW", vx + 8, ly + 6, 0.7f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, f, "PREVIEW", vx + 8, ly + 6, 0.7f, TurtMenuScreen.FAINT);
          int labelColor = cfg.hud.cleanF3ThemeColors ? CustomThemeRenderer.getAccentColor(cfg) : cfg.hud.cleanF3LabelColor;
          int valueColor = cfg.hud.cleanF3ThemeColors ? CustomThemeRenderer.getTextColor(cfg) : cfg.hud.cleanF3ValueColor;
          int bg = (Math.max(0, Math.min(255, cfg.hud.cleanF3BackgroundAlpha)) << 24) | 0x505050;
@@ -180,10 +180,10 @@ public class CleanF3OrderScreen extends class_437 {
             String val = sampleFor(key);
             int tx = (int) vx + 8;
             if (cfg.hud.cleanF3ShowBackground) {
-               ctx.method_25294(tx - 1, yy - 1, tx + f.method_1727(label + val) + 1, yy + 9, bg);
+               ctx.method_25294(tx - 1, yy - 1, tx + Paint.uiWidth(f, label + val) + 1, yy + 9, bg);
             }
             ctx.method_51433(f, label, tx, yy, labelColor, cfg.hud.cleanF3Shadow);
-            ctx.method_51433(f, val, tx + f.method_1727(label), yy, valueColor, cfg.hud.cleanF3Shadow);
+            ctx.method_51433(f, val, tx + Paint.uiWidth(f, label), yy, valueColor, cfg.hud.cleanF3Shadow);
             yy += 10;
          }
          ctx.method_44380();
@@ -194,11 +194,11 @@ public class CleanF3OrderScreen extends class_437 {
       Paint.rect(ctx, px, fy - 5, pw, 1, TurtMenuScreen.LINE);
       int onCount = 0;
       for (String k : order) if (enabled(cfg, k)) onCount++;
-      Paint.text(ctx, f, onCount + " of " + order.size() + " lines on", px + 12, fy + 4, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, onCount + " of " + order.size() + " lines on", px + 12, fy + 4, TurtMenuScreen.MUTED);
       float bx = px + pw - 10;
-      bx -= f.method_1727("Done") + 14;
+      bx -= Paint.uiWidth(f, "Done") + 14;
       this.button(ctx, f, mx, my, bx, fy, "Done", 3, TurtMenuScreen.ACCENT, TurtMenuScreen.ACCENT_INK);
-      bx -= f.method_1727("Reset order") + 14 + 4;
+      bx -= Paint.uiWidth(f, "Reset order") + 14 + 4;
       this.button(ctx, f, mx, my, bx, fy, "Reset order", 4, TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
    }
 
@@ -215,7 +215,7 @@ public class CleanF3OrderScreen extends class_437 {
    }
 
    private void button(class_332 ctx, class_327 f, int mx, int my, float x, float y, String label, int kind, int fill, int text) {
-      float w = f.method_1727(label) + 14;
+      float w = Paint.uiWidth(f, label) + 14;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 15;
       com.turtmod.ui.kit.TurtButton.legacy(ctx, f, x, y, w, 15, label, fill, mx, my, 1f);
       this.hits.add(new float[]{x, y, w, 15, kind, -1});

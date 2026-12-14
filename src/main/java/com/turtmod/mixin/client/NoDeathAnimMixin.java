@@ -28,6 +28,7 @@ public final class NoDeathAnimMixin {   // holder for the two mixins below (no c
       private void turtmod$noDeathTilt(class_1309 entity, class_10042 state, float tickDelta, CallbackInfo ci) {
          TurtModConfig c = com.turtmod.visual.NoDeathAnim.on(entity);
          if (c == null) return;
+         com.turtmod.visual.NoDeathAnim.pose(entity, state, c);
          state.field_53449 = 0f;
          state.field_53460 = entity.field_6235 > 0 && entity.field_6213 <= 0 || entity.field_6213 > 0 && entity.field_6213 <= c.visual.noDeathRedTicks;
       }
@@ -39,7 +40,10 @@ public final class NoDeathAnimMixin {   // holder for the two mixins below (no c
       private void turtmod$hideBody(net.minecraft.class_1297 entity, net.minecraft.class_4604 frustum, double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
          if (!(entity instanceof class_1309 living) || living.field_6213 <= 0) return;
          TurtModConfig c = com.turtmod.visual.NoDeathAnim.on(entity);
-         if (c != null && c.visual.noDeathBodyTicks < 20 && living.field_6213 >= c.visual.noDeathBodyTicks) cir.setReturnValue(false);
+         if (c != null && c.visual.noDeathBodyTicks < 20 && living.field_6213 >= c.visual.noDeathBodyTicks) {
+            com.turtmod.visual.NoDeathAnim.poof(living, c);
+            cir.setReturnValue(false);
+         }
       }
    }
 }

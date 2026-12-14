@@ -18,6 +18,12 @@ public interface InGameHudPreviewAccess {
    @Invoker("method_55801")
    void turtmod$title(class_332 ctx, class_9779 tick);
 
+   @Invoker("method_31977")
+   void turtmod$cameraOverlay(class_332 ctx, net.minecraft.class_2960 texture, float opacity);
+
+   @Invoker("method_32598")
+   void turtmod$spyglass(class_332 ctx, float scale);
+
    @Invoker("method_55800")
    void turtmod$overlay(class_332 ctx, class_9779 tick);
 

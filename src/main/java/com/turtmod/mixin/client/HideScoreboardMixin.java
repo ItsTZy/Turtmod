@@ -26,6 +26,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin({class_329.class})
 public abstract class HideScoreboardMixin {
    private static boolean turtmod$pushed = false;
+   private static boolean turtmod$sequential = false;
+   private static int turtmod$lastHash;
+   private static long turtmod$changedAt;
 
    @Inject(
       method = {"method_55803"},
@@ -58,6 +61,37 @@ public abstract class HideScoreboardMixin {
       if (config.visual.hideScoreboard) {
          ci.cancel();
          return;
+      }
+      if (config.visual.scoreboardShowSeconds > 0) {
+         // "Show Only After A Change": visible N seconds after any line/score changes, or while Tab is held
+         int hash = objective.method_1114().getString().hashCode();
+         try {
+            for (net.minecraft.class_9011 e : objective.method_1117().method_1184(objective)) hash = hash * 31 + e.comp_2127().hashCode() * 7 + e.comp_2128();
+         } catch (RuntimeException ignored) {
+         }
+         long now = System.currentTimeMillis();
+         if (hash != turtmod$lastHash) {
+            turtmod$lastHash = hash;
+            turtmod$changedAt = now;
+         }
+         net.minecraft.class_310 mc = net.minecraft.class_310.method_1551();
+         boolean tab = mc.field_1690 != null && mc.field_1690.field_1907.method_1434();
+         if (!tab && now - turtmod$changedAt > config.visual.scoreboardShowSeconds * 1000L) {
+            ci.cancel();
+            return;
+         }
+      }
+      turtmod$sequential = false;
+      if (config.visual.scoreboardHideNumbers && config.visual.scoreboardHideOnlySequential) {
+         // "1, 2, 3..." counters (the usual server sidebar trick) carry no information; real scores do
+         try {
+            int[] v = objective.method_1117().method_1184(objective).stream().filter(e -> !e.method_55385())
+               .mapToInt(net.minecraft.class_9011::comp_2128).sorted().toArray();
+            boolean seq = v.length > 0;
+            for (int i = 1; i < v.length && seq; i++) seq = v[i] == v[i - 1] + 1;
+            turtmod$sequential = seq;
+         } catch (RuntimeException ignored) {
+         }
       }
       int scalePct = config.visual.scoreboardScalePercent;
       float s = scalePct <= 0 ? 1.0F : scalePct / 100.0F;
@@ -98,6 +132,13 @@ public abstract class HideScoreboardMixin {
       if (config != null && config.misc.enabled && config.visual.scoreboardTweaksEnabled && config.visual.scoreboardHideBackground) {
          return;
       }
+      // "Title Background Colour": the title row is the fill drawn with vanilla's 40% text background
+      if (config != null && config.misc.enabled && config.visual.scoreboardTweaksEnabled && config.visual.scoreboardTitleBgOn
+            && color == net.minecraft.class_310.method_1551().field_1690.method_19345(0.4f)) {
+         int ta = config.visual.scoreboardTitleBgColor >>> 24;
+         ctx.method_25294(x1, y1, x2, y2, ((ta == 0 ? 0x80 : ta) << 24) | (config.visual.scoreboardTitleBgColor & 0xFFFFFF));
+         return;
+      }
       if (config != null && config.misc.enabled && config.visual.scoreboardTweaksEnabled && config.visual.scoreboardCustomBg) {
          int a = config.visual.scoreboardBgColor >>> 24;
          if (a == 0) a = 0x66;
@@ -124,7 +165,8 @@ public abstract class HideScoreboardMixin {
    )
    private void turtmod$scoreboardNumber(class_332 ctx, class_327 font, class_2561 text, int x, int y, int color, boolean shadow) {
       TurtModConfig config = TurtModClient.getConfig();
-      if (config != null && config.misc.enabled && config.visual.scoreboardTweaksEnabled && config.visual.scoreboardHideNumbers) {
+      if (config != null && config.misc.enabled && config.visual.scoreboardTweaksEnabled && config.visual.scoreboardHideNumbers
+            && (!config.visual.scoreboardHideOnlySequential || turtmod$sequential)) {
          return;
       }
       if (config != null && config.misc.enabled && config.visual.scoreboardTweaksEnabled && config.visual.scoreboardNumberColorOn) {
@@ -135,6 +177,14 @@ public abstract class HideScoreboardMixin {
    }
 
    // Title (ordinal 0) and names (ordinal 1): no shadow option.
+   // Hide Title: an empty title line (the row stays so the layout doesn't jump)
+   @org.spongepowered.asm.mixin.injection.ModifyArg(method = {"method_1757"}, at = @At(value = "INVOKE",
+      target = "Lnet/minecraft/class_332;method_51439(Lnet/minecraft/class_327;Lnet/minecraft/class_2561;IIIZ)V", ordinal = 0), index = 1, require = 0)
+   private class_2561 turtmod$hideTitle(class_2561 title) {
+      TurtModConfig c = TurtModClient.getConfig();
+      return c != null && c.misc.enabled && c.visual.scoreboardTweaksEnabled && c.visual.scoreboardHideTitle ? class_2561.method_43473() : title;
+   }
+
    @org.spongepowered.asm.mixin.injection.ModifyArg(method = {"method_1757"}, at = @At(value = "INVOKE",
       target = "Lnet/minecraft/class_332;method_51439(Lnet/minecraft/class_327;Lnet/minecraft/class_2561;IIIZ)V", ordinal = 0), index = 5, require = 0)
    private boolean turtmod$titleShadow(boolean shadow) {

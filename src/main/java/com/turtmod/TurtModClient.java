@@ -57,7 +57,7 @@ public final class TurtModClient implements ClientModInitializer {
    private static class_304 quickSearchKey;
    public static class_304 skinFanKey;
    public static class_304 hurtCamToggleKey, hurtCamUpKey, hurtCamDownKey, calcKey;
-   private static class_304 lyricsEarlierKey, lyricsLaterKey, scoreMeKey, scoreThemKey, scoreResetKey;
+   private static class_304 lyricsEarlierKey, lyricsLaterKey, scoreMeKey, scoreThemKey, scoreResetKey, shareCoordsKey, fbUpKey, fbDownKey;
    private static final class_304[] profileKeys = new class_304[com.turtmod.config.ProfileManager.SLOTS];
    private static class_304 freelookKey;
    private static class_304 openHealthConfigKey;
@@ -133,6 +133,12 @@ public final class TurtModClient implements ClientModInitializer {
    public void onInitializeClient() {
       config = ConfigManager.load();
       migrateLegacyTheme(config);
+      try {
+         com.turtmod.ui.pet.PetPip.register();
+         com.turtmod.ui.pet.PetOnPanels.register();   // TurtPet's own GUI model element (one render target per draw)
+      } catch (Throwable t) {
+         TurtLogger.error("TurtPet renderer: " + t);
+      }
       // Initialise vanilla's server-address resolver here, on the game thread with the right class loader.
       // If a background thread touches it first, its ServiceLoader fails and joining/pinging breaks for the session.
       try {
@@ -165,6 +171,9 @@ public final class TurtModClient implements ClientModInitializer {
       hurtCamDownKey = reg(new class_304("key.turtmod.hurtcam_down", class_307.field_1668, -1, cat), "Hurt Cam");
       calcKey = reg(new class_304("key.turtmod.calc", class_307.field_1668, -1, cat), "Calculator");
       scoreResetKey = reg(new class_304("key.turtmod.score_reset", class_307.field_1668, -1, cat), "Combat Info");
+      shareCoordsKey = reg(new class_304("key.turtmod.share_coords", class_307.field_1668, -1, cat), "Coordinates");
+      fbUpKey = reg(new class_304("key.turtmod.fullbright_up", class_307.field_1668, -1, cat), "Fullbright");
+      fbDownKey = reg(new class_304("key.turtmod.fullbright_down", class_307.field_1668, -1, cat), "Fullbright");
       lyricsEarlierKey = reg(new class_304("key.turtmod.lyrics_earlier", class_307.field_1668, -1, cat), "Media Player");
       lyricsLaterKey = reg(new class_304("key.turtmod.lyrics_later", class_307.field_1668, -1, cat), "Media Player");
       mediaNextKey = reg(new class_304("key.turtmod.media_next", class_307.field_1668, -1, cat), "Media Player");
@@ -193,6 +202,7 @@ public final class TurtModClient implements ClientModInitializer {
       com.turtmod.utils.UpdateChecker.checkAsync();
       TurtLogger.success("TurtMod initialized successfully!");
       ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
+      ClientTickEvents.END_CLIENT_TICK.register(c -> { try { com.turtmod.ui.Panorama360.tick(c); } catch (Throwable ignored) { } });
       net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register(
          (ctx, outline) -> com.turtmod.visual.BlockOutlineFill.render(ctx, outline));
       net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(
@@ -203,6 +213,11 @@ public final class TurtModClient implements ClientModInitializer {
          ctx -> safeRenderStatic("damageNumbers", () -> com.turtmod.visual.DamageNumbers.render(ctx)));
       ClientLifecycleEvents.CLIENT_STOPPING.register((ClientLifecycleEvents.ClientStopping)(client) -> {
          if (client.field_1687 != null) com.turtmod.hud.ChatHistoryStore.save(client);
+         try {   // TurtPet remembers its mood
+            com.turtmod.ui.pet.TurtPet.INSTANCE.saveMood();
+            if (getConfig() != null) ConfigManager.save(getConfig());
+         } catch (Throwable ignored) {
+         }
          ConfigManager.flush();   // write any debounced save before the JVM exits
          TurtDiscordRpcService.shutdown();
       });
@@ -244,11 +259,18 @@ public final class TurtModClient implements ClientModInitializer {
          com.turtmod.utils.PlayData.sessionEnd();   // time played per server (Play)
       });
       HudRenderCallback.EVENT.register(this::onHudRender);
+      ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {   // vanilla pause menu: + a TurtMod button above Quit
+         try {
+            com.turtmod.ui.PauseExtras.add(client, screen);
+         } catch (Throwable t) {
+            TurtLogger.error("Pause menu button: " + t);
+         }
+      });
       ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {   // round 12: Cancel on the multiplayer loading-terrain screen
          if (screen instanceof net.minecraft.class_3928 && client.method_1576() == null && com.turtmod.ui.JoinScreenArt.on()) {
-            net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(net.minecraft.class_4185.method_46430(
+            net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(com.turtmod.ui.ForeignButtons.ours(net.minecraft.class_4185.method_46430(
                net.minecraft.class_5244.field_24335, b -> client.method_73360(net.minecraft.class_2561.method_43471("connect.aborted")))
-               .method_46434(w / 2 - 60, Math.min(h - 28, h / 2 + 24), 120, 20).method_46431());
+               .method_46434(w / 2 - 60, Math.min(h - 28, h / 2 + 24), 120, 20).method_46431()));
          }
       });
       ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {   // round 12: leaving / disconnected screens
@@ -256,10 +278,10 @@ public final class TurtModClient implements ClientModInitializer {
          if (screen instanceof net.minecraft.class_419 dc && net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).stream()
                .noneMatch(b -> b.method_25369().getString().equals("Copy reason"))) {   // never add them twice
             // Reconnect already exists (UtilityTweaks, with auto-reconnect) at the bottom: Copy reason sits just above it
-            net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(net.minecraft.class_4185.method_46430(
+            net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(com.turtmod.ui.ForeignButtons.ours(net.minecraft.class_4185.method_46430(
                net.minecraft.class_2561.method_43470("Copy reason"),
                b -> client.field_1774.method_1455(((com.turtmod.mixin.client.DisconnectedScreenAccessor) dc).turtmod$info().comp_2853().getString()))
-               .method_46434(w / 2 - 100, h - 54, 200, 20).method_46431());
+               .method_46434(w / 2 - 100, h - 54, 200, 20).method_46431()));
          }
          if (screen instanceof net.minecraft.class_419 || screen instanceof net.minecraft.class_424) {
             ScreenEvents.afterRender(screen).register((s2, ctx, mx, my, d) ->
@@ -268,6 +290,19 @@ public final class TurtModClient implements ClientModInitializer {
       });
       ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {   // pause menu: a still moment for a world thumbnail
          if (screen instanceof net.minecraft.class_433) com.turtmod.utils.WorldThumbs.onPause();
+      });
+      ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {   // hide chosen title / pause menu buttons
+         if (config == null || !config.misc.enabled) return;
+         if (!(screen instanceof net.minecraft.class_433 || screen instanceof net.minecraft.class_442)) return;
+         java.util.Set<String> hide = new java.util.HashSet<>();
+         if (config.misc.hideRealmsButton) hide.add("menu.online");
+         if (config.misc.hideFeedbackButtons) { hide.add("menu.sendFeedback"); hide.add("menu.reportBugs"); hide.add("menu.feedback"); }
+         if (config.misc.hideReportingButton) hide.add("menu.playerReporting");
+         if (config.misc.hideLanButton) hide.add("menu.shareToLan");
+         if (hide.isEmpty()) return;
+         for (net.minecraft.class_339 b : net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen)) {
+            if (b.method_25369().method_10851() instanceof net.minecraft.class_2588 tr && hide.contains(tr.method_11022())) b.field_22764 = false;
+         }
       });
       net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback.EVENT.register(com.turtmod.visual.ShulkerTooltips::component);
 
@@ -529,7 +564,26 @@ public final class TurtModClient implements ClientModInitializer {
 
    private int devPoll;
 
+   // dev: preview clip recording ("rec:NAME:FRAMES:EVERY_TICKS") and a held, slowly orbiting freelook ("orbit:on|off")
+   private static String recName;
+   private static int recLeft, recEvery, recIdx, recWait;
+   private static String recCmd;
+   static boolean devFreelook;
+
+   private void devRecTick(class_310 client) {
+      if (devFreelook) com.turtmod.visual.FreeLookFeature.devTurn(3f, 18f);
+      if (recName == null || --recWait > 0) return;
+      recWait = recEvery;
+      if (recIdx == 3 && recCmd != null && client.field_1724 != null) {   // the action lands a few frames in
+         client.field_1724.field_3944.method_45730(recCmd);
+         recCmd = null;
+      }
+      net.minecraft.class_318.method_22690(client.field_1697, "clip_" + recName + "_" + String.format("%02d", recIdx++) + ".png", client.method_1522(), 1, t -> { });
+      if (--recLeft <= 0) recName = null;
+   }
+
    private void onClientTick(class_310 client) {
+      if (net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment()) this.devRecTick(client);
       if (++this.devPoll % 20 == 0 && net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment()) {
          // dev only: smoke tests write turtmod_devopen.txt ("menu", "menu:MENUS", "search:main menu", "palette")
          java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("turtmod_devopen.txt");
@@ -541,6 +595,9 @@ public final class TurtModClient implements ClientModInitializer {
                   client.field_1724.field_3944.method_45730(cmd.substring(4));
                } else if (cmd.startsWith("say:") && client.field_1724 != null) {
                   client.field_1724.field_3944.method_45729(cmd.substring(4));
+               } else if (cmd.equals("pano")) {   // dev: take the 360 background now
+                  client.method_1507(null);
+                  com.turtmod.ui.Panorama360.requestCapture();
                } else if (cmd.equals("leave") && client.field_1687 != null) {
                   com.turtmod.hud.ChatHistoryStore.save(client);
                   client.method_73360(net.minecraft.class_638.field_61021);
@@ -557,6 +614,8 @@ public final class TurtModClient implements ClientModInitializer {
                   config.visual.highlighter = true;
                   config.visual.highlighterBorder = cmd.equals("hl:border");
                   config.visual.highlighterHotbar = cmd.equals("hl:hotbar");
+               } else if (cmd.startsWith("pet:")) {   // dev: pet:throw / pet:drop / pet:SIT|WAVE|WALK|DIZZY|POKED|HELD|IDLE
+                  com.turtmod.ui.pet.TurtPet.INSTANCE.dev(cmd.substring(4));
                } else if (cmd.equals("fan")) {   // dev: Skin Fan screen
                   client.method_1507(new com.turtmod.ui.menu.SkinFanScreen());
                } else if (cmd.startsWith("hidearmor:") && config != null) {   // dev: hidearmor:on/off (all four pieces)
@@ -578,6 +637,26 @@ public final class TurtModClient implements ClientModInitializer {
                } else if (cmd.equals("respawn") && client.field_1724 != null) {   // dev: respawn after a test death
                   client.field_1724.method_7331();
                   client.method_1507(null);
+               } else if (cmd.startsWith("rec:")) {   // dev: rec:NAME:FRAMES:EVERY_TICKS -> screenshots/clip_NAME_NN.png
+                  String[] a = cmd.split(":");
+                  recName = a[1];
+                  recLeft = Integer.parseInt(a[2]);
+                  recEvery = Integer.parseInt(a[3]);
+                  recIdx = 0;
+                  recWait = 1;
+                  recCmd = a.length > 4 ? a[4] : null;   // rec:NAME:N:EVERY:chat command run at frame 3
+               } else if (cmd.startsWith("tour")) {   // dev: tour / tour:N = Home with the after-setup tour (at step N)
+                  com.turtmod.ui.shell.home.HomeScreen.devTour = true;
+                  com.turtmod.ui.shell.home.HomeScreen.devTourStart = cmd.length() > 5 ? Integer.parseInt(cmd.substring(5)) : 0;
+                  client.method_1507(new com.turtmod.ui.shell.home.HomeScreen());
+               } else if (cmd.startsWith("hurtshake:") && config != null) {   // dev: Hurt Cam shake %
+                  config.visual.hurtCameraShakePercent = Integer.parseInt(cmd.substring(10));
+               } else if (cmd.startsWith("orbit:")) {   // dev: orbit:on / orbit:off = held freelook that turns by itself
+                  devFreelook = cmd.endsWith("on");
+               } else if (cmd.startsWith("hidegui:")) {   // dev: hidegui:on / off (F1)
+                  client.field_1690.field_1842 = cmd.endsWith("on");
+               } else if (cmd.startsWith("shot:")) {   // dev: screenshot NAME.png at once (no key round-trip)
+                  net.minecraft.class_318.method_22690(client.field_1697, cmd.substring(5).trim() + ".png", client.method_1522(), 1, t -> { });
                } else if (cmd.equals("close")) {   // dev: close whatever screen is open (back to the game)
                   client.method_1507(null);
                } else if (cmd.startsWith("clean:")) {   // dev: clean screenshots (HUD hidden + hitboxes off) for preview art
@@ -617,6 +696,8 @@ public final class TurtModClient implements ClientModInitializer {
                } else if (cmd.startsWith("fb:")) {   // dev: Fullbright on/off without closing the menu
                   TurtModConfig fc = getConfig();
                   if (fc != null) fc.visual.fullbright.enabled = cmd.endsWith("on");
+               } else if (cmd.startsWith("perfdump")) {   // dev: perfdump[:LABEL] -> run/turtmod_perf.txt (appended)
+                  com.turtmod.utils.Guard.dump(cmd.length() > 9 ? cmd.substring(9) : "dump", client.method_47599());
                } else if (cmd.startsWith("fps:")) {   // dev: log the current FPS
                   TurtLogger.info("DEVFPS " + cmd.substring(4) + " " + client.method_47599());
                } else if (cmd.startsWith("gui:")) {   // dev: GUI scale (0 = Auto)
@@ -629,6 +710,10 @@ public final class TurtModClient implements ClientModInitializer {
                   com.turtmod.utils.UtilityTweaks.connect(client, new net.minecraft.class_442(), cmd.substring(5), "Minecraft Server");
                } else if (cmd.startsWith("world:")) {   // dev: join a singleplayer world by folder
                   client.method_41735().method_57784(cmd.substring(6), () -> client.method_1507(new net.minecraft.class_442()));
+               } else if (cmd.startsWith("cmd:") && client.method_1562() != null) {   // dev: run a chat command (test world setup)
+                  client.method_1562().method_45730(cmd.substring(4).trim());
+               } else if (cmd.startsWith("change:") && client.field_1755 instanceof com.turtmod.ui.menu.TurtMenuScreen ms) {
+                  ms.devChange(cmd.substring(7).trim());   // dev: change one setting on the open page (live preview test)
                } else {
                   client.method_1507(com.turtmod.ui.menu.TurtMenuScreen.devScreen(client.field_1755, cmd));
                }
@@ -644,6 +729,7 @@ public final class TurtModClient implements ClientModInitializer {
       }
       com.turtmod.utils.Hot.refresh();
       safeRender("serverWatch.tick", () -> com.turtmod.utils.ServerWatch.tick(client));
+      safeRender("reconnect.tick", () -> com.turtmod.utils.UtilityTweaks.tick(client));
       safeRender("worldThumbs.tick", () -> com.turtmod.utils.WorldThumbs.tick(client));
       safeRender("sprintFix.tick", () -> com.turtmod.hud.SprintFix.tick(client, config));
       safeRender("mediaPlayer.tick", () -> com.turtmod.hud.MediaPlayerHud.tick(client, config));
@@ -654,9 +740,12 @@ public final class TurtModClient implements ClientModInitializer {
          while (mediaToggleKey.method_1436()) if (media && com.turtmod.config.TurtKeys.accept(mediaToggleKey)) com.turtmod.media.MediaHelper.togglePlayPause();
          while (scoreMeKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(scoreMeKey)) { com.turtmod.combat.PvpTracker.scoreMe++; com.turtmod.hud.ModuleToastFeature.notifyKey("Score " + com.turtmod.combat.PvpTracker.scoreMe + " - " + com.turtmod.combat.PvpTracker.scoreThem, true); }
          while (scoreThemKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(scoreThemKey)) { com.turtmod.combat.PvpTracker.scoreThem++; com.turtmod.hud.ModuleToastFeature.notifyKey("Score " + com.turtmod.combat.PvpTracker.scoreMe + " - " + com.turtmod.combat.PvpTracker.scoreThem, false); }
+         while (shareCoordsKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(shareCoordsKey)) com.turtmod.hud.CoordinatesHudFeature.shareCoords(client);
          while (calcKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(calcKey) && config != null && config.misc.calculator && class_310.method_1551().field_1755 == null) class_310.method_1551().method_1507(new net.minecraft.class_408("/calc ", false));
          while (hurtCamToggleKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(hurtCamToggleKey)) com.turtmod.visual.HurtCamKeys.toggle();
          while (hurtCamUpKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(hurtCamUpKey)) com.turtmod.visual.HurtCamKeys.step(10);
+         while (fbUpKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(fbUpKey)) com.turtmod.visual.HurtCamKeys.fullbrightStep(100);
+         while (fbDownKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(fbDownKey)) com.turtmod.visual.HurtCamKeys.fullbrightStep(-100);
          while (hurtCamDownKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(hurtCamDownKey)) com.turtmod.visual.HurtCamKeys.step(-10);
          while (skinFanKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(skinFanKey) && class_310.method_1551().field_1755 == null) class_310.method_1551().method_1507(new com.turtmod.ui.menu.SkinFanScreen());
          while (scoreResetKey.method_1436()) if (com.turtmod.config.TurtKeys.accept(scoreResetKey)) { com.turtmod.combat.PvpTracker.scoreMe = com.turtmod.combat.PvpTracker.scoreThem = 0; com.turtmod.hud.ModuleToastFeature.notifyKey("Score reset", true); }
@@ -735,6 +824,9 @@ public final class TurtModClient implements ClientModInitializer {
       safeRender("extraHud.tick", () -> com.turtmod.hud.ExtraHud.tick(client, config));
       safeRender("autoHud.tick", () -> com.turtmod.hud.AutoHud.tick(client, config));
       safeRender("damageNumbers.tick", () -> com.turtmod.visual.DamageNumbers.tick(client));
+      com.turtmod.utils.UploadQueue.tick();
+      com.turtmod.utils.WarmUp.tick(client);
+      com.turtmod.utils.DetailBudget.tick(client);
       safeRender("pvpTracker.tick", () -> com.turtmod.combat.PvpTracker.tick(client));
       safeRender("totemPops.tick", () -> com.turtmod.combat.TotemPopCounter.tick(client));
       while (resetPopsKey != null && resetPopsKey.method_1436()) {
@@ -774,46 +866,66 @@ public final class TurtModClient implements ClientModInitializer {
       safeRender("hitColor.tick", () -> com.turtmod.visual.HitColorSync.tick(config));
    }
 
+   // HUD draws: each feature is a Runnable built ONCE (no 30 capturing lambdas per frame). They read the frame's
+   // context from HUD_CTX, set just before the list runs. Guard handles are looked up once too.
+   private static class_332 HUD_CTX;
+   private static final java.util.List<com.turtmod.utils.Guard.Stat> HUD_STATS = new java.util.ArrayList<>();
+   private static final java.util.List<Runnable> HUD_RUNS = new java.util.ArrayList<>();
+
+   private static void hud(String name, Runnable r) {
+      HUD_STATS.add(com.turtmod.utils.Guard.handle(name));
+      HUD_RUNS.add(r);
+   }
+
+   private static void buildHudList() {
+      final class_310 client = class_310.method_1551();
+      hud("health", () -> HealthNumberFeature.render(HUD_CTX, client, config));
+      hud("fpsPing", () -> FpsPingOverlayFeature.render(HUD_CTX, client, config));
+      hud("pingHud", () -> FpsPingOverlayFeature.renderPing(HUD_CTX, client, config));
+      hud("panels", () -> HudPanelsFeature.render(HUD_CTX, client, config));
+      hud("reach", () -> ReachDisplayFeature.render(HUD_CTX, client, config));
+      hud("bowBoost", () -> com.turtmod.hud.BowBoostTrainer.render(HUD_CTX, client, config));
+      hud("mediaPlayer", () -> com.turtmod.hud.MediaPlayerHud.render(HUD_CTX, client, config));
+      hud("lyrics", () -> com.turtmod.hud.LyricsBar.render(HUD_CTX, client, config));
+      hud("combatInfo", () -> com.turtmod.hud.CombatInfo.render(HUD_CTX, client, config));
+      hud("cooldowns", () -> com.turtmod.hud.CooldownsHud.render(HUD_CTX, client, config));
+      hud("sprint", () -> ToggleSprintFeature.render(HUD_CTX, client, config));
+      hud("keystrokes", () -> KeystrokesFeature.render(HUD_CTX, client, config));
+      hud("cps", () -> CpsCounterFeature.render(HUD_CTX, client, config));
+      hud("inventory", () -> InventoryHudFeature.render(HUD_CTX, client, config));
+      hud("elytra", () -> ElytraPitchFeature.render(HUD_CTX, client, config));
+      hud("coords", () -> com.turtmod.hud.CoordinatesHudFeature.render(HUD_CTX, client, config));
+      hud("itemCounter", () -> com.turtmod.hud.ItemCounterFeature.render(HUD_CTX, client, config));
+      hud("potionCounter", () -> com.turtmod.hud.PotionCounterFeature.render(HUD_CTX, client, config));
+      hud("totemHud", () -> com.turtmod.hud.TotemHudFeature.render(HUD_CTX, client, config));
+      hud("titleSamples", () -> com.turtmod.visual.TitleTweaks.renderEditorSamples(HUD_CTX, client, config));
+      hud("saturation", () -> com.turtmod.hud.SaturationFeature.render(HUD_CTX, client, config));
+      hud("totem warnings", () -> com.turtmod.combat.TotemPopCounter.renderHud(HUD_CTX, client));
+      hud("target pops", () -> com.turtmod.combat.TotemPopCounter.renderTarget(HUD_CTX, client));
+      hud("low health", () -> com.turtmod.visual.LowHealthWarning.render(HUD_CTX, client));
+      hud("death compass", () -> DeathCoordsFeature.renderCompass(HUD_CTX, client, config));
+      hud("fire warning", () -> com.turtmod.visual.FireWarning.render(HUD_CTX, client, config));
+      hud("zoom scope", () -> {
+            if (config.misc.enabled && config.visual.zoomSpyglassOverlay && com.turtmod.visual.ZoomFeature.isZooming()) com.turtmod.visual.ZoomFeature.drawScope(HUD_CTX);
+         });
+      hud("screenshotPreview", () -> com.turtmod.chat.ScreenshotPreview.render(HUD_CTX, client, config));
+      hud("moduleToasts", () -> com.turtmod.hud.ModuleToastFeature.render(HUD_CTX, client, config));
+      hud("extraHud", () -> com.turtmod.hud.ExtraHud.render(HUD_CTX, client, config));
+   }
+
    private void onHudRender(class_332 context, class_9779 tickCounter) {
       class_310 client = class_310.method_1551();
       // Defensive: never let a single TurtMod HUD feature's exception take down the whole game.
       // Each render runs in isolation so one failure can't skip the rest or crash the render thread.
+      // HUDs stay on-screen NON-destructively: each feature clamps its own DISPLAY position each frame.
       if (client.field_1724 != null && !client.field_1690.field_1842) {
-         // HUDs stay on-screen NON-destructively: each feature clamps its own DISPLAY position each frame
-         // (via HudEditorFeature.clampToScreenX/Y) without ever rewriting the saved config, so a resize
-         // never changes the user's saved layout.
-         safeRender("health", () -> HealthNumberFeature.render(context, client, config));
-         safeRender("fpsPing", () -> FpsPingOverlayFeature.render(context, client, config));
-         safeRender("pingHud", () -> FpsPingOverlayFeature.renderPing(context, client, config));
-         safeRender("panels", () -> HudPanelsFeature.render(context, client, config));
-         safeRender("reach", () -> ReachDisplayFeature.render(context, client, config));
-         safeRender("bowBoost", () -> com.turtmod.hud.BowBoostTrainer.render(context, client, config));
-         safeRender("mediaPlayer", () -> com.turtmod.hud.MediaPlayerHud.render(context, client, config));
-         safeRender("lyrics", () -> com.turtmod.hud.LyricsBar.render(context, client, config));
-         safeRender("combatInfo", () -> com.turtmod.hud.CombatInfo.render(context, client, config));
-         safeRender("cooldowns", () -> com.turtmod.hud.CooldownsHud.render(context, client, config));
-         safeRender("sprint", () -> ToggleSprintFeature.render(context, client, config));
-         safeRender("keystrokes", () -> KeystrokesFeature.render(context, client, config));
-         safeRender("cps", () -> CpsCounterFeature.render(context, client, config));
-         safeRender("inventory", () -> InventoryHudFeature.render(context, client, config));
-         safeRender("elytra", () -> ElytraPitchFeature.render(context, client, config));
-         safeRender("coords", () -> com.turtmod.hud.CoordinatesHudFeature.render(context, client, config));
-         safeRender("itemCounter", () -> com.turtmod.hud.ItemCounterFeature.render(context, client, config));
-         safeRender("potionCounter", () -> com.turtmod.hud.PotionCounterFeature.render(context, client, config));
-         safeRender("totemHud", () -> com.turtmod.hud.TotemHudFeature.render(context, client, config));
-         safeRender("titleSamples", () -> com.turtmod.visual.TitleTweaks.renderEditorSamples(context, client, config));
-         safeRender("saturation", () -> com.turtmod.hud.SaturationFeature.render(context, client, config));
-         safeRender("totem warnings", () -> com.turtmod.combat.TotemPopCounter.renderHud(context, client));
-         safeRender("target pops", () -> com.turtmod.combat.TotemPopCounter.renderTarget(context, client));
-         safeRender("low health", () -> com.turtmod.visual.LowHealthWarning.render(context, client));
-         safeRender("death compass", () -> DeathCoordsFeature.renderCompass(context, client, config));
-         safeRender("fire warning", () -> com.turtmod.visual.FireWarning.render(context, client, config));
-         safeRender("zoom scope", () -> {
-            if (config.misc.enabled && config.visual.zoomSpyglassOverlay && com.turtmod.visual.ZoomFeature.isZooming()) com.turtmod.visual.ZoomFeature.drawScope(context);
-         });
-         safeRender("screenshotPreview", () -> com.turtmod.chat.ScreenshotPreview.render(context, client, config));
-         safeRender("moduleToasts", () -> com.turtmod.hud.ModuleToastFeature.render(context, client, config));
-         safeRender("extraHud", () -> com.turtmod.hud.ExtraHud.render(context, client, config));
+         if (HUD_RUNS.isEmpty()) buildHudList();
+         HUD_CTX = context;
+         try {
+            for (int i = 0, n = HUD_RUNS.size(); i < n; i++) com.turtmod.utils.Guard.run(HUD_STATS.get(i), HUD_RUNS.get(i));
+         } finally {
+            HUD_CTX = null;
+         }
       }
    }
 
@@ -841,6 +953,7 @@ public final class TurtModClient implements ClientModInitializer {
             freelookToggled = false;
             held = client.field_1755 == null && com.turtmod.config.TurtKeys.held(freelookKey);
          }
+         if (devFreelook) held = true;
          if (!config.misc.enabled || !config.visual.freelookEnabled) {
             freelookToggled = false;   // turning the module off also ends a toggled freelook
          }

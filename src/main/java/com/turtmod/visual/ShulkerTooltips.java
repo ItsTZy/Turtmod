@@ -42,6 +42,8 @@ public final class ShulkerTooltips {
    public static Optional<class_5632> dataFor(class_1799 stack) {
       TurtModConfig c = active();
       if (c == null || stack == null || stack.method_7960()) return Optional.empty();
+      // "Only While Holding Alt" (ShulkerBoxTooltip's preview key): plain tooltip until Alt is held
+      if (c.visual.shulkerNeedAlt && (com.turtmod.config.TurtKeys.heldMods() & com.turtmod.config.TurtKeys.ALT) == 0) return Optional.empty();
       if (stack.method_31574(class_1802.field_8466)) {   // ender chest item
          if (!c.visual.shulkerEnderChest || enderCache == null) return Optional.empty();
          return Optional.of(new Data(enderCache, 0xFF1F3D3A, true));
@@ -162,7 +164,13 @@ public final class ShulkerTooltips {
             ctx.method_25294(sx + 1, sy + 1, sx + 17, sy + 17, Paint.mix(base, 0xFF000000, 0.45f));
             if (i < items.size() && !items.get(i).method_7960()) {
                ctx.method_51427(items.get(i), sx + 1, sy + 1);
-               ctx.method_51431(font, items.get(i), sx + 1, sy + 1);
+               class_1799 it = items.get(i);
+               com.turtmod.config.TurtModConfig sc = com.turtmod.TurtModClient.getConfig();
+               if (sc != null && sc.visual.shulkerShortCounts && it.method_7947() >= 1000) {
+                  int n = it.method_7947();   // compact mode adds stacks up: 1234 -> "1.2k"
+                  String lbl = n >= 10000 ? (n / 1000) + "k" : String.format(java.util.Locale.ROOT, "%.1fk", n / 1000f);
+                  ctx.method_51432(font, it, sx + 1, sy + 1, lbl);
+               } else ctx.method_51431(font, it, sx + 1, sy + 1);
             }
          }
       }

@@ -78,4 +78,19 @@ public abstract class BossBarMixin {
          ctx.method_51448().popMatrix();
       }
    }
+
+   /** "Bar Colour": the fill uses the white sprite tinted with your colour (sprite id boss_bar/<colour>_progress). */
+   @Redirect(method = "method_41830", at = @At(value = "INVOKE", ordinal = 0,
+      target = "Lnet/minecraft/class_332;method_70846(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/class_2960;IIIIIIII)V"), require = 0)
+   private void turtmod$barColour(net.minecraft.class_332 ctx, com.mojang.blaze3d.pipeline.RenderPipeline pipe, net.minecraft.class_2960 sprite,
+                                  int tw, int th, int u, int v, int x, int y, int w, int h) {
+      com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      String path = sprite.method_12832();
+      if (c != null && c.misc.enabled && c.visual.bossBarTweaks && c.visual.bossBarOwnColor && path.endsWith("_progress")) {
+         net.minecraft.class_2960 white = net.minecraft.class_2960.method_60656("boss_bar/white_progress");
+         ctx.method_52708(pipe, white, tw, th, u, v, x, y, w, h, 0xFF000000 | c.visual.bossBarColor);
+         return;
+      }
+      ctx.method_70846(pipe, sprite, tw, th, u, v, x, y, w, h);
+   }
 }

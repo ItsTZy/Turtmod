@@ -24,6 +24,28 @@ public final class Motion {
       return reduced() || (System.currentTimeMillis() / 500) % 2 == 0;
    }
 
+   // ---- Turtle Flat timings (the only place durations live; see .claude/skills/turtmod-designer) ----
+   /** Hover colour change. */
+   public static final int HOVER_MS = 100;
+   /** Panels / popovers / dropdowns opening (ease-out from the trigger side). */
+   public static final int OPEN_MS = 180;
+   /** Closing is quicker than opening. */
+   public static final int CLOSE_MS = 110;
+   /** Toasts sliding in. */
+   public static final int TOAST_MS = 220;
+
+   /** Ease-out (cubic) for 0..1 progress. */
+   public static float easeOut(float t) {
+      t = Math.max(0f, Math.min(1f, t));
+      float u = 1f - t;
+      return 1f - u * u * u;
+   }
+
+   /** Scale for something opening at progress 0..1: starts at 0.95, never from zero; 1 with Reduced Motion. */
+   public static float openScale(float t) {
+      return reduced() ? 1f : 0.95f + 0.05f * easeOut(t);
+   }
+
    /** A looping pulse 0..1 (constant 1 with Reduced Motion). */
    public static float pulse(float seconds) {
       if (reduced()) return 1f;

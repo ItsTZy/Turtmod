@@ -85,57 +85,57 @@ public class KeybindListenScreen extends class_437 {
       boolean hasConf = !this.conflicts.isEmpty();
       boolean shiftWarn = this.pending != null && (this.pending.mods() & TurtKeys.SHIFT) != 0;
 
-      float w = Math.max(260, Math.min(this.field_22789 - 24, Math.max(f.method_1727(action), f.method_1727(ask)) + 40));
+      float w = Math.max(260, Math.min(this.field_22789 - 24, Math.max(Paint.uiWidth(f, action), Paint.uiWidth(f, ask)) + 40));
       float h = 100 + (hasConf ? 12 : 0) + (shiftWarn ? 10 : 0);
       float x = (this.field_22789 - w) / 2f, y = (this.field_22790 - h) / 2f + (1f - this.open) * 6f;
       Paint.shadow(ctx, x, y, w, h, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, h, 10, TurtMenuScreen.PANEL);
 
-      Paint.text(ctx, f, Paint.fit(f, action, w - 24, 1f), x + w / 2f - Math.min(w - 24, f.method_1727(action)) / 2f, y + 12, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, ask, x + w / 2f - f.method_1727(ask) * 0.8f / 2f, y + 26, 0.8f, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, Paint.uiFit(f, action, w - 24, 1f), x + w / 2f - Math.min(w - 24, Paint.uiWidth(f, action)) / 2f, y + 12, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, ask, x + w / 2f - Paint.uiWidth(f, ask) * Paint.eff(0.8f) / 2f, y + 26, 0.8f, TurtMenuScreen.MUTED);
 
       // the key as a chip (pulses while waiting, solid once something is recorded)
       float pulse = this.pending == null ? 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 250.0) : 1f;
-      float cw = Math.max(48, f.method_1727(current) + 20);
+      float cw = Math.max(48, Paint.uiWidth(f, current) + 20);
       float cx = x + w / 2f - cw / 2f, cy = y + 40;
       int ring = hasConf ? 0xFFE0605A : TurtMenuScreen.ACCENT;
       com.turtmod.ui.kit.PixelBox.round(ctx, cx - 1, cy - 1, cw + 2, 20, 6, Paint.alpha(ring, 0.35f + 0.4f * pulse));
       com.turtmod.ui.kit.PixelBox.round(ctx, cx, cy, cw, 18, 5, TurtMenuScreen.SURFACE_2);
-      Paint.text(ctx, f, current, cx + cw / 2f - f.method_1727(current) / 2f, cy + 5, hasConf ? 0xFFFF8A80 : TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, current, cx + cw / 2f - Paint.uiWidth(f, current) / 2f, cy + 5, hasConf ? 0xFFFF8A80 : TurtMenuScreen.TEXT);
 
       float ly = cy + 24;
       if (hasConf) {
-         String c = Paint.fit(f, "Also used by: " + String.join(", ", this.conflicts), (w - 20) / 0.8f, 1f);
-         Paint.textScaled(ctx, f, c, x + w / 2f - f.method_1727(c) * 0.8f / 2f, ly, 0.8f, 0xFFFF8A80);
+         String c = Paint.uiFit(f, "Also used by: " + String.join(", ", this.conflicts), (w - 20) / Paint.eff(0.8f), 1f);
+         Paint.uiTextScaled(ctx, f, c, x + w / 2f - Paint.uiWidth(f, c) * Paint.eff(0.8f) / 2f, ly, 0.8f, 0xFFFF8A80);
          ly += 12;
       }
       if (shiftWarn) {
          String s = "Shift is also Sneak, Ctrl or Alt combos are safer";
-         Paint.textScaled(ctx, f, s, x + w / 2f - f.method_1727(s) * 0.75f / 2f, ly, 0.75f, 0xFFE7C35A);
+         Paint.uiTextScaled(ctx, f, s, x + w / 2f - Paint.uiWidth(f, s) * Paint.eff(0.75f) / 2f, ly, 0.75f, 0xFFE7C35A);
       }
 
       // buttons
       float by = y + h - 32;
       String[] labels = {"Save", hasConf ? "Save + unbind others" : null, "Unbind", "Cancel"};
       float total = 0;
-      for (String l : labels) if (l != null) total += f.method_1727(l) + 16 + 4;
+      for (String l : labels) if (l != null) total += Paint.uiWidth(f, l) + 16 + 4;
       float bx = x + w / 2f - (total - 4) / 2f;
       for (int i = 0; i < labels.length; i++) {
          this.btn[i] = null;
          if (labels[i] == null) continue;
-         float bw = f.method_1727(labels[i]) + 16;
+         float bw = Paint.uiWidth(f, labels[i]) + 16;
          boolean enabled = i >= 2 || this.pending != null;
          boolean hov = enabled && mx >= bx && mx < bx + bw && my >= by && my < by + 16;
          int fill = i == 0 && enabled ? TurtMenuScreen.ACCENT : (hov ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
          com.turtmod.ui.kit.PixelBox.round(ctx, bx, by, bw, 16, 5, fill);
          int tc = i == 0 && enabled ? TurtMenuScreen.ACCENT_INK : (enabled ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
-         Paint.text(ctx, f, labels[i], bx + 8, by + 4, tc);
+         Paint.uiText(ctx, f, labels[i], bx + 8, by + 4, tc);
          if (enabled) this.btn[i] = new float[]{bx, by, bw, 16};
          bx += bw + 4;
       }
 
       String hint = "Esc  cancel   ·   Backspace  unbind   ·   Enter  save";
-      Paint.textScaled(ctx, f, hint, x + w / 2f - f.method_1727(hint) * 0.7f / 2f, y + h - 11, 0.7f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, f, hint, x + w / 2f - Paint.uiWidth(f, hint) * Paint.eff(0.7f) / 2f, y + h - 11, 0.7f, TurtMenuScreen.FAINT);
    }
 
    @Override

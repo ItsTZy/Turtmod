@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(class_338.class)
 public abstract class ChatSearchMixin {
    @Shadow @Final private List<class_303.class_7590> field_2064;
-   @Unique private final List<class_303.class_7590> turtmod$backup = new ArrayList<>();
+   @Unique private List<class_303.class_7590> turtmod$backup;   // made on first use: some chat mods build the chat box without running our field setup
    @Unique private boolean turtmod$filtered;
 
    /** Chat lines never change, so their plain text is built once (search runs every frame while typing). */
@@ -54,6 +54,7 @@ public abstract class ChatSearchMixin {
          && class_310.method_1551().field_1755 instanceof class_408;
       this.turtmod$filtered = on;
       if (on) {
+         if (this.turtmod$backup == null) this.turtmod$backup = new ArrayList<>();
          this.turtmod$backup.clear();
          this.turtmod$backup.addAll(this.field_2064);
          this.field_2064.removeIf(line -> !ChatSearch.matches(turtmod$text(line)));
@@ -64,7 +65,7 @@ public abstract class ChatSearchMixin {
 
    @Inject(method = "method_1805", at = @At("RETURN"))
    private void turtmod$restoreAfterSearch(CallbackInfo ci) {
-      if (this.turtmod$filtered) {
+      if (this.turtmod$filtered && this.turtmod$backup != null) {
          this.field_2064.clear();
          this.field_2064.addAll(this.turtmod$backup);
          this.turtmod$backup.clear();

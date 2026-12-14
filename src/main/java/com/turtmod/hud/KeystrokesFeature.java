@@ -10,7 +10,11 @@ public final class KeystrokesFeature {
    private static final String CPS_BOTH_SAMPLE = "20 | 20";
    private static final int PANEL_PADDING = 3;
    private static final int KEY_SIZE = 16;
-   private static final int GAP = 2; // small gap between keys (was 0 = keys touched edge-to-edge)
+   /** Gap between keys (option "Gap Between Keys", default 2). */
+   private static int gap() {
+      com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      return c == null ? 2 : Math.max(0, Math.min(8, c.hud.keystrokesGap));
+   }
    private static final int KEY_HEIGHT = 16;
    private static int leftCps = 0;
    private static int rightCps = 0;
@@ -60,7 +64,7 @@ public final class KeystrokesFeature {
 
    private static int clusterHeight(TurtModConfig c) {
       int n = c.hud.keystrokesHud ? rows(c) : 0;
-      return n == 0 ? 0 : n * KEY_HEIGHT + (n - 1) * GAP;
+      return n == 0 ? 0 : n * KEY_HEIGHT + (n - 1) * gap();
    }
 
    private static net.minecraft.class_304 extraKey(net.minecraft.class_315 o, TurtModConfig c) {
@@ -121,8 +125,8 @@ public final class KeystrokesFeature {
          float scale = CustomThemeRenderer.getHudScale(config, config.hud.keystrokesHudScalePercent);
          PanelSize size = getPanelBaseSize(client, config);
          boolean transparentText = CustomThemeRenderer.isTransparentTextMode(config);
-         int clusterWidth = 3 * KEY_SIZE + 2 * GAP;
-         int mouseKeyWidth = (clusterWidth - GAP) / 2;
+         int clusterWidth = 3 * KEY_SIZE + 2 * gap();
+         int mouseKeyWidth = (clusterWidth - gap()) / 2;
          int clusterHeight = clusterHeight(config);
          context.method_51448().pushMatrix();
          context.method_51448().translate((float)x, (float)y);
@@ -138,15 +142,15 @@ public final class KeystrokesFeature {
          if (config.hud.keystrokesHud) {
             sampleKeys(client);
             net.minecraft.class_315 o = client.field_1690;
-            int step = KEY_SIZE + GAP;
-            int rowStep = KEY_HEIGHT + GAP;
+            int step = KEY_SIZE + gap();
+            int rowStep = KEY_HEIGHT + gap();
             int rowY = contentY;
             if (config.hud.keystrokesShowWasd) {
-               renderKey(context, client, config, label(o.field_1894, "W"), wPressed, contentX + step, rowY, KEY_SIZE);
+               renderKey(context, client, config, arrowOr(config, "▲", label(o.field_1894, "W")), wPressed, contentX + step, rowY, KEY_SIZE);
                rowY += rowStep;
-               renderKey(context, client, config, label(o.field_1913, "A"), aPressed, contentX, rowY, KEY_SIZE);
-               renderKey(context, client, config, label(o.field_1881, "S"), sPressed, contentX + step, rowY, KEY_SIZE);
-               renderKey(context, client, config, label(o.field_1849, "D"), dPressed, contentX + 2 * step, rowY, KEY_SIZE);
+               renderKey(context, client, config, arrowOr(config, "◀", label(o.field_1913, "A")), aPressed, contentX, rowY, KEY_SIZE);
+               renderKey(context, client, config, arrowOr(config, "▼", label(o.field_1881, "S")), sPressed, contentX + step, rowY, KEY_SIZE);
+               renderKey(context, client, config, arrowOr(config, "▶", label(o.field_1849, "D")), dPressed, contentX + 2 * step, rowY, KEY_SIZE);
                rowY += rowStep;
             }
             if (config.hud.keystrokesShowSpace) {
@@ -155,7 +159,7 @@ public final class KeystrokesFeature {
             }
             if (config.hud.keystrokesShowMouse) {
                renderKey(context, client, config, "LMB", leftMousePressed, contentX, rowY, mouseKeyWidth);
-               renderKey(context, client, config, "RMB", rightMousePressed, contentX + mouseKeyWidth + GAP, rowY, mouseKeyWidth);
+               renderKey(context, client, config, "RMB", rightMousePressed, contentX + mouseKeyWidth + gap(), rowY, mouseKeyWidth);
                rowY += rowStep;
             }
             if (bottomRow(config)) {
@@ -163,7 +167,7 @@ public final class KeystrokesFeature {
                net.minecraft.class_304 extra = extraKey(o, config);
                if (config.hud.keystrokesShowSneak && extra != null) {   // split the row
                   renderKey(context, client, config, label(o.field_1832, "Sneak"), o.field_1832.method_1434(), contentX, row5Y, mouseKeyWidth);
-                  renderKey(context, client, config, label(extra, "?"), extra.method_1434(), contentX + mouseKeyWidth + GAP, row5Y, mouseKeyWidth);
+                  renderKey(context, client, config, label(extra, "?"), extra.method_1434(), contentX + mouseKeyWidth + gap(), row5Y, mouseKeyWidth);
                } else if (extra != null) {
                   renderKey(context, client, config, label(extra, "?"), extra.method_1434(), contentX, row5Y, clusterWidth);
                } else {
@@ -207,6 +211,11 @@ public final class KeystrokesFeature {
          : CustomThemeRenderer.getKeyTextColor(config, pressed);
    }
 
+   /** "Arrows Instead Of Letters": movement keys show arrows (Lunar-style). */
+   private static String arrowOr(TurtModConfig config, String arrow, String letter) {
+      return config.hud.keystrokesArrows ? arrow : letter;
+   }
+
    private static void renderKey(class_332 context, class_310 client, TurtModConfig config, String label, boolean pressed, int x, int y, int width) {
       // Rounded key cells so each key matches the rounded look of every other HUD (was sharp tiled
       // rectangles). In clean/no-background mode idle keys draw nothing (just the letter); a pressed key
@@ -220,7 +229,7 @@ public final class KeystrokesFeature {
          }
          float dt = frameDt;
          String key = x + ":" + y;
-         float k = com.turtmod.ui.menu.Paint.approach(PRESS.getOrDefault(key, pressed ? 1f : 0f), pressed ? 1f : 0f, dt, pressed ? 40f : 12f);
+         float k = com.turtmod.ui.menu.Paint.approach(PRESS.getOrDefault(key, pressed ? 1f : 0f), pressed ? 1f : 0f, dt, pressed ? 40f : 1000f / Math.max(10, config.hud.keystrokesFadeMs));
          PRESS.put(key, k);
          fill = com.turtmod.ui.menu.Paint.mix(keyFill(config, false), keyFill(config, true), k);
          textColor = com.turtmod.ui.menu.Paint.mix(keyText(config, false), keyText(config, true), k);
@@ -250,7 +259,7 @@ public final class KeystrokesFeature {
    }
 
    private static PanelSize getPanelBaseSize(class_310 client, TurtModConfig config) {
-      int clusterWidth = 3 * KEY_SIZE + 2 * GAP;
+      int clusterWidth = 3 * KEY_SIZE + 2 * gap();
       int clusterHeight = clusterHeight(config);
       String cpsText = buildCpsSampleText(config);
       if (client != null && client.field_1772 != null) {
@@ -269,7 +278,7 @@ public final class KeystrokesFeature {
       if (config.hud.cpsShowBoth) {
          return leftCps + " | " + rightCps;
       } else {
-         return config.hud.cpsShowRightClick ? String.valueOf(rightCps) : String.valueOf(leftCps);
+         return config.hud.cpsShowRightClick ? CustomThemeRenderer.num(rightCps) : CustomThemeRenderer.num(leftCps);
       }
    }
 

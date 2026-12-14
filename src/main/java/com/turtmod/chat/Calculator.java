@@ -54,6 +54,7 @@ public final class Calculator {
       root.then(word("items", Calculator::items));
       root.then(word("random", Calculator::random));
       root.then(word("custom", Calculator::custom));
+      root.then(word("history", Calculator::history));
       root.then(ClientCommandManager.argument("maths", StringArgumentType.greedyString()).executes(ctx -> {
          run(() -> eval(StringArgumentType.getString(ctx, "maths")));
          return 1;
@@ -83,9 +84,26 @@ public final class Calculator {
 
    // ---------------------------------------------------------------- commands
 
+   /** Last answer ("ans" in the next sum) and the last 10 sums (/calc history). */
+   private static double ans = 0;
+   private static final java.util.ArrayDeque<String> HISTORY = new java.util.ArrayDeque<>();
+
    private static void eval(String expr) {
-      double v = evaluate(expr);
+      String e = expr.replaceAll("(?i)\\bans\\b", "(" + java.math.BigDecimal.valueOf(ans).toPlainString() + ")");
+      double v = evaluate(e);
+      ans = v;
+      HISTORY.addFirst(expr.trim() + " = " + fmt(v));
+      while (HISTORY.size() > 10) HISTORY.removeLast();
       say(class_2561.method_43470(expr.trim() + " = ").method_27692(class_124.field_1080).method_10852(result(v)));
+   }
+
+   private static void history(String args) {
+      if (HISTORY.isEmpty()) {
+         say(class_2561.method_43470("No sums yet.").method_27692(class_124.field_1080));
+         return;
+      }
+      say(class_2561.method_43470("Last sums (click one to copy):").method_27692(class_124.field_1080));
+      for (String h : HISTORY) say(copyable(h));
    }
 
    private static void portal(String args, boolean toNether) {
@@ -146,6 +164,7 @@ public final class Calculator {
          "Units: stack sb dub (64 / 1728 / 3456), stack16 sb16 dub16, min hour, x y z, health",
          "/calc nether [x z]  ·  /calc overworld [x z]  ·  /calc dist x y z  ·  /calc dist2d x z",
          "/calc items <n>  ·  /calc random <max> | <min> <max>",
+         "ans = your last answer (/calc ans*2)  ·  /calc history = last 10 sums",
          "/calc custom add <name> <maths with [a] [b]>  ·  then  /calc name(1, 2)  ·  custom list | remove <name>",
          "Click a green result to copy it."};
       for (String l : lines) say(class_2561.method_43470(l).method_27692(class_124.field_1080));

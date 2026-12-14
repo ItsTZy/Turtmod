@@ -35,7 +35,7 @@ import org.joml.Vector3f;
  * Skin presets in the TurtMod menu style: presets as rows on the left, the selected preset's live 3D
  * preview and every setting on the right (name, model, skin source, cape), plus Apply to your account.
  */
-public class SkinsScreen extends class_437 {
+public class SkinsScreen extends com.turtmod.ui.kit.ScaledScreen {
    private enum Field { NONE, SEARCH, NAME, IGN }
 
    private final class_437 parent;
@@ -234,7 +234,7 @@ public class SkinsScreen extends class_437 {
    // ------------------------------------------------------------------ render
 
    @Override
-   public void method_25394(class_332 ctx, int mx, int my, float delta) {
+   protected void renderScaled(class_332 ctx, int mx, int my, float delta) {
       com.turtmod.ui.shell.ShellTheme.refresh();   // follow the kit theme (and its fade)
       long now = System.nanoTime();
       float dt = Math.min((now - this.lastNs) / 1e9f, 0.1f);
@@ -249,8 +249,8 @@ public class SkinsScreen extends class_437 {
 
       int sw = this.field_22789, sh = this.field_22790;
       com.turtmod.ui.kit.Tokens t = com.turtmod.ui.kit.Tokens.cur();
-      this.pw = Math.min(sw - 8, 640);
-      this.ph = Math.min(sh - 8, 380);
+      this.pw = com.turtmod.ui.kit.PanelSize.w(sw);
+      this.ph = com.turtmod.ui.kit.PanelSize.h(sh);
       this.px = (sw - this.pw) / 2f;
       this.py = (sh - this.ph) / 2f + (1f - this.open) * 6f;
       com.turtmod.ui.kit.PixelBox.box(ctx, px, py, pw, ph, TurtMenuScreen.PANEL, TurtMenuScreen.LINE);
@@ -275,14 +275,14 @@ public class SkinsScreen extends class_437 {
    private void drawList(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
       class_327 f = this.field_22793;
       com.turtmod.ui.kit.Kit.drawHeading(ctx, f, "Skins", x + 10, y + 7, 1, TurtMenuScreen.MUTED);
-      Paint.textScaled(ctx, f, String.valueOf(this.presets.size()), x + 12 + com.turtmod.ui.kit.Kit.headingWidth(f, "Skins", 1f), y + 7.5f, 0.75f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, f, String.valueOf(this.presets.size()), x + 12 + com.turtmod.ui.kit.Kit.headingWidth(f, "Skins", 1f), y + 7.5f, 0.75f, TurtMenuScreen.FAINT);
       String so = this.recentFirst ? "Recent" : "Starred";
-      float soW = f.method_1727(so) * 0.75f + 12;
-      com.turtmod.ui.kit.TurtButton.chip(ctx, f, x + w - 8 - (f.method_1727("Folder") + 12) - 4 - soW, y + 4, soW, 14, so, this.recentFirst, mx, my, 0.75f);
-      this.hits.add(new Hit("sort", x + w - 8 - (f.method_1727("Folder") + 12) - 4 - soW, y + 4, soW, 14, null));
-      if (mx >= x + w - 8 - (f.method_1727("Folder") + 12) - 4 - soW && mx < x + w - 8 - (f.method_1727("Folder") + 12) - 4 && my >= y + 4 && my < y + 18)
+      float soW = Paint.uiWidth(f, so) * Paint.eff(0.75f) + 12;
+      com.turtmod.ui.kit.TurtButton.chip(ctx, f, x + w - 8 - (Paint.uiWidth(f, "Folder") + 12) - 4 - soW, y + 4, soW, 14, so, this.recentFirst, mx, my, 0.75f);
+      this.hits.add(new Hit("sort", x + w - 8 - (Paint.uiWidth(f, "Folder") + 12) - 4 - soW, y + 4, soW, 14, null));
+      if (mx >= x + w - 8 - (Paint.uiWidth(f, "Folder") + 12) - 4 - soW && mx < x + w - 8 - (Paint.uiWidth(f, "Folder") + 12) - 4 && my >= y + 4 && my < y + 18)
          this.say0(this.recentFirst ? "Sorted by last used (your skin history). Click: starred first" : "Starred first. Click: last used first (history)");
-      float fbW = f.method_1727("Folder") + 12;
+      float fbW = Paint.uiWidth(f, "Folder") + 12;
       this.button(ctx, mx, my, x + w - 8 - fbW, y + 3, "Folder", "folder", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
       float gy = y + 22, gh = h - 22;
       ctx.method_44379((int) x, (int) gy, (int) (x + w), (int) (y + h));
@@ -297,7 +297,7 @@ public class SkinsScreen extends class_437 {
          if (k == order.size()) {   // add card
             com.turtmod.ui.kit.PixelBox.box(ctx, cx0, cy, cw, rh - 4, hov ? TurtMenuScreen.SURFACE_2 : 0, hov ? TurtMenuScreen.ACCENT : TurtMenuScreen.LINE);
             com.turtmod.ui.shell.ShellIcons.draw(ctx, com.turtmod.ui.shell.ShellIcons.PLUS, cx0 + 10, cy + (rh - 4) / 2f - 5, 10, hov ? TurtMenuScreen.ACCENT : TurtMenuScreen.MUTED);
-            Paint.text(ctx, f, "New skin", cx0 + 28, cy + (rh - 4) / 2f - 4, hov ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+            Paint.uiText(ctx, f, "New skin", cx0 + 28, cy + (rh - 4) / 2f - 4, hov ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
             if (vis) this.hits.add(new Hit("new", cx0, Math.max(cy, gy), cw, rh - 4, null));
             cy += rh;
             break;
@@ -313,10 +313,11 @@ public class SkinsScreen extends class_437 {
             this.drawBust(ctx, tex, p.slim, cx0 + 3, cy + 2, bw - 3, rh - 8);   // inside the border
          }
          float tx = cx0 + bw + 6;
-         Paint.text(ctx, f, Paint.fit(f, p.name == null ? "Skin" : p.name, cw - bw - 24, 1f), tx, cy + 5, on ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, Paint.uiFit(f, p.name == null ? "Skin" : p.name, cw - bw - 24, 1f), tx, cy + 5, on ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
          String sub = (p.slim ? "Slim" : "Wide") + " · " + (p.capeName != null ? p.capeName : "no cape") + (p.skinFile == null ? " · no skin" : "");
-         Paint.textScaled(ctx, f, Paint.fit(f, sub, (cw - bw - 24) / 0.72f, 1f), tx, cy + 17, 0.72f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, sub, (cw - bw - 24) / Paint.eff(0.72f), 1f), tx, cy + 17, 0.72f, TurtMenuScreen.FAINT);
          if (vis) this.hits.add(new Hit("row", cx0, Math.max(cy, gy), cw, rh - 4, p));
+         if (hov && vis && tex != null) com.turtmod.ui.pet.TurtPet.INSTANCE.tryOn(tex, p.slim);   // the pet tries it on
          if (p.favourite || hov) {
             float sx = cx0 + cw - 13, sy = cy + 4;
             boolean sh2 = hov && mx >= sx - 1 && my < sy + 11;
@@ -342,14 +343,14 @@ public class SkinsScreen extends class_437 {
       com.turtmod.ui.kit.PixelBox.shape(ctx, x, y, w - 1, h - 1, 0, Paint.alpha(t.well, 0.55f));
       Paint.rect(ctx, x, y, 1, h, TurtMenuScreen.LINE);
       // top: copy any player's skin
-      float getW = f.method_1727("Get") + 14, fw = Math.min(220, w - 40 - getW);
+      float getW = Paint.uiWidth(f, "Get") + 14, fw = Math.min(220, w - 40 - getW);
       float fx = x + (w - fw - getW - 4) / 2f;
       this.field(ctx, fx, y + 8, fw, 15, this.ign, "Copy a player's skin: type a name", Field.IGN, "f:ign");
       this.button(ctx, mx, my, fx + fw + 4, y + 8, "Get", "fetch", TurtMenuScreen.SURFACE_2, TurtMenuScreen.TEXT);
       SkinPreset p = this.sel;
       if (p == null) {
          String msg = this.presets.isEmpty() ? "Make your first skin: click New skin" : "Pick a skin on the left";
-         Paint.text(ctx, f, msg, x + w / 2f - f.method_1727(msg) / 2f, y + h / 2f - 4, TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, msg, x + w / 2f - Paint.uiWidth(f, msg) / 2f, y + h / 2f - 4, TurtMenuScreen.MUTED);
          this.status(ctx, f, x, y + h - 14, w);
          return;
       }
@@ -363,10 +364,10 @@ public class SkinsScreen extends class_437 {
          this.field(ctx, mcx - 60, stageTop - 16, 120, 14, p.name == null ? "" : p.name, "Skin name", Field.NAME, "f:name");
       } else {
          String nm = p.name == null ? "Skin" : p.name;
-         float nw = f.method_1727(nm) + 10;
+         float nw = Paint.uiWidth(f, nm) + 10;
          boolean nh = mx >= mcx - nw / 2f && mx < mcx + nw / 2f && my >= stageTop - 16 && my < stageTop - 2;
          com.turtmod.ui.kit.PixelBox.box(ctx, mcx - nw / 2f, stageTop - 16, nw, 14, Paint.alpha(0xFF000000, 0.35f), nh ? TurtMenuScreen.ACCENT : 0);
-         Paint.text(ctx, f, nm, mcx - f.method_1727(nm) / 2f, stageTop - 13, TurtMenuScreen.TEXT);
+         Paint.uiText(ctx, f, nm, mcx - Paint.uiWidth(f, nm) / 2f, stageTop - 13, TurtMenuScreen.TEXT);
          this.hits.add(new Hit("f:name", mcx - nw / 2f, stageTop - 16, nw, 14, null));
          if (nh) this.say0("Click to rename");
       }
@@ -384,7 +385,7 @@ public class SkinsScreen extends class_437 {
       } else {
          com.turtmod.ui.kit.PixelBox.scute(ctx, mcx - 14, feet - scale - 14, 28, Paint.mix(t.well, TurtMenuScreen.ACCENT, 0.2f));
          String m = "No skin yet: get one by name or drop a PNG";
-         Paint.textScaled(ctx, f, m, mcx - f.method_1727(m) * 0.375f, feet - scale + 22, 0.75f, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, m, mcx - Paint.uiWidth(f, m) * Paint.eff(0.375f), feet - scale + 22, 0.75f, TurtMenuScreen.MUTED);
       }
       this.hits.add(new Hit("stage", mcx - scale * 1.4f, stageTop, scale * 2.8f, feet - stageTop + 6, null));
       // tools either side of the model
@@ -440,13 +441,13 @@ public class SkinsScreen extends class_437 {
             if (i == 0) this.capeTile(ctx, mx, my, tx, ty, tw, th, null, p.capeId == null);
             else { CapeService.Cape c = this.capes.get(i - 1); this.capeTile(ctx, mx, my, tx, ty, tw, th, c, c.id.equals(p.capeId)); }
          }
-         if (this.capesLoading) Paint.textScaled(ctx, f, "Loading your capes...", sx + tw + 14, sy + 6 + th / 2f - 3, 0.72f, TurtMenuScreen.FAINT);
+         if (this.capesLoading) Paint.uiTextScaled(ctx, f, "Loading your capes...", sx + tw + 14, sy + 6 + th / 2f - 3, 0.72f, TurtMenuScreen.FAINT);
          else {   // how many Mojang sent back, so a missing cape is easy to tell apart from a drawing problem
             String cnt = this.capes.size() + (this.capes.size() == 1 ? " cape" : " capes") + " from Mojang  ·  ";
-            float cw = f.method_1727(cnt) * 0.6f, rw = f.method_1727("Refresh") * 0.6f, clx = sx + stripW / 2f - (cw + rw) / 2f, cly = sy - 9;
+            float cw = Paint.uiWidth(f, cnt) * Paint.eff(0.6f), rw = Paint.uiWidth(f, "Refresh") * Paint.eff(0.6f), clx = sx + stripW / 2f - (cw + rw) / 2f, cly = sy - 9;
             boolean rh = mx >= clx + cw && mx < clx + cw + rw && my >= cly - 2 && my < cly + 7;
-            Paint.textScaled(ctx, f, cnt, clx, cly, 0.6f, TurtMenuScreen.FAINT);
-            Paint.textScaled(ctx, f, "Refresh", clx + cw, cly, 0.6f, rh ? TurtMenuScreen.TEXT : TurtMenuScreen.ACCENT);
+            Paint.uiTextScaled(ctx, f, cnt, clx, cly, 0.6f, TurtMenuScreen.FAINT);
+            Paint.uiTextScaled(ctx, f, "Refresh", clx + cw, cly, 0.6f, rh ? TurtMenuScreen.TEXT : TurtMenuScreen.ACCENT);
             this.hits.add(new Hit("capesRefresh", clx + cw, cly - 2, rw, 9, null));
          }
       }
@@ -454,7 +455,7 @@ public class SkinsScreen extends class_437 {
       String cur = com.turtmod.TurtModClient.getConfig().hud.localSkinFile;
       boolean wornLocal = cur != null && cur.equals(p.skinFile);
       String lt = wornLocal ? "Stop" : "Only me";
-      float lw = f.method_1727(lt) + 18, gap = 4;
+      float lw = Paint.uiWidth(f, lt) + 18, gap = 4;
       float ax = mcx - (applyW + gap + lw) / 2f;
       com.turtmod.ui.kit.TurtButton.draw(ctx, f, "apply", ax, applyY, applyW, applyH, "Apply to my account", com.turtmod.ui.kit.TurtButton.Variant.PRIMARY,
          com.turtmod.ui.kit.Kit.state(mx, my, ax, applyY, applyW, applyH, true));
@@ -478,8 +479,8 @@ public class SkinsScreen extends class_437 {
       boolean showStatus = this.status != null && System.currentTimeMillis() - this.statusAt < 4000;
       String s = showStatus ? this.status : this.hint != null ? this.hint : "Other players see a new skin after you rejoin";
       this.hint = null;
-      s = Paint.fit(f, s, (w - 16) / 0.75f, 1f);
-      Paint.textScaled(ctx, f, s, x + w / 2f - f.method_1727(s) * 0.375f, y, 0.75f, showStatus ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
+      s = Paint.uiFit(f, s, (w - 16) / Paint.eff(0.75f), 1f);
+      Paint.uiTextScaled(ctx, f, s, x + w / 2f - Paint.uiWidth(f, s) * Paint.eff(0.375f), y, 0.75f, showStatus ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
    }
 
    /** A square tool button beside the model: an icon (or short text), its name as the hint while hovered. */
@@ -490,7 +491,7 @@ public class SkinsScreen extends class_437 {
       float faceY = com.turtmod.ui.kit.PixelBox.pressable(ctx, x, y, s, s, on ? t.accent : t.raised, on ? 0 : t.line, st);
       int ink = on ? t.accentInk : st.hover() ? t.text : t.muted;
       if (icon.length > 0) com.turtmod.ui.shell.ShellIcons.draw(ctx, icon[0], x + (s - 10) / 2f, faceY + (s - 2 - 10) / 2f, 10, ink);
-      else Paint.textScaled(ctx, f, text, x + s / 2f - f.method_1727(text) * 0.3f, faceY + (s - 2) / 2f - 2.5f, 0.6f, ink);
+      else Paint.uiTextScaled(ctx, f, text, x + s / 2f - Paint.uiWidth(f, text) * Paint.eff(0.3f), faceY + (s - 2) / 2f - 2.5f, 0.6f, ink);
       if (st.hover()) this.say0(tip);
       this.hits.add(new Hit(kind, x, y, s, s, null));
    }
@@ -501,7 +502,7 @@ public class SkinsScreen extends class_437 {
       com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, h, 5, focused ? Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.16f) : TurtMenuScreen.SURFACE);
       if (focused) com.turtmod.ui.kit.PixelBox.round(ctx, x, y + h - 1, w, 1, 0, TurtMenuScreen.ACCENT);
       String shown = value.isEmpty() && !focused ? placeholder : value + (focused && (this.time % 1f) < 0.5f ? "_" : "");
-      Paint.text(ctx, f, Paint.fit(f, shown, w - 12, 1f), x + 6, y + (h - 8) / 2f, value.isEmpty() && !focused ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, shown, w - 12, 1f), x + 6, y + (h - 8) / 2f, value.isEmpty() && !focused ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
       this.hits.add(new Hit(kind, x, y, w, h, null));
    }
 
@@ -532,15 +533,15 @@ public class SkinsScreen extends class_437 {
          com.turtmod.ui.shell.ShellIcons.draw(ctx, com.turtmod.ui.shell.ShellIcons.CLOSE, (px + pw / 2f - 2.5f) - 1, (py + ph / 2f - 3) - 0.5f, 7, TurtMenuScreen.FAINT);
       }
       String label = cape == null ? "None" : cape.alias != null ? cape.alias : "Cape";
-      label = Paint.fit(f, label, (w - 2) / 0.55f, 1f);
-      Paint.textScaled(ctx, f, label, x + w / 2f - f.method_1727(label) * 0.275f, y + h - 9, 0.55f, on ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+      label = Paint.uiFit(f, label, (w - 2) / Paint.eff(0.55f), 1f);
+      Paint.uiTextScaled(ctx, f, label, x + w / 2f - Paint.uiWidth(f, label) * Paint.eff(0.275f), y + h - 9, 0.55f, on ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
       this.hits.add(new Hit("cape", x, y, w, h, cape == null ? "" : cape));
       return x + w + 5;
    }
 
    private float chip(class_332 ctx, int mx, int my, float x, float y, String label, boolean on, CapeService.Cape cape, float maxX) {
       class_327 f = this.field_22793;
-      float w = f.method_1727(label) + 12;
+      float w = Paint.uiWidth(f, label) + 12;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 13;
       com.turtmod.ui.kit.TurtButton.chip(ctx, f, x, y, w, 13, label, on, mx, my, 1f);
       this.hits.add(new Hit("cape", x, y, w, 13, cape == null ? "" : cape));
@@ -548,7 +549,7 @@ public class SkinsScreen extends class_437 {
    }
 
    private void button(class_332 ctx, int mx, int my, float x, float y, String label, String kind, int fill, int text) {
-      float w = this.field_22793.method_1727(label) + 14;
+      float w = Paint.uiWidth(this.field_22793, label) + 14;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 15;
       com.turtmod.ui.kit.TurtButton.legacy(ctx, this.field_22793, x, y, w, 15, label, fill, mx, my, 1f);
       this.hits.add(new Hit(kind, x, y, w, 15, null));
@@ -582,7 +583,7 @@ public class SkinsScreen extends class_437 {
       st.field_53446 = 200f;
       // 1.2 model units tall: top of the hat (~2.0) down to the waist (~0.85), centred on the neck
       float scale = h / 1.2f;
-      ctx.method_70856(st, scale, new Vector3f(0F, 1.45F, 0F), new Quaternionf().rotateZ((float) Math.PI), null,
+      com.turtmod.ui.menu.Paint.entity(ctx, st, scale, new Vector3f(0F, 1.45F, 0F), new Quaternionf().rotateZ((float) Math.PI), null,
          Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + h));
    }
 
@@ -634,14 +635,14 @@ public class SkinsScreen extends class_437 {
          rot.mul(tilt);
          orbit = new Quaternionf(tilt).conjugate();
       }
-      ctx.method_70856(st, scale, new Vector3f(0F, 1.0625F, 0F), rot, orbit,
+      com.turtmod.ui.menu.Paint.entity(ctx, st, scale, new Vector3f(0F, 1.0625F, 0F), rot, orbit,
          Math.round(cx - scale * 1.4f), Math.round(feetY - 2.05f * scale), Math.round(cx + scale * 1.4f), Math.round(feetY));
    }
 
    // ------------------------------------------------------------------ input
 
    @Override
-   public boolean method_25402(class_11909 click, boolean doubled) {
+   protected boolean clickScaled(class_11909 click, boolean doubled) {
       double mx = click.comp_4798(), my = click.comp_4799();
       Field before = this.focus;
       this.focus = Field.NONE;
@@ -718,27 +719,27 @@ public class SkinsScreen extends class_437 {
          return true;
       }
       if (before == Field.NAME) this.save();
-      return super.method_25402(click, doubled);
+      return super.clickScaled(click, doubled);
    }
 
    @Override
-   public boolean method_25403(class_11909 click, double dx, double dy) {
+   protected boolean dragScaled(class_11909 click, double dx, double dy) {
       if (this.dragModel) {
          this.yaw += (float) dx * 2.2f;
          this.pitch = (float) Math.max(-0.6, Math.min(0.6, this.pitch + dy * 0.012));
          return true;
       }
-      return super.method_25403(click, dx, dy);
+      return super.dragScaled(click, dx, dy);
    }
 
    @Override
-   public boolean method_25406(class_11909 click) {
+   protected boolean releaseScaled(class_11909 click) {
       this.dragModel = false;
-      return super.method_25406(click);
+      return super.releaseScaled(click);
    }
 
    @Override
-   public boolean method_25401(double mx, double my, double h, double v) {
+   protected boolean scrollScaled(double mx, double my, double h, double v) {
       for (Hit hit : this.hits) {
          if (hit.kind().equals("paneArea") && hit.in(mx, my)) {
             this.paneTarget = (float) Math.max(0, Math.min(this.paneMax, this.paneTarget - v * 28));

@@ -89,11 +89,24 @@ public final class FreeLookFeature {
             yaw += (float)(cursorDeltaX * (double)0.15F * (double)scale);
             pitch += (float)(cursorDeltaY * (double)0.15F * (double)scale) * (config.visual.freelookInvertY ? -1F : 1F);
             pitch = class_3532.method_15363(pitch, -90.0F, 90.0F);
+            int lim = config.visual.freelookYawLimit;   // "Head Turn Limit": how far left/right of where you face (0 = no limit)
+            if (lim > 0 && client.field_1724 != null) {
+               float base = client.field_1724.method_36454();
+               float d = class_3532.method_15393(yaw - base);
+               yaw = base + class_3532.method_15363(d, -lim, lim);
+            }
             return true;
          } else {
             return false;
          }
       }
+   }
+
+   /** Dev only: turn the freelook camera (preview clips). */
+   public static void devTurn(float dYaw, float pitchTo) {
+      if (!active) return;
+      yaw += dYaw;
+      pitch = pitchTo;
    }
 
    public static boolean isActive() {

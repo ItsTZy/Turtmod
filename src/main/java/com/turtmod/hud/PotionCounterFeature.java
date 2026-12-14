@@ -67,10 +67,11 @@ public final class PotionCounterFeature {
       return mc.field_1755 instanceof HudEditorScreen;
    }
 
-   /** Rows to draw: the real ones, or a sample while moving it in the HUD editor with none in your inventory. */
+   /** Rows to draw: your real potions; in the HUD editor with none in your inventory, one sample row. The editor
+    *  box is always exactly what is drawn. */
    private static List<Row> rows(class_310 mc, TurtModConfig cfg) {
       if (!ROWS.isEmpty() || !editing(mc)) return ROWS;
-      return sample(cfg);
+      return sample(cfg).subList(0, 1);
    }
 
    private static List<Row> sample(TurtModConfig cfg) {
@@ -102,7 +103,7 @@ public final class PotionCounterFeature {
    }
 
    private static int fullRows(class_310 mc, TurtModConfig cfg) {
-      return Math.max(3, rows(mc, cfg).size());   // the editor box fits at least the 3-row sample
+      return Math.max(1, rows(mc, cfg).size());
    }
 
    public static int getScaledWidth(class_310 mc, TurtModConfig cfg) {
@@ -153,7 +154,7 @@ public final class PotionCounterFeature {
       }
       int y = PAD;
       for (Row r : rows) {
-         String c = String.valueOf(r.count());
+         String c = CustomThemeRenderer.num(r.count());
          int tw = CustomThemeRenderer.textWidth(f, c, cfg);
          int col = r.count() <= cfg.hud.itemCounterLowAt ? 0xFFFFD54A : CustomThemeRenderer.getTextColor(cfg);
          // right half of the screen: icon on the right edge, number to its left (mirrors the left layout)

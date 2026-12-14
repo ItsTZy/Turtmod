@@ -16,7 +16,7 @@ import org.lwjgl.glfw.GLFW;
  * vanilla key, red = more than one thing on it). Hover a key to see what's on it. Letter labels follow your keyboard
  * layout (glfwGetKeyName), so QWERTZ / AZERTY show their own letters.
  */
-public class KeyboardMapScreen extends class_437 {
+public class KeyboardMapScreen extends com.turtmod.ui.kit.ScaledScreen {
    private final class_437 parent;
    private TurtKeys.ComboIndex index = new TurtKeys.ComboIndex();
    /** Clicked key (glfw code) or -1; the search box filters actions (and dims keys not used by them). */
@@ -58,17 +58,17 @@ public class KeyboardMapScreen extends class_437 {
    }
 
    private void layout() {
-      int sw = this.field_22789, sh = this.field_22790;
+      int sw = this.sw(), sh = this.sh();   // menu px (own UI scale)
       float units = 0;   // the widest row decides the key unit, so no row runs past the panel
       for (int[][] row : ROWS) {
          float sum = 0;
          for (int[] k : row) sum += k[1];
          units = Math.max(units, sum);
       }
-      this.pw = Math.min(sw - 16, 520);
+      this.pw = com.turtmod.ui.kit.PanelSize.w(sw);
+      this.ph = com.turtmod.ui.kit.PanelSize.h(sh);
       this.u = (this.pw - 24) / units;
-      this.keyH = Math.max(12, this.u * 4 - 2);
-      this.ph = Math.min(sh - 8, 44 + ROWS.length * (this.keyH + 3) + 118);
+      this.keyH = Math.max(12, Math.min(this.u * 4 - 2, (this.ph - 44 - 118) / ROWS.length - 3));
       this.px = (sw - this.pw) / 2f;
       this.py = Math.max(4, (sh - this.ph) / 2f);
    }
@@ -122,7 +122,7 @@ public class KeyboardMapScreen extends class_437 {
    }
 
    @Override
-   public void method_25394(class_332 ctx, int mx, int my, float delta) {
+   protected void renderScaled(class_332 ctx, int mx, int my, float delta) {
       com.turtmod.ui.shell.ShellTheme.refresh();   // kit theme colours
       class_327 f = this.field_22793;
       this.layout();
@@ -134,13 +134,13 @@ public class KeyboardMapScreen extends class_437 {
       for (TurtKeys.Entry e : found) if (e.get().bound() && !e.get().mouse()) used.add(e.get().code());
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
-      Paint.text(ctx, f, "Keyboard", px + 12, py + 11, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, "Esc to go back", px + pw - 12 - f.method_1727("Esc to go back") * 0.7f, py + 12, 0.7f, TurtMenuScreen.FAINT);
+      Paint.uiText(ctx, f, "Keyboard", px + 12, py + 11, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, "Esc to go back", px + pw - 12 - Paint.uiWidth(f, "Esc to go back") * Paint.eff(0.7f), py + 12, 0.7f, TurtMenuScreen.FAINT);
       float lx = px + 12, ly = py + 26;   // legend
       for (Object[] lg : new Object[][]{{TurtMenuScreen.ACCENT, "TurtMod"}, {0xFF4F9DFF, "Vanilla"}, {0xFFE5574D, "More than one"}}) {
          com.turtmod.ui.kit.PixelBox.round(ctx, lx, ly + 1, 7, 7, 2, (Integer) lg[0]);
-         Paint.textScaled(ctx, f, (String) lg[1], lx + 10, ly + 1.5f, 0.7f, TurtMenuScreen.MUTED);
-         lx += 10 + f.method_1727((String) lg[1]) * 0.7f + 12;
+         Paint.uiTextScaled(ctx, f, (String) lg[1], lx + 10, ly + 1.5f, 0.7f, TurtMenuScreen.MUTED);
+         lx += 10 + Paint.uiWidth(f, (String) lg[1]) * Paint.eff(0.7f) + 12;
       }
       List<Object[]> hover = null;
       String hoverKey = null;
@@ -162,9 +162,9 @@ public class KeyboardMapScreen extends class_437 {
                float fy = com.turtmod.ui.kit.PixelBox.pressable(ctx, x, y, w, keyH, fill, fill == TurtMenuScreen.SURFACE ? TurtMenuScreen.LINE : 0, kst);
                this.keyHits.add(new float[]{x, y, w, keyH, k[0]});
                String lab = label(k[0]);
-               float k2 = Math.min(0.8f, (w - 4) / Math.max(1, f.method_1727(lab)));
+               float k2 = Math.min(0.8f, (w - 4) / Math.max(1, Paint.uiWidth(f, lab)));
                int tc = on.isEmpty() ? TurtMenuScreen.MUTED : (fill == TurtMenuScreen.ACCENT ? TurtMenuScreen.ACCENT_INK : 0xFFFFFFFF);
-               Paint.textScaled(ctx, f, lab, x + w / 2f - f.method_1727(lab) * k2 / 2f, fy + (keyH - 2) / 2f - 3.5f * k2, k2, tc);
+               Paint.uiTextScaled(ctx, f, lab, x + w / 2f - Paint.uiWidth(f, lab) * k2 / 2f, fy + (keyH - 2) / 2f - 3.5f * k2, k2, tc);
                if (hov) { hover = on; hoverKey = lab; }
             }
             x += k[1] * u;
@@ -181,16 +181,16 @@ public class KeyboardMapScreen extends class_437 {
       this.xEntries.clear();
       float iy = top + 7;
       if (this.selKey >= 0) {
-         Paint.text(ctx, f, "Key " + this.selLabel, lx0 + 8, iy, TurtMenuScreen.TEXT);
+         Paint.uiText(ctx, f, "Key " + this.selLabel, lx0 + 8, iy, TurtMenuScreen.TEXT);
          iy += 13;
          java.util.List<Object[]> on = this.index.onKey(this.selKey);
-         if (on.isEmpty()) Paint.textScaled(ctx, f, "Nothing on this key. Pick an action on the right.", lx0 + 8, iy, 0.75f, TurtMenuScreen.FAINT);
+         if (on.isEmpty()) Paint.uiTextScaled(ctx, f, "Nothing on this key. Pick an action on the right.", lx0 + 8, iy, 0.75f, TurtMenuScreen.FAINT);
          for (TurtKeys.Entry e : TurtKeys.everything()) {
             if (iy > bot - 12) break;
             TurtKeys.Combo c = e.get();
             if (!c.bound() || c.mouse() || c.code() != this.selKey) continue;
-            String t = Paint.fit(f, (c.mods() != 0 ? c.label() + "  " : "") + e.name(), (half - 30) / 0.8f, 1f);
-            Paint.textScaled(ctx, f, t, lx0 + 8, iy + 1, 0.8f, TurtMenuScreen.TEXT);
+            String t = Paint.uiFit(f, (c.mods() != 0 ? c.label() + "  " : "") + e.name(), (half - 30) / 0.8f, 1f);
+            Paint.uiTextScaled(ctx, f, t, lx0 + 8, iy + 1, 0.8f, TurtMenuScreen.TEXT);
             float xx = lx0 + half - 18;
             boolean xh = mx >= xx && mx < xx + 12 && my >= iy - 1 && my < iy + 10;
             com.turtmod.ui.kit.PixelBox.round(ctx, xx, iy - 1, 12, 11, 3, xh ? TurtMenuScreen.DANGER : TurtMenuScreen.SURFACE_2);
@@ -200,17 +200,17 @@ public class KeyboardMapScreen extends class_437 {
             iy += 12;
          }
       } else if (hover != null) {
-         Paint.text(ctx, f, "Key " + hoverKey, lx0 + 8, iy, TurtMenuScreen.TEXT);
+         Paint.uiText(ctx, f, "Key " + hoverKey, lx0 + 8, iy, TurtMenuScreen.TEXT);
          iy += 13;
-         if (hover.isEmpty()) Paint.textScaled(ctx, f, "Free", lx0 + 8, iy, 0.8f, TurtMenuScreen.MUTED);
+         if (hover.isEmpty()) Paint.uiTextScaled(ctx, f, "Free", lx0 + 8, iy, 0.8f, TurtMenuScreen.MUTED);
          for (Object[] o : hover) {
             if (iy > bot - 12) break;
-            Paint.textScaled(ctx, f, Paint.fit(f, (String) o[0], (half - 16) / 0.8f, 1f), lx0 + 8, iy, 0.8f, TurtMenuScreen.TEXT);
+            Paint.uiTextScaled(ctx, f, Paint.uiFit(f, (String) o[0], (half - 16) / Paint.eff(0.8f), 1f), lx0 + 8, iy, 0.8f, TurtMenuScreen.TEXT);
             iy += 11;
          }
       } else {
-         Paint.textScaled(ctx, f, "Click a key to change what's on it.", lx0 + 8, iy, 0.8f, TurtMenuScreen.MUTED);
-         Paint.textScaled(ctx, f, "Type a module name on the right to see only its keys.", lx0 + 8, iy + 12, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, f, "Click a key to change what's on it.", lx0 + 8, iy, 0.8f, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, "Type a module name on the right to see only its keys.", half - 16, 0.75f), lx0 + 8, iy + 12, 0.75f, TurtMenuScreen.FAINT);
       }
       // action list
       this.rowHits.clear();
@@ -225,14 +225,14 @@ public class KeyboardMapScreen extends class_437 {
          boolean rh = mx >= rx0 + 2 && mx < rx0 + half - 14 && my >= ry && my < ry + rowH;
          if (rh) com.turtmod.ui.kit.PixelBox.round(ctx, rx0 + 2, ry, half - 16, rowH, 3, TurtMenuScreen.ROW_HOVER);
          String key = e.get().bound() ? e.get().label() : "-";
-         float kw = Math.min(70, f.method_1727(key) * 0.7f);
-         Paint.textScaled(ctx, f, Paint.fit(f, e.name(), (half - 30 - kw) / 0.75f, 1f), rx0 + 6, ry + 2.5f, 0.75f, TurtMenuScreen.TEXT);
-         Paint.textScaled(ctx, f, Paint.fit(f, key, 70 / 0.7f, 1f), rx0 + half - 18 - kw, ry + 3, 0.7f, TurtMenuScreen.FAINT);
+         float kw = Math.min(70, Paint.uiWidth(f, key) * Paint.eff(0.7f));
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, e.name(), (half - 30 - kw) / Paint.eff(0.75f), 1f), rx0 + 6, ry + 2.5f, 0.75f, TurtMenuScreen.TEXT);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, key, 70 / Paint.eff(0.7f), 1f), rx0 + half - 18 - kw, ry + 3, 0.7f, TurtMenuScreen.FAINT);
          this.rowHits.add(new float[]{rx0 + 2, ry, half - 16, rowH});
          this.rowEntries.add(e);
       }
-      if (found.isEmpty()) Paint.textScaled(ctx, f, "No actions match.", rx0 + 6, ly0 + 2, 0.75f, TurtMenuScreen.FAINT);
-      super.method_25394(ctx, mx, my, delta);
+      if (found.isEmpty()) Paint.uiTextScaled(ctx, f, "No actions match.", rx0 + 6, ly0 + 2, 0.75f, TurtMenuScreen.FAINT);
+      super.renderScaled(ctx, mx, my, delta);
    }
 
    @Override
@@ -245,7 +245,7 @@ public class KeyboardMapScreen extends class_437 {
    }
 
    @Override
-   public boolean method_25402(class_11909 click, boolean doubled) {
+   protected boolean clickScaled(class_11909 click, boolean doubled) {
       double mx = click.comp_4798(), my = click.comp_4799();
       for (float[] k : this.keyHits) {
          if (mx >= k[0] && mx < k[0] + k[2] && my >= k[1] && my < k[1] + k[3]) {
@@ -274,11 +274,11 @@ public class KeyboardMapScreen extends class_437 {
             return true;
          }
       }
-      return super.method_25402(click, doubled);
+      return super.clickScaled(click, doubled);
    }
 
    @Override
-   public boolean method_25401(double mx, double my, double h, double v) {
+   protected boolean scrollScaled(double mx, double my, double h, double v) {
       this.listScroll = Math.max(0, this.listScroll - (float) Math.signum(v) * 3);
       return true;
    }

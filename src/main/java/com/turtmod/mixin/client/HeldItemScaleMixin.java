@@ -26,18 +26,12 @@ public abstract class HeldItemScaleMixin {
       boolean firstPersonHand = displayContext == class_811.field_4321 || displayContext == class_811.field_4322;
       if (!firstPersonHand) return;
 
-      // ── Totem Tweaks: scale + offset the totem in hand ──
       boolean isTotem = stack != null && stack.method_7909() == class_1802.field_8288;
-      if (config.visual.enableSmallTotem && isTotem) {
-         matrices.method_22903();
-         float ts = config.visual.totemScale > 0.0F ? config.visual.totemScale : 1.0F;
-         matrices.method_22905(ts, ts, ts);
-         matrices.method_46416(config.visual.totemOffsetX, config.visual.totemOffsetY, config.visual.totemOffsetZ);
-         return; // totem handled — don't double-apply held-item tweaks
-      }
-
+      boolean totem = config.visual.enableSmallTotem && isTotem;
+      if (!totem && !config.visual.heldItemTweaksEnabled) return;
+      matrices.method_22903();   // one push, popped at RETURN
+      // 1) Held Item tweaks: where the hand holds things (applies to the totem too)
       if (config.visual.heldItemTweaksEnabled) {
-         matrices.method_22903();
          float scale = (float)config.visual.heldItemScalePercent / 100.0F;
          if (scale != 1.0F && scale > 0.0F) {
             matrices.method_22905(scale, scale, scale);
@@ -54,6 +48,12 @@ public abstract class HeldItemScaleMixin {
             matrices.method_46416(config.visual.heldItemPosX, config.visual.heldItemPosY, config.visual.heldItemPosZ);
             turtmod$rotate(matrices, config.visual.heldItemRotX, config.visual.heldItemRotY, config.visual.heldItemRotZ);
          }
+      }
+      // 2) Totem Tweaks on top: the totem's own size + offset
+      if (totem) {
+         float ts = config.visual.totemScale > 0.0F ? config.visual.totemScale : 1.0F;
+         matrices.method_46416(config.visual.totemOffsetX, config.visual.totemOffsetY, config.visual.totemOffsetZ);
+         matrices.method_22905(ts, ts, ts);
       }
    }
 

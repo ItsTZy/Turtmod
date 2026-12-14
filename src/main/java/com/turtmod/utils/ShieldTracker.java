@@ -35,7 +35,7 @@ public final class ShieldTracker {
    private static final class_310 client = class_310.method_1551();
    private static final class_1799 SHIELD_STACK = new class_1799(class_1802.field_8255);
 
-   private static final Map<UUID, Integer> shieldUseTicks = new HashMap<>();
+   private static final it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<UUID> shieldUseTicks = new it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<>();   // int values: no boxing per tick
    private static final Map<UUID, AttackEntry> attackedPlayerEntries = new HashMap<>();
    private static final ShieldCooldownManager cooldownManager = new ShieldCooldownManager();
    private static int localShieldCooldownTicks = 0;
@@ -156,7 +156,7 @@ public final class ShieldTracker {
          return;
       }
       if (disablesShield(client.field_1724)) {
-         boolean estBlocking = shieldUseTicks.getOrDefault(target.method_5667(), 0) >= 3;
+         boolean estBlocking = shieldUseTicks.getInt(target.method_5667()) >= 3;
          attackedPlayerEntries.put(target.method_5667(),
             new AttackEntry(target.method_23317(), target.method_23318(), target.method_23321(),
                System.currentTimeMillis(), estBlocking));
@@ -199,9 +199,9 @@ public final class ShieldTracker {
       for (class_1657 player : client.field_1687.method_18456()) {
          UUID id = player.method_5667();
          if (isHoldingUsableShield(player) && player.method_6115()) {
-            shieldUseTicks.put(id, shieldUseTicks.getOrDefault(id, 0) + 1);
+            shieldUseTicks.addTo(id, 1);
          } else {
-            shieldUseTicks.remove(id);   // 0 = not blocking: drop it so the map never grows on big servers
+            shieldUseTicks.removeInt(id);   // 0 = not blocking: drop it so the map never grows on big servers
          }
       }
       if (shieldUseTicks.size() > 512) shieldUseTicks.clear();   // left-over players (left the server / other world)
@@ -225,7 +225,7 @@ public final class ShieldTracker {
    }
 
    public static boolean isUsingShield(class_1657 player) {
-      return player != null && shieldUseTicks.getOrDefault(player.method_5667(), 0) >= 5;
+      return player != null && shieldUseTicks.getInt(player.method_5667()) >= 5;
    }
 
    public static boolean isHoldingUsableShield(class_1657 entity) {

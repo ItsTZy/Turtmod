@@ -20,6 +20,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({class_312.class})
 public abstract class MouseMixin {
+   /** Vanilla grabs the mouse on the first click back in the game and then ALSO sends it to the attack/use keys.
+    *  With "Ignore Click That Focuses The Game" that click only grabs the mouse. */
+   @Inject(method = "method_1601", at = @At(value = "INVOKE", target = "Lnet/minecraft/class_312;method_1612()V", shift = At.Shift.AFTER), cancellable = true, require = 0)
+   private void turtmod$ignoreFocusClick(long window, class_11910 mouseInput, int action, CallbackInfo ci) {
+      com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      if (c != null && c.misc.enabled && c.misc.ignoreFocusClick) ci.cancel();
+   }
+
    @Inject(
       method = {"method_1601"},
       at = {@At("HEAD")},

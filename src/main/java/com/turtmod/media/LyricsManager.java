@@ -23,6 +23,8 @@ public final class LyricsManager {
       return c != null && c.misc.enabled && c.hud.mediaPlayer && c.hud.mediaLyrics;
    }
 
+   private static String lastTitle, lastArtist;
+
    public static void tick(TurtModConfig c) {
       if (!active(c)) {
          if (service != null) service.setEnabled(false);
@@ -39,6 +41,9 @@ public final class LyricsManager {
       long now = System.currentTimeMillis();
       if (n != null) {
          lastSeen = now;
+         if (identity != null && java.util.Objects.equals(n.title(), lastTitle) && java.util.Objects.equals(n.artist(), lastArtist)) return;   // same song: skip the title cleanup
+         lastTitle = n.title();
+         lastArtist = n.artist();
          TrackInfo t = TrackInfo.from(n);
          if (!t.identity().equals(identity)) {
             identity = t.identity();

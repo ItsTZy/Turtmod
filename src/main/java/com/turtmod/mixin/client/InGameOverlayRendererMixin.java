@@ -28,7 +28,7 @@ public abstract class InGameOverlayRendererMixin {
       require = 0
    )
    private class_2680 turtmod$filterOverlayBlockState(class_1657 player) {
-      class_2680 state = this.turtmod$approximateInWallBlockState(player);
+      class_2680 state = method_24225(player);   // vanilla's own 8-point check (the old 1-point copy differed at block edges)
       TurtModConfig config = TurtModClient.getConfig();
       if (config != null && config.misc.enabled && (config.visual.overlaysEnabled && config.visual.disablePowderSnowOverlay)
             && state != null && state.method_27852(class_2246.field_27879)) {
@@ -37,13 +37,8 @@ public abstract class InGameOverlayRendererMixin {
       return state;
    }
 
-   private class_2680 turtmod$approximateInWallBlockState(class_1657 player) {
-      class_2338 pos = class_2338.method_49637(player.method_23317(), player.method_23320(), player.method_23321());
-      class_2680 state = player.method_73183().method_8320(pos);
-      if (state.method_26217() == class_2464.field_11455) {
-         return null;
-      } else {
-         return state.method_26230(player.method_73183(), pos) ? state : null;
-      }
+   @org.spongepowered.asm.mixin.Shadow
+   private static class_2680 method_24225(class_1657 player) {
+      throw new AssertionError();
    }
 }

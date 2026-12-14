@@ -46,6 +46,14 @@ public abstract class LowFireOverlayMixin {
       }
    }
 
+   /** "Fire Spread %": how far the two flames sit to the sides (vanilla translate x = +-0.24). 100 = vanilla. */
+   @ModifyArg(method = {"method_23070"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/class_4587;method_46416(FFF)V"), index = 0, require = 0)
+   private static float turtmod$fireSpread(float originalX) {
+      TurtModConfig config = TurtModClient.getConfig();
+      if (turtmod$lowFireActive(config) && config.visual.fireSpreadPercent != 100) return originalX * Math.max(0, config.visual.fireSpreadPercent) / 100f;
+      return originalX;
+   }
+
    @org.spongepowered.asm.mixin.Unique
    private static boolean turtmod$lowFireActive(TurtModConfig config) {
       if (config == null || !config.misc.enabled || !config.visual.disableFireOverlay) return false;

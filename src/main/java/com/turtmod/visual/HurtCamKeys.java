@@ -27,6 +27,15 @@ public final class HurtCamKeys {
       say("Hurt Cam shake: " + c.visual.hurtCameraShakePercent + "%");
    }
 
+   /** Fullbright brighter / darker keys: 100% steps, shown on the action bar. */
+   public static void fullbrightStep(int by) {
+      TurtModConfig c = TurtModClient.getConfig();
+      if (c == null) return;
+      c.visual.fullbrightPercent = Math.max(0, Math.min(2000, c.visual.fullbrightPercent + by));
+      ConfigManager.save(c);
+      say("Fullbright: " + c.visual.fullbrightPercent + "%");
+   }
+
    private static void say(String s) {
       class_310 mc = class_310.method_1551();
       if (mc.field_1724 != null) mc.field_1724.method_7353(class_2561.method_43470(s), true);

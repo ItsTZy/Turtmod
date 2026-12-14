@@ -161,7 +161,7 @@ public final class ScreenshotPreview {
       int a = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
 
       // rounded frame in the menu style (soft shadow + accent edge), picture on top
-      com.turtmod.ui.menu.Paint.shadow(ctx, drawX - 3, drawY - 3, drawW + 6, drawH + 6, 6, 6, (Math.max(0, Math.min(255, a)) << 24));
+      com.turtmod.ui.menu.Paint.hudShadow(ctx, drawX - 3, drawY - 3, drawW + 6, drawH + 6, 6, 6, (Math.max(0, Math.min(255, a)) << 24));
       com.turtmod.ui.kit.PixelBox.round(ctx, drawX - 3, drawY - 3, drawW + 6, drawH + 6, 6, com.turtmod.ui.menu.Paint.alpha(com.turtmod.ui.menu.TurtMenuScreen.ACCENT, a / 255f));
       com.turtmod.ui.kit.PixelBox.round(ctx, drawX - 2, drawY - 2, drawW + 4, drawH + 4, 5, com.turtmod.ui.menu.Paint.alpha(0xFF121519, a / 255f));
       ctx.method_25290(class_10799.field_56883, TEX_ID, drawX, drawY, 0f, 0f, drawW, drawH, drawW, drawH);

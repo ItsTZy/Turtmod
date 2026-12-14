@@ -33,11 +33,11 @@ public final class ControlsSearch {
       box.method_47404(class_2561.method_43470("Search..."));
       box.method_47400(net.minecraft.class_7919.method_47407(class_2561.method_43470("Type a key or action name.\n@conflicts = keys that share a key\n@unbound = keys with no key")));
       box.method_1863(q -> filter(list, all, q));
-      Screens.getButtons(screen).add(box);
+      Screens.getButtons(screen).add(com.turtmod.ui.ForeignButtons.ours(box));
 
-      Screens.getButtons(screen).add(class_4185.method_46430(class_2561.method_43470("TurtMod Keys"),
+      Screens.getButtons(screen).add(com.turtmod.ui.ForeignButtons.ours(class_4185.method_46430(class_2561.method_43470("TurtMod Keys"),
             b -> client.method_1507(new KeybindsScreen(screen)))
-         .method_46434(8, 8, 84, 16).method_46431());
+         .method_46434(8, 8, 84, 16).method_46431()));
    }
 
    private static void filter(class_459 list, List<class_459.class_461> all, String raw) {

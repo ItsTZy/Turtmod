@@ -45,6 +45,6 @@ public final class ServerSearch {
          } catch (RuntimeException ignored) {
          }
       });
-      net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(box);
+      net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(com.turtmod.ui.ForeignButtons.ours(box));
    }
 }

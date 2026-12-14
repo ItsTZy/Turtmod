@@ -62,15 +62,15 @@ public class KitPreviewScreen extends class_437 {
       float px = (this.field_22789 - pw) / 2f, py = (this.field_22790 - ph) / 2f + (1f - this.open) * 6f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
-      Paint.text(ctx, f, Paint.fit(f, this.titleText, pw - 24, 1f), px + 12, py + 10, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, this.titleText, pw - 24, 1f), px + 12, py + 10, TurtMenuScreen.TEXT);
       Paint.rect(ctx, px, py + 26, pw, 1, TurtMenuScreen.LINE);
       float gx = px + 14, gy = py + 34;
       if (this.error != null) {
-         Paint.text(ctx, f, this.error, gx, gy + 30, TurtMenuScreen.DANGER);
+         Paint.uiText(ctx, f, this.error, gx, gy + 30, TurtMenuScreen.DANGER);
       } else {
          for (int i = 0; i < 4; i++) this.slot(ctx, f, 39 - i, gx + i * SLOT, gy, mx, my);
          this.slot(ctx, f, 40, gx + 5 * SLOT, gy, mx, my);
-         Paint.textScaled(ctx, f, "armor · offhand", gx + 6 * SLOT + 4, gy + 6, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, f, "armor · offhand", gx + 6 * SLOT + 4, gy + 6, 0.75f, TurtMenuScreen.FAINT);
          float iy = gy + SLOT + 6;
          for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) this.slot(ctx, f, 9 + row * 9 + col, gx + col * SLOT, iy + row * SLOT, mx, my);
@@ -81,12 +81,12 @@ public class KitPreviewScreen extends class_437 {
       this.bY = py + ph - 21;
       Paint.rect(ctx, px, this.bY - 5, pw, 1, TurtMenuScreen.LINE);
       float bx = px + pw - 10;
-      this.bBackW = f.method_1727("Back") + 14;
+      this.bBackW = Paint.uiWidth(f, "Back") + 14;
       bx -= this.bBackW;
       this.bBackX = bx;
       this.button(ctx, f, mx, my, bx, "Back", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
       if (this.equipName != null && this.error == null) {
-         this.bEquipW = f.method_1727("Equip") + 14;
+         this.bEquipW = Paint.uiWidth(f, "Equip") + 14;
          bx -= this.bEquipW + 4;
          this.bEquipX = bx;
          this.button(ctx, f, mx, my, bx, "Equip", TurtMenuScreen.ACCENT, TurtMenuScreen.ACCENT_INK);
@@ -97,7 +97,7 @@ public class KitPreviewScreen extends class_437 {
    }
 
    private void button(class_332 ctx, class_327 f, int mx, int my, float x, String label, int fill, int text) {
-      float w = f.method_1727(label) + 14;
+      float w = Paint.uiWidth(f, label) + 14;
       boolean hov = mx >= x && mx < x + w && my >= this.bY && my < this.bY + 15;
       com.turtmod.ui.kit.TurtButton.legacy(ctx, f, x, this.bY, w, 15, label, fill, mx, my, 1f);
    }

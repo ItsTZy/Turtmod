@@ -44,6 +44,9 @@ public class HomeScreen extends ShellScreen {
    private class_642 heroServer;
    private boolean profilesOpen;
 
+   /** Buttons other mods put on the vanilla title screen (harvested once from a throwaway one). */
+   private List<net.minecraft.class_339> modButtons;
+
    public HomeScreen() {
       super("TurtMod Home");
    }
@@ -55,6 +58,7 @@ public class HomeScreen extends ShellScreen {
    @Override
    protected void method_25426() {
       super.method_25426();
+      if (this.modButtons == null) this.modButtons = new ArrayList<>(com.turtmod.ui.ForeignButtons.fromTitle(this.field_22789, this.field_22790));
       this.recent.clear();
       this.recent.addAll(PlayData.recent());
       this.serverNames.clear();
@@ -71,7 +75,9 @@ public class HomeScreen extends ShellScreen {
          }
       } catch (Exception ignored) {
       }
-      if (this.heroServer == null && !this.recent.isEmpty() && !this.recent.get(0).isWorld()) this.pingHero(this.recent.get(0));
+      PlayData.Recent lastServer = null;
+      for (PlayData.Recent r : this.recent) if (!r.isWorld()) { lastServer = r; break; }
+      if (this.heroServer == null && lastServer != null) this.pingHero(lastServer);
    }
 
    private void pingHero(PlayData.Recent r) {
@@ -174,6 +180,37 @@ public class HomeScreen extends ShellScreen {
 
    // ------------------------------------------------------------------ layout
 
+   /** First launch: the setup wizard once, over Home. */
+   private boolean wizardChecked;
+
+   @Override
+   protected boolean fullBleed() {
+      return true;
+   }
+
+   /** Which kind the play card shows: false = Multiplayer (servers), true = Singleplayer (worlds). */
+   private Boolean heroWorlds;
+   private float screenH;
+
+   private PlayData.Recent latest(boolean worlds) {
+      for (PlayData.Recent r : this.recent) if (r.isWorld() == worlds) return r;
+      return null;
+   }
+
+   private static String version() {
+      return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("turtmod")
+         .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
+   }
+
+   /**
+    * Home: your world / panorama IS the page. Bottom-right the play card (Singleplayer / Multiplayer, the last one,
+    * a big Play, recent icons); bottom-left You (profile, wardrobe) and What's new; a faint footer line.
+    */
+   @Override
+   protected boolean petActive() {
+      return true;
+   }
+
    @Override
    protected void drawContent(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
       if (devCrash) {
@@ -182,253 +219,337 @@ public class HomeScreen extends ShellScreen {
       }
       class_327 f = this.font();
       TurtModConfig c = cfg();
-      // header: greeting + date, Classic button on the right
-      Paint.textScaled(ctx, f, greeting() + ", " + this.playerName(), x, y + 2, 1.3f, TurtMenuScreen.TEXT);
-      String date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH));
-      Paint.textScaled(ctx, f, date, x, y + 16, 0.75f, TurtMenuScreen.MUTED);
-      float cbw = f.method_1727("Classic menu") + 18;
-      this.pill(ctx, mx, my, x + w - cbw, y + 2, "Classic menu", "classic", null, false);
-      float wbw = f.method_1727("Singleplayer") + 18;   // opens the Worlds list
-      this.pill(ctx, mx, my, x + w - cbw - wbw - 6, y + 2, "Singleplayer", "warmup", null, false);
+      this.screenH = h;
+      if (!this.wizardChecked) {
+         this.wizardChecked = true;
+         if (c != null && !c.misc.setupDone && !net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment()) {   // dev tests open it with wizard:N
+            class_310 mc = this.field_22787;
+            mc.execute(() -> mc.method_1507(new com.turtmod.ui.menu.SetupWizardScreen(this)));
+         }
+      }
+      com.turtmod.ui.kit.Tokens t = com.turtmod.ui.kit.Tokens.cur();
+      // footer
+      float fy = y + h - 14;
+      String foot = "TurtMod " + version() + "  ·  Fabric " + net.minecraft.class_155.method_16673().comp_4025();
+      Paint.uiText(ctx, f, foot, 12, fy, 0x99FFFFFF);   // over the world: always light
+      String classic = "Classic menu";
+      float cw = Paint.uiWidth(f, classic);
+      boolean ch = this.hover(mx, my, w - 12 - cw - 4, fy - 3, cw + 8, 14);
+      Paint.uiText(ctx, f, classic, w - 12 - cw, fy, ch ? 0xFFFFFFFF : 0x99FFFFFF);
+      this.hits.add(new Hit("classic", w - 12 - cw - 4, fy - 3, cw + 8, 14, null));
 
-      float top = y + 30, avail = h - 30;
-      float gap = 8;
-      float leftW = Math.round((w - gap) * 0.64f), rightW = w - gap - leftW;
-      float rx = x + leftW + gap;
+      float bottom = fy - 8;
       boolean showMain = c == null || c.misc.menuShowContinue;
       boolean showYou = c == null || c.misc.menuShowIsland;
-
-      // left column: Continue + Recent
-      float heroH = Math.max(66, Math.min(110, avail * 0.46f));
-      if (showMain) {
-         this.drawHero(ctx, mx, my, x, top, leftW, heroH);
-         this.drawRecent(ctx, mx, my, x, top + heroH + gap, leftW, avail - heroH - gap);
-      } else {
-         this.drawPinned(ctx, mx, my, x, top, leftW, avail);
+      // TurtPet: the centre of Home, big like a desktop companion. The cards stand in front of it like furniture,
+      // and their tops are ledges it climbs onto (then it is drawn in front of them).
+      com.turtmod.ui.pet.TurtPet pet = com.turtmod.ui.pet.TurtPet.INSTANCE;
+      // Model about 55% of the page tall (Desktop Mate-sized). The cards are too small to sit on at this size (its legs
+      // would cover Play), so on Home it lives in the open middle, walks behind the cards and peeks over them.
+      pet.zone(showMain || showYou ? 12 + 228 : 12, showMain ? w - 12 - 228 : w - 12);
+      boolean petOn = pet.update(mx, my, this.dt, bottom + 4, 12, w - 12, Math.max(80f, (h - TOP_H) * 0.55f * 52f / 62f));
+      if (petOn) pet.drawBack(ctx);
+      if (showMain) this.drawPlayCard(ctx, mx, my, w - 12 - 228, bottom, 228);
+      float lx = 12, ly = bottom;
+      if (showMain) ly = this.drawNews(ctx, mx, my, lx, ly, 228) - 6;
+      if (showYou) {
+         this.drawYou(ctx, mx, my, lx, ly, 228);
+         ly -= 36 + 6;
       }
-      // right column: You, Pinned, News
-      float youH = showYou ? Math.max(66, Math.min(110, avail * 0.46f)) : 0;
-      if (showYou) this.drawYou(ctx, mx, my, rx, top, rightW, youH);
-      float restY = top + (showYou ? youH + gap : 0), restH = avail - (showYou ? youH + gap : 0);
-      if (showMain) {
-         float pinH = Math.max(40, (restH - gap) * 0.5f);
-         this.drawPinned(ctx, mx, my, rx, restY, rightW, pinH);
-         this.drawNews(ctx, mx, my, rx, restY + pinH + gap, rightW, restH - pinH - gap);
-      } else {
-         this.drawNews(ctx, mx, my, rx, restY, rightW, restH);
-      }
-      if (c != null && !c.misc.homeIntroSeen) this.drawIntro(ctx, mx, my, x, y, w, h);
+      if (this.modButtons != null && !this.modButtons.isEmpty()) this.drawModButtons(ctx, mx, my, lx, ly, 228, y + TOP_H + 8);
+      if (petOn) pet.drawFront(ctx);
+      if (c != null && !c.misc.homeIntroSeen) this.drawIntro(ctx, mx, my, w, y + TOP_H + 10);
       if (this.profilesOpen) this.drawProfiles(ctx, mx, my);
    }
 
-   private void drawHero(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
+   /** The play card, drawn upwards from {@code bottom}. */
+   private void drawPlayCard(class_332 ctx, int mx, int my, float x, float bottom, float w) {
       class_327 f = this.font();
-      if (this.recent.isEmpty()) {
-         this.card(ctx, x, y, w, h, false);
-         this.caption(ctx, "Start playing", x + 12, y + 10);
-         Paint.textScaled(ctx, f, "Welcome to TurtMod", x + 12, y + 22, 1.2f, TurtMenuScreen.TEXT);
-         Paint.textScaled(ctx, f, "What you play shows up here, one click to jump back in.", x + 12, y + 38, 0.75f, TurtMenuScreen.MUTED);
-         float bx = x + 12, by = y + h - 24;
-         bx += this.pill(ctx, mx, my, bx, by, "Servers", "go:play", null, true) + 6;
-         this.pill(ctx, mx, my, bx, by, "Worlds", "go:worlds", null, false);
-         return;
+      com.turtmod.ui.kit.Tokens t = com.turtmod.ui.kit.Tokens.cur();
+      boolean worlds = this.heroWorlds != null ? this.heroWorlds : !this.recent.isEmpty() && this.recent.get(0).isWorld();
+      PlayData.Recent hero = this.latest(worlds);
+      List<PlayData.Recent> more = new ArrayList<>();
+      for (PlayData.Recent r : this.recent) if (r.isWorld() == worlds && r != hero && more.size() < 4) more.add(r);
+      float pad = 8, h = pad + 18 + 8 + 40 + 8 + 28 + 8 + 20 + pad;
+      float y = Math.round(bottom - h);
+      com.turtmod.ui.kit.PixelBox.box(ctx, x, y, w, h, Paint.alpha(t.bg, 0.9f), t.line);
+      // segmented: Singleplayer | Multiplayer
+      float sx = x + pad, sw = (w - pad * 2) / 2f, cy = y + pad;
+      com.turtmod.ui.kit.PixelBox.box(ctx, sx, cy, w - pad * 2, 18, t.well, t.line);
+      String[] segs = {"Singleplayer", "Multiplayer"};
+      for (int i = 0; i < 2; i++) {
+         boolean on = (i == 0) == worlds;
+         float bx = sx + i * sw;
+         boolean hov = this.hover(mx, my, bx, cy, sw, 18);
+         if (on) com.turtmod.ui.kit.PixelBox.shape(ctx, bx + 1, cy + 1, sw - 2, 16, 0, TurtMenuScreen.ACCENT);
+         else if (hov) com.turtmod.ui.kit.PixelBox.shape(ctx, bx + 1, cy + 1, sw - 2, 16, 0, t.hover);
+         float lw = Paint.uiWidth(f, segs[i]);
+         Paint.uiText(ctx, f, segs[i], bx + (sw - lw) / 2f, cy + 5, on ? TurtMenuScreen.ACCENT_INK : hov ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+         this.hits.add(new Hit("seg", bx, cy, sw, 18, i == 0));
       }
-      PlayData.Recent r = this.recent.get(0);
-      boolean hov = this.hover(mx, my, x, y, w, h);
-      this.card(ctx, x, y, w, h, hov);
-      class_2960 img = r.isWorld() ? this.iconFor(r) : ShellImages.serverPicture(r.id);
-      if (img != null) {   // the world's / server's picture as a soft backdrop on the right
-         int bg = hov ? CARD_HOVER : CARD;
-         float bw = Math.min(w * 0.5f, (h - 8) * 16f / 9f), bx = x + w - bw - 4;
-         ShellImages.drawCover(ctx, img, bx, y + 4, bw, h - 8, 0x88FFFFFF);
-         Paint.hGradient(ctx, bx, y + 4, bw, h - 8, bg, bg & 0x00FFFFFF);   // fades into the card
-         com.turtmod.ui.kit.PixelBox.cornerMask(ctx, bx, y + 4, bw, h - 8, 7, bg);
-      }
-      int is = (int) Math.min(48, h - 24);
-      this.iconBg = hov ? CARD_HOVER : CARD;
-      this.icon(ctx, r, x + 12, y + (h - is) / 2f, is);
-      this.iconBg = CARD;
-      float tx = x + 24 + is;
-      this.caption(ctx, "Continue · " + (r.isWorld() ? "World" : "Server"), tx, y + 12);
-      Paint.textScaled(ctx, f, Paint.fit(f, this.nameFor(r), (w - (tx - x) - 70) / 1.2f, 1f), tx, y + 23, 1.2f, TurtMenuScreen.TEXT);
-      String sub;
-      if (r.isWorld()) {
-         sub = "Singleplayer · " + ago(r.time);
-      } else {
-         sub = r.id;
-         class_642 s = this.heroServer;
-         if (s != null && s.field_3761.equalsIgnoreCase(r.id)) {
-            class_642.class_9083 st = s.method_55825();
-            if (st == class_642.class_9083.field_47884 || st == class_642.class_9083.field_47883) {
-               sub += " · " + s.field_3758 + " ms";
-               int usual = PlayData.usualPing(r.id);
-               if (usual >= 0) sub += " (usually " + usual + ")";
-               if (s.field_3753 != null) sub += " · " + s.field_3753.getString() + " online";
-            } else if (st == class_642.class_9083.field_47882) {
-               sub += " · can't reach it right now";
-            } else {
-               sub += " · pinging...";
+      cy += 18 + 8;
+      // the last world / server
+      if (hero != null) {
+         this.iconBg = t.bg;
+         this.icon(ctx, hero, x + pad, cy + 4, 32);
+         float tx = x + pad + 40;
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, this.nameFor(hero), (w - (tx - x) - pad) / 2f), tx, cy + 4, 2f, TurtMenuScreen.TEXT);
+         String sub;
+         int dot = TurtMenuScreen.FAINT;
+         if (hero.isWorld()) {
+            sub = "Played " + ago(hero.time);
+         } else {
+            sub = "Checking...";
+            class_642 s = this.heroServer;
+            if (s != null && s.field_3761.equalsIgnoreCase(hero.id)) {
+               class_642.class_9083 st = s.method_55825();
+               if (st == class_642.class_9083.field_47884 || st == class_642.class_9083.field_47883) {
+                  sub = s.field_3758 + " ms" + (s.field_3753 != null ? "  ·  " + s.field_3753.getString() + " online" : "");
+                  dot = 0xFF3DBA6E;
+               } else if (st == class_642.class_9083.field_47882) {
+                  sub = "Offline";
+                  dot = TurtMenuScreen.DANGER;
+               }
             }
          }
+         com.turtmod.ui.kit.PixelBox.shape(ctx, tx, cy + 25, 4, 4, 0, dot);
+         Paint.uiText(ctx, f, Paint.uiFit(f, sub, w - (tx - x) - pad - 8), tx + 7, cy + 24, TurtMenuScreen.MUTED);
+      } else {
+         Paint.uiText(ctx, f, worlds ? "No worlds played yet" : "No servers joined yet", x + pad, cy + 8, TurtMenuScreen.TEXT);
+         Paint.uiText(ctx, f, "What you play shows up here.", x + pad, cy + 22, TurtMenuScreen.MUTED);
       }
-      Paint.textScaled(ctx, f, Paint.fit(f, sub, w - (tx - x) - 70, 0.75f), tx, y + 39, 0.75f, TurtMenuScreen.MUTED);
-      String go = r.isWorld() ? "Play" : "Join";
-      float gw = f.method_1727(go) + 18;
-      this.pill(ctx, mx, my, x + w - gw - 12, y + h - 28, go, "open", r, true);
-      this.hits.add(new Hit("open", x, y, w, h, r));
+      cy += 40 + 8;
+      // big Play
+      String go = hero == null ? (worlds ? "Open worlds" : "Open servers") : worlds ? "Play" : "Join";
+      boolean ph = this.hover(mx, my, x + pad, cy, w - pad * 2, 28);
+      com.turtmod.ui.kit.PixelBox.shape(ctx, x + pad, cy, w - pad * 2, 28, 0, ph ? Paint.mix(TurtMenuScreen.ACCENT, 0xFFFFFFFF, 0.08f) : TurtMenuScreen.ACCENT);
+      float gw = Paint.uiWidth(f, go) * 2;
+      Paint.uiTextScaled(ctx, f, go, x + (w - gw) / 2f, cy + 7, 2f, TurtMenuScreen.ACCENT_INK);
+      this.hits.add(hero != null ? new Hit("open", x + pad, cy, w - pad * 2, 28, hero) : new Hit(worlds ? "go:worlds" : "go:play", x + pad, cy, w - pad * 2, 28, null));
+      cy += 28 + 8;
+      // recent icons + All ->
+      if (!more.isEmpty()) Paint.uiText(ctx, f, "Recent", x + pad, cy + 6, TurtMenuScreen.FAINT);
+      float ix = x + pad + Paint.uiWidth(f, "Recent") + 8;
+      for (PlayData.Recent r : more) {
+         boolean hov = this.hover(mx, my, ix, cy, 20, 20);
+         com.turtmod.ui.kit.PixelBox.box(ctx, ix, cy, 20, 20, t.well, hov ? t.lineStrong : t.line);
+         this.icon(ctx, r, ix + 2, cy + 2, 16);
+         this.hits.add(new Hit("open", ix, cy, 20, 20, r));
+         if (hov) this.tipText = this.nameFor(r);
+         ix += 24;
+      }
+      String all = "All →";
+      float aw = Paint.uiWidth(f, all) + 12;
+      float ax = x + w - pad - aw;
+      boolean ah = this.hover(mx, my, ax, cy, aw, 20);
+      com.turtmod.ui.kit.PixelBox.box(ctx, ax, cy, aw, 20, ah ? t.hover : 0, t.line);
+      Paint.uiText(ctx, f, all, ax + 6, cy + 6, ah ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+      this.hits.add(new Hit(worlds ? "go:worlds" : "go:play", ax, cy, aw, 20, null));
+      if (this.tipText != null) {   // name of the hovered recent icon, above the card
+         float tw = Paint.uiWidth(f, this.tipText) + 12;
+         com.turtmod.ui.kit.PixelBox.box(ctx, x + w - tw, y - 19, tw, 15, Paint.alpha(t.bg, 0.97f), t.lineStrong);
+         Paint.uiText(ctx, f, this.tipText, x + w - tw + 6, y - 15, TurtMenuScreen.TEXT);
+         this.tipText = null;
+      }
    }
 
-   private void drawRecent(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
+   private String tipText;
+
+   /** What's new card, drawn upwards from {@code bottom}; returns its top. */
+   private float drawNews(class_332 ctx, int mx, int my, float x, float bottom, float w) {
       class_327 f = this.font();
-      if (h < 30) return;
-      this.card(ctx, x, y, w, h, false);
-      this.caption(ctx, "Recent", x + 12, y + 9);
-      List<PlayData.Recent> tiles = this.recent.size() > 1 ? this.recent.subList(1, Math.min(this.recent.size(), 9)) : List.of();
-      if (tiles.isEmpty()) {
-         Paint.textScaled(ctx, f, "Your other servers and worlds will line up here.", x + 12, y + 24, 0.75f, TurtMenuScreen.FAINT);
-         return;
-      }
-      float tg = 6;
-      int cols = Math.max(1, Math.min(6, (int) ((w - 24 + tg) / (118 + tg))));   // from the width: names stay readable
-      float tw = (w - 24 - tg * (cols - 1)) / cols;
-      float rowsFit = Math.max(1, (float) Math.floor((h - 26 + tg) / (30 + tg)));
-      float th = 30;
-      for (int i = 0; i < tiles.size() && i / cols < rowsFit; i++) {
-         PlayData.Recent r = tiles.get(i);
-         float tx = x + 12 + (i % cols) * (tw + tg), ty = y + 22 + (i / cols) * (th + tg);
-         boolean hov = this.hover(mx, my, tx, ty, tw, th);
-         com.turtmod.ui.kit.PixelBox.round(ctx, tx, ty, tw, th, 7, hov ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
-         this.iconBg = hov ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE;
-         this.icon(ctx, r, tx + 5, ty + 5, 20);
-         this.iconBg = CARD;
-         Paint.textScaled(ctx, f, Paint.fit(f, this.nameFor(r), (tw - 34) / 0.8f, 1f), tx + 30, ty + 7, 0.8f, TurtMenuScreen.TEXT);
-         Paint.textScaled(ctx, f, ago(r.time), tx + 30, ty + 17, 0.65f, TurtMenuScreen.FAINT);
-         this.hits.add(new Hit("open", tx, ty, tw, th, r));
-         if (hov) {   // ✕ forgets it
-            float cx = tx + tw - 12, cy = ty + 2;
-            boolean ch = this.hover(mx, my, cx, cy, 10, 10);
-            com.turtmod.ui.kit.PixelBox.round(ctx, cx, cy, 10, 10, 5, ch ? TurtMenuScreen.DANGER : 0xCC0D1014);
-            ShellIcons.draw(ctx, ShellIcons.CLOSE, cx + 2, cy + 2, 6, 0xFFFFFFFF);
-            this.hits.add(new Hit("forget", cx, cy, 10, 10, r));
-         }
-      }
-   }
-
-   private void drawYou(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
-      class_327 f = this.font();
-      boolean hovSkin = this.hover(mx, my, x + w - 60, y, 60, h);
-      this.card(ctx, x, y, w, h, false);
-      this.caption(ctx, "You", x + 12, y + 9);
-      Paint.text(ctx, f, Paint.fit(f, this.playerName(), w - 80, 1f), x + 12, y + 22, TurtMenuScreen.TEXT);
-      ProfileManager.Profile act = ProfileManager.active();
-      String prof = (act != null ? act.name : "Default profile") + " ▾";
-      float pw = Math.min(w - 76, f.method_1727(prof) * 0.75f + 12);
-      boolean ph = this.hover(mx, my, x + 12, y + 36, pw, 14);
-      com.turtmod.ui.kit.PixelBox.round(ctx, x + 12, y + 36, pw, 14, 7, ph ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
-      Paint.textScaled(ctx, f, Paint.fit(f, prof, (pw - 10) / 0.75f, 1f), x + 18, y + 40, 0.75f, TurtMenuScreen.MUTED);
-      this.hits.add(new Hit("profiles", x + 12, y + 36, pw, 14, null));
-      float by = y + h - 24;
-      if (by > y + 54) this.pill(ctx, mx, my, x + 12, by, "Wardrobe", "go:wardrobe", null, false);
-      // your skin, looking at the mouse; click it for the Wardrobe
-      float scale = Math.min(h * 0.42f, 44), cx = x + w - 32, feet = y + h - 8;
-      float dx = mx - cx, dy = my - (feet - scale * 1.6f);
-      float yaw = Math.max(-40f, Math.min(40f, dx * 0.25f)), pitch = Math.max(-25f, Math.min(25f, dy * 0.2f));
-      com.turtmod.ui.menu.MenuPreviews.drawPlayer(ctx, this.field_22787, cx, feet, scale, 180f - yaw * 0.4f, yaw * 0.6f, pitch, false);
-      this.hits.add(new Hit("go:wardrobe", x + w - 60, y, 60, h, null));
-      if (hovSkin) Paint.textScaled(ctx, f, "Wardrobe", x + w - 54, y + 8, 0.65f, TurtMenuScreen.MUTED);
-   }
-
-   private void drawPinned(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
-      class_327 f = this.font();
-      if (h < 30) return;
-      this.card(ctx, x, y, w, h, false);
-      this.caption(ctx, "Pinned", x + 12, y + 9);
-      TurtModConfig c = cfg();
-      List<PlayData.Recent> pins = new ArrayList<>();
-      if (c != null && c.misc.favoriteServers != null) for (String a : c.misc.favoriteServers) pins.add(pinEntry(PlayData.SERVER, a));
-      if (c != null && c.misc.favoriteWorlds != null) for (String wd : c.misc.favoriteWorlds) pins.add(pinEntry(PlayData.WORLD, wd));
-      if (pins.isEmpty()) {
-         Paint.textScaled(ctx, f, Paint.fit(f, "Star a server or world to pin it here.", (w - 24) / 0.75f, 1f), x + 12, y + 24, 0.75f, TurtMenuScreen.FAINT);
-         return;
-      }
-      float ry = y + 21;
-      for (PlayData.Recent r : pins) {
-         if (ry + 16 > y + h - 4) break;
-         boolean hov = this.hover(mx, my, x + 6, ry, w - 12, 16);
-         if (hov) com.turtmod.ui.kit.PixelBox.round(ctx, x + 6, ry, w - 12, 16, 5, TurtMenuScreen.SURFACE_2);
-         this.iconBg = hov ? TurtMenuScreen.SURFACE_2 : CARD;
-         this.icon(ctx, r, x + 10, ry + 2, 12);
-         this.iconBg = CARD;
-         Paint.textScaled(ctx, f, Paint.fit(f, this.nameFor(r), (w - 44) / 0.85f, 1f), x + 27, ry + 4.5f, 0.85f, TurtMenuScreen.TEXT);
-         ShellIcons.draw(ctx, ShellIcons.STAR, x + w - 18, ry + 4, 8, 0xFFE7C35A);
-         this.hits.add(new Hit("open", x + 6, ry, w - 12, 16, r));
-         ry += 17;
-      }
-   }
-
-   private static PlayData.Recent pinEntry(String type, String id) {
-      PlayData.Recent r = new PlayData.Recent();
-      r.type = type;
-      r.id = id;
-      r.name = PlayData.WORLD.equals(type) ? PlayData.worldName(id) : id;
-      return r;
-   }
-
-   private void drawNews(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
-      class_327 f = this.font();
-      if (h < 30) return;
+      com.turtmod.ui.kit.Tokens t = com.turtmod.ui.kit.Tokens.cur();
+      List<String> lines = com.turtmod.ui.menu.WhatsNewScreen.latestLines(3);
+      float h = 22 + lines.size() * 11 + 6;
+      float y = Math.round(bottom - h);
       boolean hov = this.hover(mx, my, x, y, w, h);
-      this.card(ctx, x, y, w, h, hov);
+      com.turtmod.ui.kit.PixelBox.box(ctx, x, y, w, h, Paint.alpha(hov ? t.hoverOf(t.bg) : t.bg, 0.9f), hov ? t.lineStrong : t.line);
       String upd = com.turtmod.utils.UpdateChecker.newerVersion();
-      this.caption(ctx, upd != null ? "Update " + upd + " available" : "What's new", x + 12, y + 9);
-      if (upd != null || com.turtmod.ui.menu.WhatsNewScreen.hasUnseen()) com.turtmod.ui.kit.PixelBox.round(ctx, x + w - 14, y + 9, 5, 5, 2.5f, TurtMenuScreen.ACCENT);
+      Paint.uiText(ctx, f, upd != null ? "Update " + upd + " available" : "What's new", x + 8, y + 7, upd != null ? TurtMenuScreen.ACCENT : TurtMenuScreen.TEXT);
+      if (upd != null || com.turtmod.ui.menu.WhatsNewScreen.hasUnseen()) com.turtmod.ui.kit.PixelBox.shape(ctx, x + w - 12, y + 8, 4, 4, 0, TurtMenuScreen.ACCENT);
       float ly = y + 21;
-      for (String line : com.turtmod.ui.menu.WhatsNewScreen.latestLines(3)) {
-         if (ly + 9 > y + h - 4) break;
+      for (String line : lines) {
          String l = line.startsWith("- ") ? "• " + line.substring(2) : line;
-         Paint.textScaled(ctx, f, Paint.fit(f, l, (w - 24) / 0.75f, 1f), x + 12, ly, 0.75f, TurtMenuScreen.MUTED);
-         ly += 10;
+         Paint.uiText(ctx, f, Paint.uiFit(f, l, w - 16), x + 8, ly, TurtMenuScreen.MUTED);
+         ly += 11;
       }
       this.hits.add(new Hit("news", x, y, w, h, null));
+      return y;
    }
 
-   /** First visit: say what this is and offer the vanilla menu right away. */
-   private void drawIntro(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
+   /**
+    * "From your mods": buttons other mods add to the title screen, in Home's style. Labelled ones are rows, icon-only
+    * ones are square tiles drawn as themselves. Drawn upwards from {@code bottom}, never above {@code minTop}.
+    */
+   private void drawModButtons(class_332 ctx, int mx, int my, float x, float bottom, float w, float minTop) {
       class_327 f = this.font();
-      float cw = Math.min(250, w), ch = 62, cx = x + w - cw, cy = y + h - ch;
-      Paint.shadow(ctx, cx, cy, cw, ch, 10, 10, 0xFF000000);
-      com.turtmod.ui.kit.PixelBox.round(ctx, cx, cy, cw, ch, 10, TurtMenuScreen.PANEL);
-      com.turtmod.ui.kit.PixelBox.round(ctx, cx, cy + 10, 2, ch - 20, 1, TurtMenuScreen.ACCENT);
-      Paint.text(ctx, f, "This is the new TurtMod Home", cx + 12, cy + 9, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, Paint.fit(f, "Prefer the vanilla menu? Switch any time in General › Menus.", (cw - 24) / 0.72f, 1f), cx + 12, cy + 21, 0.72f, TurtMenuScreen.MUTED);
-      float bx = cx + 12, by = cy + ch - 22;
-      bx += this.pill(ctx, mx, my, bx, by, "Keep Home", "intro:keep", null, true) + 6;
-      this.pill(ctx, mx, my, bx, by, "Use vanilla menu", "intro:vanilla", null, false);
+      com.turtmod.ui.kit.Tokens t = com.turtmod.ui.kit.Tokens.cur();
+      List<net.minecraft.class_339> rows = new ArrayList<>(), tiles = new ArrayList<>();
+      for (net.minecraft.class_339 b : this.modButtons) (com.turtmod.ui.ForeignButtons.iconOnly(b) ? tiles : rows).add(b);
+      int perRow = Math.max(1, (int) ((w - 16) / 24));
+      int tileRows = (tiles.size() + perRow - 1) / perRow;
+      float h = 22 + rows.size() * 20 + tileRows * 24 + 4;
+      int fitRows = rows.size();
+      while (bottom - h < minTop && fitRows > 0) {   // short window: drop rows from the end rather than overlap
+         fitRows--;
+         h -= 20;
+      }
+      if (bottom - h < minTop) return;
+      float y = Math.round(bottom - h);
+      com.turtmod.ui.kit.PixelBox.box(ctx, x, y, w, h, Paint.alpha(t.bg, 0.9f), t.line);
+      Paint.uiText(ctx, f, "From your mods", x + 8, y + 7, TurtMenuScreen.TEXT);
+      float ry = y + 20;
+      for (int i = 0; i < fitRows; i++) {
+         net.minecraft.class_339 b = rows.get(i);
+         boolean on = b.field_22763;
+         boolean hov = on && this.hover(mx, my, x + 4, ry, w - 8, 18);
+         if (hov) com.turtmod.ui.kit.PixelBox.shape(ctx, x + 4, ry, w - 8, 18, 0, t.hover);
+         int col = !on ? TurtMenuScreen.FAINT : hov ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED;
+         ShellIcons.draw(ctx, ShellIcons.PUZZLE, x + 10, ry + 3, 12, col);
+         Paint.uiText(ctx, f, Paint.uiFit(f, com.turtmod.ui.ForeignButtons.label(b), w - 40), x + 28, ry + 5, col);
+         if (on) this.hits.add(new Hit("foreign", x + 4, ry, w - 8, 18, b));
+         ry += 20;
+      }
+      for (int i = 0; i < tiles.size(); i++) {
+         net.minecraft.class_339 b = tiles.get(i);
+         float bx = x + 8 + (i % perRow) * 24, by = ry + (i / perRow) * 24;
+         com.turtmod.ui.ForeignButtons.place(b, bx, by, 20, 20);
+         com.turtmod.ui.ForeignButtons.draw(ctx, b, mx, my, this.dt, this.modButtons);
+         if (b.field_22763) this.hits.add(new Hit("foreign", bx, by, 20, 20, b));
+      }
+   }
+
+   /** You: head, name, profile chooser, Wardrobe. Drawn upwards from {@code bottom}. */
+   private void drawYou(class_332 ctx, int mx, int my, float x, float bottom, float w) {
+      class_327 f = this.font();
+      com.turtmod.ui.kit.Tokens t = com.turtmod.ui.kit.Tokens.cur();
+      float h = 36, y = Math.round(bottom - h);
+      com.turtmod.ui.kit.PixelBox.box(ctx, x, y, w, h, Paint.alpha(t.bg, 0.9f), t.line);
+      try {
+         net.minecraft.class_8685 skin = com.turtmod.cosmetics.SkinPreviewButton.currentSkin();
+         if (skin != null) net.minecraft.class_7532.method_44445(ctx, skin.comp_1626().comp_3627(), Math.round(x + 8), Math.round(y + 8), 20, true, false, -1);
+      } catch (RuntimeException ignored) {
+      }
+      Paint.uiText(ctx, f, Paint.uiFit(f, this.playerName(), w - 110), x + 34, y + 8, TurtMenuScreen.TEXT);
+      ProfileManager.Profile act = ProfileManager.active();
+      String prof = (act != null ? act.name : "Default profile") + " ▾";
+      boolean ph = this.hover(mx, my, x + 32, y + 18, Paint.uiWidth(f, prof) + 6, 12);
+      Paint.uiText(ctx, f, Paint.uiFit(f, prof, w - 110), x + 34, y + 20, ph ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
+      this.hits.add(new Hit("profiles", x + 32, y + 18, Paint.uiWidth(f, prof) + 6, 12, null));
+      String wl = "Wardrobe";
+      float bw = Paint.uiWidth(f, wl) + 24, bx = x + w - 8 - bw, by = y + 10;
+      boolean bh = this.hover(mx, my, bx, by, bw, 16);
+      com.turtmod.ui.kit.PixelBox.box(ctx, bx, by, bw, 16, bh ? t.hoverOf(t.raised) : t.raised, t.lineStrong);
+      ShellIcons.draw(ctx, ShellIcons.HANGER, bx + 4, by + 2, 12, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, wl, bx + 18, by + 4, TurtMenuScreen.TEXT);
+      this.hits.add(new Hit("go:wardrobe", bx, by, bw, 16, null));
+   }
+
+   // ── Tour after setup: 4 tips pointing at the real things, Skip / Next ──────────────────────────────
+   private int tourStep;
+   public static boolean devTour;
+   public static int devTourStart = -1;
+   private static final String[][] TOUR = {
+      {"open", "Play", "Your last world or server is always here. One click and you're in."},
+      {"rail:play", "Servers and worlds", "Cards with pings, folders and favourites. Worlds sits right next to it."},
+      {"rail:mods", "Mods", "Every TurtMod module. Right Shift opens it in game, Ctrl K searches everything."},
+      {"rail:wardrobe", "You", "Skins, capes and profiles. Your pet wears your skin too."}};
+
+   @Override
+   protected void drawOverlay(class_332 ctx, int mx, int my, float w, float h) {
+      TurtModConfig c = cfg();
+      boolean show = devTour || c != null && c.misc.setupDone && c.misc.homeIntroSeen && !c.misc.homeTourSeen;
+      if (devTourStart >= 0) {
+         this.tourStep = devTourStart;
+         devTourStart = -1;
+      }
+      if (!show || this.tourStep >= TOUR.length) return;
+      Hit a = null;
+      for (Hit hh : this.hits) if (hh.kind().equals(TOUR[this.tourStep][0])) a = hh;   // last one: the account, not the Wardrobe tab
+      if (a == null) {   // that thing is hidden (e.g. play card off): skip the tip
+         this.tourStep++;
+         return;
+      }
+      class_327 f = this.font();
+      com.turtmod.ui.kit.Tokens t = com.turtmod.ui.kit.Tokens.cur();
+      com.turtmod.ui.kit.PixelBox.box(ctx, a.x() - 2, a.y() - 2, a.w() + 4, a.h() + 4, 0, TurtMenuScreen.ACCENT);   // ring round the thing
+      float cw = 200, chh = 70;
+      List<net.minecraft.class_5481> lines = f.method_1728(Paint.ui(TOUR[this.tourStep][2]), (int) cw - 20);
+      chh = 44 + lines.size() * 10;
+      float cx = Math.max(8, Math.min(w - cw - 8, a.x() + a.w() / 2f - cw / 2f));
+      float cy = a.y() + a.h() + 8;
+      if (cy + chh > h - 8) cy = a.y() - chh - 8;   // no room below: above it
+      com.turtmod.ui.kit.PixelBox.box(ctx, cx, cy, cw, chh, Paint.alpha(t.bg, 0.98f), t.lineStrong);
+      Paint.uiText(ctx, f, TOUR[this.tourStep][1], cx + 10, cy + 8, TurtMenuScreen.TEXT);
+      String n = "Tour " + (this.tourStep + 1) + " of " + TOUR.length;
+      Paint.uiText(ctx, f, n, cx + cw - 10 - Paint.uiWidth(f, n), cy + 8, TurtMenuScreen.FAINT);
+      for (int i = 0; i < lines.size(); i++) ctx.method_51430(f, lines.get(i), Math.round(cx + 10), Math.round(cy + 22 + i * 10), TurtMenuScreen.MUTED, false);
+      float by = cy + chh - 20;
+      String nx = this.tourStep == TOUR.length - 1 ? "Done" : "Next";
+      float nw = Paint.uiWidth(f, nx) + 16, nxX = cx + cw - 10 - nw;
+      boolean nh = this.hover(mx, my, nxX, by, nw, 14);
+      com.turtmod.ui.kit.PixelBox.shape(ctx, nxX, by, nw, 14, 0, nh ? Paint.mix(TurtMenuScreen.ACCENT, 0xFFFFFFFF, 0.08f) : TurtMenuScreen.ACCENT);
+      Paint.uiText(ctx, f, nx, nxX + 8, by + 3, TurtMenuScreen.ACCENT_INK);
+      this.hits.add(new Hit("tour:next", nxX, by, nw, 14, null));
+      float sw2 = Paint.uiWidth(f, "Skip");
+      boolean sh2 = this.hover(mx, my, cx + 6, by, sw2 + 8, 14);
+      Paint.uiText(ctx, f, "Skip", cx + 10, by + 3, sh2 ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
+      this.hits.add(new Hit("tour:skip", cx + 6, by, sw2 + 8, 14, null));
+   }
+
+   private void tourEnd() {
+      this.tourStep = TOUR.length;
+      devTour = false;
+      TurtModConfig c = cfg();
+      if (c != null) {
+         c.misc.homeTourSeen = true;
+         com.turtmod.config.ConfigManager.save(c);
+      }
+   }
+
+   /** First visit: say what this is and offer the vanilla menu right away (top-right, under the bar). */
+   private void drawIntro(class_332 ctx, int mx, int my, float w, float y) {
+      class_327 f = this.font();
+      com.turtmod.ui.kit.Tokens t = com.turtmod.ui.kit.Tokens.cur();
+      float cw = 240, ch = 66, cx = w - 12 - cw, cy = y;
+      com.turtmod.ui.kit.PixelBox.box(ctx, cx, cy, cw, ch, Paint.alpha(t.bg, 0.95f), t.lineStrong);
+      Paint.uiText(ctx, f, "Prefer the vanilla menu?", cx + 10, cy + 9, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, "Switch any time in TurtMod › Menus.", cw - 20), cx + 10, cy + 22, TurtMenuScreen.MUTED);
+      float bw = (cw - 26) / 2f, by = cy + ch - 24;
+      boolean k = this.hover(mx, my, cx + 10, by, bw, 16), v = this.hover(mx, my, cx + 16 + bw, by, bw, 16);
+      com.turtmod.ui.kit.PixelBox.shape(ctx, cx + 10, by, bw, 16, 0, k ? Paint.mix(TurtMenuScreen.ACCENT, 0xFFFFFFFF, 0.08f) : TurtMenuScreen.ACCENT);
+      Paint.uiText(ctx, f, "Keep TurtMod", cx + 10 + (bw - Paint.uiWidth(f, "Keep TurtMod")) / 2f, by + 4, TurtMenuScreen.ACCENT_INK);
+      com.turtmod.ui.kit.PixelBox.box(ctx, cx + 16 + bw, by, bw, 16, v ? t.hoverOf(t.raised) : t.raised, t.lineStrong);
+      Paint.uiText(ctx, f, "Use vanilla", cx + 16 + bw + (bw - Paint.uiWidth(f, "Use vanilla")) / 2f, by + 4, TurtMenuScreen.TEXT);
+      this.hits.add(new Hit("intro:keep", cx + 10, by, bw, 16, null));
+      this.hits.add(new Hit("intro:vanilla", cx + 16 + bw, by, bw, 16, null));
    }
 
    private void drawProfiles(class_332 ctx, int mx, int my) {
       class_327 f = this.font();
+      com.turtmod.ui.kit.Tokens t = com.turtmod.ui.kit.Tokens.cur();
       List<ProfileManager.Profile> list = ProfileManager.list();
       Hit anchor = null;
       for (Hit hh : this.hits) if (hh.kind().equals("profiles")) anchor = hh;
       if (anchor == null) return;
-      float pw = 140, ph = Math.max(1, list.size()) * 16 + 24, px = anchor.x(), py = anchor.y() + anchor.h() + 3;
-      if (py + ph > this.field_22790 - 4) py = anchor.y() - ph - 3;
-      Paint.shadow(ctx, px, py, pw, ph, 8, 8, 0xFF000000);
-      com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 8, TurtMenuScreen.PANEL);
+      float pw = 150, ph = Math.max(1, list.size()) * 16 + 24, px = anchor.x(), py = anchor.y() + anchor.h() + 3;
+      if (py + ph > this.screenH - 4) py = anchor.y() - ph - 3;
+      com.turtmod.ui.kit.PixelBox.box(ctx, px, py, pw, ph, Paint.alpha(t.bg, 0.98f), t.lineStrong);
       ProfileManager.Profile act = ProfileManager.active();
-      float iy = py + 4;
+      float iy = py + 3;
       for (ProfileManager.Profile p : list) {
          boolean on = act != null && act.id.equals(p.id);
          boolean h = this.hover(mx, my, px + 3, iy, pw - 6, 16);
-         if (h) com.turtmod.ui.kit.PixelBox.round(ctx, px + 3, iy, pw - 6, 16, 5, TurtMenuScreen.SURFACE_2);
-         Paint.text(ctx, f, Paint.fit(f, p.name, pw - 30, 1f), px + 10, iy + 4, on ? TurtMenuScreen.ACCENT : TurtMenuScreen.TEXT);
-         if (on) ShellIcons.draw(ctx, ShellIcons.CHECK, px + pw - 18, iy + 4, 8, TurtMenuScreen.ACCENT);
+         if (h) com.turtmod.ui.kit.PixelBox.shape(ctx, px + 3, iy, pw - 6, 16, 0, TurtMenuScreen.ACCENT);
+         Paint.uiText(ctx, f, Paint.uiFit(f, p.name, pw - 34), px + 10, iy + 4, h ? TurtMenuScreen.ACCENT_INK : on ? TurtMenuScreen.ACCENT : TurtMenuScreen.TEXT);
+         if (on) ShellIcons.draw(ctx, ShellIcons.CHECK, px + pw - 20, iy + 2, 12, h ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.ACCENT);
          this.hits.add(new Hit("profile", px + 3, iy, pw - 6, 16, p));
          iy += 16;
       }
-      Paint.textScaled(ctx, f, "Manage profiles...", px + 10, iy + 5, 0.75f, TurtMenuScreen.MUTED);
-      this.hits.add(new Hit("profilesManage", px + 3, iy, pw - 6, 16, null));
+      Paint.rect(ctx, px + 6, iy + 2, pw - 12, 1, t.line);
+      boolean mh = this.hover(mx, my, px + 3, iy + 4, pw - 6, 16);
+      Paint.uiText(ctx, f, "Manage profiles...", px + 10, iy + 8, mh ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+      this.hits.add(new Hit("profilesManage", px + 3, iy + 4, pw - 6, 16, null));
    }
 
    // ------------------------------------------------------------------ input
@@ -440,12 +561,21 @@ public class HomeScreen extends ShellScreen {
       boolean wasProfiles = this.profilesOpen;
       this.profilesOpen = false;
       switch (h.kind()) {
+         case "tour:next" -> {
+            if (++this.tourStep >= TOUR.length) this.tourEnd();
+         }
+         case "tour:skip" -> this.tourEnd();
          case "classic" -> {
             classicSession = true;
             ShellToasts.push("Vanilla menu until restart", 0);
             mc.method_1507(new net.minecraft.class_442());
          }
          case "open" -> this.open((PlayData.Recent) h.p());
+         case "seg" -> {
+            this.heroWorlds = (Boolean) h.p();
+            PlayData.Recent hs = this.latest(false);
+            if (!this.heroWorlds && hs != null && (this.heroServer == null || !this.heroServer.field_3761.equalsIgnoreCase(hs.id))) this.pingHero(hs);
+         }
          case "warmup" -> {   // "Singleplayer": the Worlds list
             com.turtmod.ui.shell.worlds.WorldsScreen.openTab = "All";
             mc.method_1507(new net.minecraft.class_526(this));
@@ -460,6 +590,11 @@ public class HomeScreen extends ShellScreen {
          case "go:wardrobe" -> mc.method_1507(new com.turtmod.ui.menu.SkinsScreen(this));
          case "news" -> mc.method_1507(new com.turtmod.ui.menu.WhatsNewScreen(this));
          case "profiles" -> this.profilesOpen = !wasProfiles;
+         case "foreign" -> {   // does exactly what the mod's own button does
+            if (button != 0) return true;
+            net.minecraft.class_339 b = (net.minecraft.class_339) h.p();
+            com.turtmod.ui.ForeignButtons.press(b, new net.minecraft.class_11909(mx, my, new net.minecraft.class_11910(0, 0)), false);
+         }
          case "profile" -> {
             ProfileManager.Profile p = (ProfileManager.Profile) h.p();
             boolean ok = ProfileManager.switchTo(p.id);

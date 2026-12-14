@@ -20,18 +20,18 @@ public final class PageHeader {
       Kit.drawHeading(ctx, font, title, x + 15, y, 2, t.text);
       float cy = y + 19;
       if (desc != null && !desc.isEmpty()) {
-         Paint.text(ctx, font, Paint.fit(font, desc, w, 1f), Math.round(x), Math.round(cy), t.muted);
+         Paint.uiText(ctx, font, Paint.uiFit(font, desc, w), Math.round(x), Math.round(cy), t.muted);
          cy += 13;
       }
       if (tabs != null && tabs.length > 0) {
          cy += 2;
          float tx = x;
          for (int i = 0; i < tabs.length; i++) {
-            float tw = font.method_1727(tabs[i]) + 12;
+            float tw = Paint.uiWidth(font, tabs[i]) + 12;
             boolean on = i == sel;
             boolean hov = mx >= tx && mx < tx + tw && my >= cy && my < cy + 14;
             int ink = on ? t.accentText : hov ? t.text : t.muted;
-            Paint.text(ctx, font, tabs[i], Math.round(tx + 6), Math.round(cy + 2), ink);
+            Paint.uiText(ctx, font, tabs[i], Math.round(tx + 6), Math.round(cy + 2), ink);
             if (on) PixelBox.shape(ctx, tx + 2, cy + 12, tw - 4, 2, 0, t.accent);
             if (out != null) out.add(new Kit.Hit(id + ":" + i, tx, cy, tw, 14));
             tx += tw + 2;

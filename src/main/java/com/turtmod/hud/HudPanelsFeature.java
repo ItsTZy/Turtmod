@@ -33,10 +33,18 @@ public final class HudPanelsFeature {
    // Match the Inventory HUD slots EXACTLY (InventoryHudFeature: SLOT 18, GAP 2 -> pitch 20, PANEL_PADDING 4).
    // The old cramped 1px gap/pad made the accent slot outlines merge into an ugly block.
    private static final int POTION_SLOT = 18;
-   private static final int POTION_SLOT_PITCH = 20; // 2px gap, same as the inv HUD
+   private static final int POTION_SLOT_PITCH_BASE = 20; // 2px gap, same as the inv HUD (+ the user's Gap)
+   /** Potion HUD "Gap Between Effects" (px, can be negative) added to every style's spacing. */
+   private static int potionGap() {
+      TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      return c == null ? 0 : Math.max(-2, Math.min(16, c.hud.potionGap));
+   }
+   private static int potionSlotPitch() { return POTION_SLOT_PITCH_BASE + potionGap(); }
+   private static int vanPitch() { return VAN_PITCH_BASE + potionGap(); }
+   private static int cardGap() { return Math.max(0, CARD_GAP_BASE + potionGap()); }
    private static final int POTION_PAD = 4;         // 4px panel padding, same as the inv HUD
-   private static final int POTION_CELL_WIDTH = POTION_SLOT_PITCH;
-   private static final int POTION_CELL_HEIGHT = POTION_SLOT_PITCH;
+   private static final int POTION_CELL_WIDTH = potionSlotPitch();
+   private static final int POTION_CELL_HEIGHT = potionSlotPitch();
    private static final int POTION_MAX_SIMPLE_EFFECTS = 8;
    private static final int POTION_FULL_COL_WIDTH = 132;
    private static final int POTION_FULL_ROW_H = 22;
@@ -110,6 +118,10 @@ public final class HudPanelsFeature {
       if (stacks.isEmpty()) {
          return;
       }
+      if (config.hud.armorHudSplit && !editing(client)) {
+         renderArmorSplit(context, client, config, stacks, scale);
+         return;
+      }
       ArmorLayout L = armorLayout(config, stacks);
       int scaledWidth = client.method_22683().method_4486();
       int scaledHeight = client.method_22683().method_4502();
@@ -120,6 +132,37 @@ public final class HudPanelsFeature {
       if (HudEditorFeature.placeY(client, config.hud.armorHudY, sampleH) + sampleH >= scaledHeight - 1) y = scaledHeight - realH;
       x = Math.max(0, Math.min(x, scaledWidth - Math.round((float)L.width * scale)));
       y = Math.max(0, Math.min(y, scaledHeight - Math.round((float)L.height * scale)));
+      drawArmorAt(context, client, config, stacks, L, x, y, scale);
+   }
+
+   /** Split mode: first half of the slots (helmet, chestplate) left of the hotbar, the rest right of it, as two
+    *  horizontal strips sitting on the hotbar line. Moves out of the way of the vanilla offhand slot. */
+   private static void renderArmorSplit(class_332 context, class_310 client, TurtModConfig config, List<class_1799> stacks, float scale) {
+      int sw = client.method_22683().method_4486(), sh = client.method_22683().method_4502();
+      int left = sw / 2 - 91 - 3, right = sw / 2 + 91 + 3;
+      var p = client.field_1724;
+      if (p != null && !p.method_6079().method_7960()) {
+         if (p.method_6068() == net.minecraft.class_1306.field_6183) left -= 29; else right += 29;
+      }
+      int half = (stacks.size() + 1) / 2;
+      boolean wasVertical = config.hud.armorHudVertical;
+      config.hud.armorHudVertical = false;   // two rows beside the hotbar (layout reads the flag; restored below)
+      try {
+         for (int part = 0; part < 2; part++) {
+            List<class_1799> sub = part == 0 ? stacks.subList(0, half) : stacks.subList(half, stacks.size());
+            if (sub.isEmpty()) continue;
+            ArmorLayout L = armorLayout(config, sub);
+            int w = Math.round(L.width * scale), h = Math.round(L.height * scale);
+            int x = part == 0 ? left - w : right;
+            int y = sh - h;
+            drawArmorAt(context, client, config, sub, L, Math.max(0, x), Math.max(0, y), scale);
+         }
+      } finally {
+         config.hud.armorHudVertical = wasVertical;
+      }
+   }
+
+   private static void drawArmorAt(class_332 context, class_310 client, TurtModConfig config, List<class_1799> stacks, ArmorLayout L, int x, int y, float scale) {
       context.method_51448().pushMatrix();
       context.method_51448().translate((float)x, (float)y);
       context.method_51448().scale(scale, scale);
@@ -158,6 +201,12 @@ public final class HudPanelsFeature {
             CustomThemeRenderer.renderSlotCell(context, sx, sy, 18, 18, config, !stack.method_7960());
          }
          int inset = L.tray ? 3 : 1;
+         String countLabel = COUNT_LABEL.get(stack);
+         if (countLabel != null) {   // arrow total / free slots: our own number, no durability extras
+            context.method_51427(stack, sx + inset, sy + inset);
+            context.method_51432(client.field_1772, stack, sx + inset, sy + inset, countLabel);
+            continue;
+         }
          if (!stack.method_7960()) {
             context.method_51427(stack, sx + inset, sy + inset);
             context.method_51431(client.field_1772, stack, sx + inset, sy + inset);
@@ -322,7 +371,7 @@ public final class HudPanelsFeature {
       boolean before = L.side == TurtModConfig.ArmorHudSide.LEFT || L.side == TurtModConfig.ArmorHudSide.TOP;
       int along = 0, across;
       if (L.perp) {
-         int step = L.tray ? HOTBAR_STEP : 21;
+         int step = L.tray ? HOTBAR_STEP : 21 + Math.max(-3, config.hud.armorHudGap);   // one continuous tray keeps vanilla's step
          for (int i = 0; i < count; i++) {
             int a = i * step, c = before ? maxExt : 0;
             L.sx[i] = L.pad + (L.vertical ? c : a);
@@ -337,7 +386,7 @@ public final class HudPanelsFeature {
             int a = along + (before ? maxExt : 0);
             L.sx[i] = L.pad + (L.vertical ? 0 : a);
             L.sy[i] = L.pad + (L.vertical ? a : 0);
-            along += L.cell + maxExt + (i < count - 1 ? 1 : 0);
+            along += L.cell + maxExt + (i < count - 1 ? 1 + Math.max(-1, config.hud.armorHudGap) : 0);
          }
          across = L.cell;
       }
@@ -346,14 +395,50 @@ public final class HudPanelsFeature {
       return L;
    }
 
+
+   // ---- per-tick caches: the armor HUD's size / sample-set size / sample list were rebuilt ~6 times a frame
+   private static long cacheStamp = Long.MIN_VALUE;
+   private static Object cacheCfg;
+   private static int cacheEdit = -1;
+   private static PanelSize armorSizeCache;
+   private static int sampleWCache = -1, sampleHCache = -1;
+   private static List<class_1799> sampleListCache;
+
+   private static void cacheCheck(TurtModConfig config) {
+      class_310 mc = class_310.method_1551();
+      long stamp = mc != null && mc.field_1724 != null ? mc.field_1724.field_6012 : System.currentTimeMillis() / 50L;
+      int ed = mc != null && editing(mc) ? 1 : 0;
+      if (stamp != cacheStamp || config != cacheCfg || ed != cacheEdit) {
+         cacheStamp = stamp;
+         cacheCfg = config;
+         cacheEdit = ed;
+         armorSizeCache = null;
+         sampleWCache = sampleHCache = -1;
+         sampleListCache = null;
+         stacksCache = null;
+      }
+   }
+
    /** Scaled size of the sample set (what the main-menu editor shows). */
    private static int sampleScaled(TurtModConfig config, boolean width) {
-      ArmorLayout L = armorLayout(config, sampleArmor(config));
-      return Math.round((float)(width ? L.width : L.height) * CustomThemeRenderer.getHudScale(config, config.hud.armorHudScalePercent));
+      cacheCheck(config);
+      if (sampleWCache < 0) {
+         ArmorLayout L = armorLayout(config, sampleArmor(config));
+         float sc = CustomThemeRenderer.getHudScale(config, config.hud.armorHudScalePercent);
+         sampleWCache = Math.round((float) L.width * sc);
+         sampleHCache = Math.round((float) L.height * sc);
+      }
+      return width ? sampleWCache : sampleHCache;
    }
 
    /** Real size in a world (what you wear), the sample set's in the main menu. */
    private static PanelSize getArmorHudSize(TurtModConfig config) {
+      cacheCheck(config);
+      if (armorSizeCache == null) armorSizeCache = getArmorHudSizeUncached(config);
+      return armorSizeCache;
+   }
+
+   private static PanelSize getArmorHudSizeUncached(TurtModConfig config) {
       class_310 c = class_310.method_1551();
       List<class_1799> stacks = c != null && c.field_1724 != null ? getArmorHudStacks(c, config) : new ArrayList<>();
       if (stacks.isEmpty()) stacks = sampleArmor(config);
@@ -377,6 +462,8 @@ public final class HudPanelsFeature {
 
    /** Preview armor (built on first use, never in a static initializer): diamond set, a bit worn. */
    private static List<class_1799> sampleArmor(TurtModConfig config) {
+      cacheCheck(config);
+      if (sampleListCache != null) return sampleListCache;
       if (sampleArmor == null) {
          net.minecraft.class_1792[] items = {net.minecraft.class_1802.field_8805, net.minecraft.class_1802.field_8058,
             net.minecraft.class_1802.field_8348, net.minecraft.class_1802.field_8285};
@@ -392,6 +479,9 @@ public final class HudPanelsFeature {
       if (config.hud.armorHudShowOffhand) out.add(new class_1799(net.minecraft.class_1802.field_8288));
       out.addAll(sampleArmor);
       if (config.hud.armorHudShowMainHand) out.add(new class_1799(net.minecraft.class_1802.field_8802));
+      class_310 mc = class_310.method_1551();
+      if (mc != null) addCounters(mc, config, out);
+      sampleListCache = out;
       return out;
    }
 
@@ -408,6 +498,14 @@ public final class HudPanelsFeature {
 
    private static List<class_1799> getArmorHudStacks(class_310 client, TurtModConfig config) {
       if (editing(client) && !hasArmorHudItems(client, config)) return sampleArmor(config);
+      cacheCheck(config);   // what you wear / hold changes at most once a tick
+      if (stacksCache == null) stacksCache = getArmorHudStacksUncached(client, config);
+      return stacksCache;
+   }
+
+   private static List<class_1799> stacksCache;
+
+   private static List<class_1799> getArmorHudStacksUncached(class_310 client, TurtModConfig config) {
       List<class_1799> stacks = new ArrayList();
       if (config.hud.armorHudShowOffhand) {
          class_1799 off = client.field_1724.method_6079();
@@ -417,6 +515,7 @@ public final class HudPanelsFeature {
       }
 
       for(class_1304 slot : ARMOR_ORDER) {
+         if (!pieceOn(config, slot)) continue;
          class_1799 st = client.field_1724.method_6118(slot);
          if (config.hud.armorHudHideEmptySlots && st.method_7960()) continue;
          stacks.add(st);
@@ -430,7 +529,51 @@ public final class HudPanelsFeature {
       }
 
       if (config.hud.armorHudReverse) java.util.Collections.reverse(stacks);
+      addCounters(client, config, stacks);
       return stacks;
+   }
+
+   /** Extra slots after the armour (Inventory HUD+ idea): total arrows and free inventory slots, drawn with a
+    *  custom count label. Marker stacks are compared by identity in the draw loop. */
+   private static final java.util.Map<class_1799, String> COUNT_LABEL = new java.util.WeakHashMap<>();   // ItemStack has identity equals; old markers drop on GC
+
+   /** "Show Helmet / Chestplate / Leggings / Boots" (Inventory HUD+ per-slot visibility). */
+   private static boolean pieceOn(TurtModConfig c, class_1304 slot) {
+      return switch (slot) {
+         case field_6169 -> c.hud.armorHudShowHelmet;
+         case field_6174 -> c.hud.armorHudShowChest;
+         case field_6172 -> c.hud.armorHudShowLegs;
+         case field_6166 -> c.hud.armorHudShowBoots;
+         default -> true;
+      };
+   }
+
+   private static void addCounters(class_310 client, TurtModConfig config, List<class_1799> stacks) {
+      if (!config.hud.armorHudArrowCount && !config.hud.armorHudFreeSlots) return;
+      int arrows = 0, free = 0;
+      var inv = client.field_1724 != null ? client.field_1724.method_31548() : null;
+      if (inv != null) {
+         for (int i = 0; i < 36; i++) {
+            class_1799 st = inv.method_5438(i);
+            if (st.method_7960()) free++;
+            else if (st.method_7909() instanceof net.minecraft.class_1744) arrows += st.method_7947();
+         }
+         class_1799 off = client.field_1724.method_6079();
+         if (off.method_7909() instanceof net.minecraft.class_1744) arrows += off.method_7947();
+      } else {
+         arrows = 64;
+         free = 12;
+      }
+      if (config.hud.armorHudArrowCount && (arrows > 0 || editing(client))) {
+         class_1799 m = new class_1799(net.minecraft.class_1802.field_8107);
+         COUNT_LABEL.put(m, String.valueOf(arrows));
+         stacks.add(m);
+      }
+      if (config.hud.armorHudFreeSlots) {
+         class_1799 m = new class_1799(net.minecraft.class_1802.field_8106);
+         COUNT_LABEL.put(m, String.valueOf(free));
+         stacks.add(m);
+      }
    }
 
    private static int getArmorLaneWidth() {
@@ -470,15 +613,26 @@ public final class HudPanelsFeature {
 
       int max = stack.method_7936();
       int damage = stack.method_7919();
+      // the same few texts are asked for several times every frame (drawing + layout): build each once
+      long key = ((long) mode.ordinal() << 56) | ((long) (damage & 0xFFFFFFF) << 28) | (max & 0xFFFFFFF);
+      String cached = DURA_TEXT.get(key);
+      if (cached != null) return cached;
       int remaining = Math.max(0, max - damage);
-      return switch (mode) {
+      String text = switch (mode) {
          case PERCENT -> Math.max(0, Math.round((float)remaining * 100.0F / (float)Math.max(1, max))) + "%";
          case DAMAGE -> Integer.toString(damage);
          case REMAINING -> Integer.toString(remaining);
          case FRACTION -> remaining + "/" + max;
          case OFF -> null;
       };
+      if (text != null) {
+         if (DURA_TEXT.size() > 512) DURA_TEXT.clear();
+         DURA_TEXT.put(key, text);
+      }
+      return text;
    }
+
+   private static final java.util.HashMap<Long, String> DURA_TEXT = new java.util.HashMap<>();
 
    private static boolean isLowDurability(class_1799 stack, int thresholdPercent) {
       if (stack.method_7960() || !stack.method_7963()) {
@@ -683,12 +837,12 @@ public final class HudPanelsFeature {
          if (config.hud.potionHudHorizontal) {
             int w = mini ? CARD_MINI_H + 6 : CARD_ICON;   // vertical stacks: icon over bar/pill
             int h = mini ? CARD_ICON_MINI + 5 : CARD_ICON + 3 + CARD_PILL_H;
-            return new PanelSize(count * (w + CARD_GAP) - CARD_GAP, h);
+            return new PanelSize(count * (w + cardGap()) - cardGap(), h);
          }
-         return new PanelSize(cw, count * (ch + CARD_GAP) - CARD_GAP);
+         return new PanelSize(cw, count * (ch + cardGap()) - cardGap());
       }
       if (style == TurtModConfig.PotionHudStyle.VANILLA || style == TurtModConfig.PotionHudStyle.VANILLA_CLASSIC) {
-         int len = count * VAN_PITCH - (VAN_PITCH - VAN_BG);
+         int len = count * vanPitch() - (vanPitch() - VAN_BG);
          return config.hud.potionHudHorizontal ? new PanelSize(len, VAN_BG) : new PanelSize(VAN_BG, len);
       }
       if (style == TurtModConfig.PotionHudStyle.INVENTORY) {
@@ -705,8 +859,8 @@ public final class HudPanelsFeature {
       // so the panel can never be bigger than the screen (see potionIconGrid).
       int[] grid = potionIconGrid(config, count);
       int cols = grid[0], rows = grid[1];
-      int w = 2 * POTION_PAD + cols * POTION_SLOT_PITCH - (POTION_SLOT_PITCH - POTION_SLOT);
-      int h = 2 * POTION_PAD + rows * POTION_SLOT_PITCH - (POTION_SLOT_PITCH - POTION_SLOT);
+      int w = 2 * POTION_PAD + cols * potionSlotPitch() - (potionSlotPitch() - POTION_SLOT);
+      int h = 2 * POTION_PAD + rows * potionSlotPitch() - (potionSlotPitch() - POTION_SLOT);
       return new PanelSize(w, h);
    }
 
@@ -719,18 +873,18 @@ public final class HudPanelsFeature {
       class_310 mc = class_310.method_1551();
       float scale = CustomThemeRenderer.getHudScale(config, config.hud.potionHudScalePercent);
       int margin = 4;
-      int slack = POTION_SLOT_PITCH - POTION_SLOT; // trailing gap the last slot doesn't use
+      int slack = potionSlotPitch() - POTION_SLOT; // trailing gap the last slot doesn't use
       if (config.hud.potionHudHorizontal) {
          int availW = (mc != null && mc.method_22683() != null) ? mc.method_22683().method_4486() : 10000;
-         int usable = Math.max(POTION_SLOT_PITCH, Math.round(availW / Math.max(0.01F, scale)) - 2 * margin - 2 * POTION_PAD);
-         int maxCols = Math.max(1, (usable + slack) / POTION_SLOT_PITCH);
+         int usable = Math.max(potionSlotPitch(), Math.round(availW / Math.max(0.01F, scale)) - 2 * margin - 2 * POTION_PAD);
+         int maxCols = Math.max(1, (usable + slack) / potionSlotPitch());
          int cols = Math.min(count, maxCols);
          int rows = (int) Math.ceil((double) count / cols);
          return new int[]{cols, rows};
       } else {
          int availH = (mc != null && mc.method_22683() != null) ? mc.method_22683().method_4502() : 10000;
-         int usable = Math.max(POTION_SLOT_PITCH, Math.round(availH / Math.max(0.01F, scale)) - 2 * margin - 2 * POTION_PAD);
-         int maxRows = Math.max(1, (usable + slack) / POTION_SLOT_PITCH);
+         int usable = Math.max(potionSlotPitch(), Math.round(availH / Math.max(0.01F, scale)) - 2 * margin - 2 * POTION_PAD);
+         int maxRows = Math.max(1, (usable + slack) / potionSlotPitch());
          int rows = Math.min(count, maxRows);
          int cols = (int) Math.ceil((double) count / rows);
          return new int[]{cols, rows};
@@ -774,7 +928,7 @@ public final class HudPanelsFeature {
 
    /** Vanilla inventory look: the same effect panels, icon, "Name II" and timer as next to the inventory. */
    // Vanilla style (round 10, idea from Status Effect Timer / EffectTimerPlus; own code): vanilla's own effect tile
-   private static final int VAN_BG = 24, VAN_PITCH = 25;
+   private static final int VAN_BG = 24, VAN_PITCH_BASE = 25;
    private static final net.minecraft.class_2960 VAN_BG_TEX = net.minecraft.class_2960.method_60656("hud/effect_background");
    private static final net.minecraft.class_2960 VAN_BG_AMBIENT = net.minecraft.class_2960.method_60656("hud/effect_background_ambient");
 
@@ -784,8 +938,8 @@ public final class HudPanelsFeature {
       boolean horizontal = h.potionHudHorizontal;
       for (int i = 0; i < effects.size(); i++) {
          class_1293 e = effects.get(i);
-         int ex = horizontal ? x + i * VAN_PITCH : x;
-         int ey = horizontal ? y : y + i * VAN_PITCH;
+         int ex = horizontal ? x + i * vanPitch() : x;
+         int ey = horizontal ? y : y + i * vanPitch();
          drawEffectFrame(ctx, h, e.method_5591(), ex, ey);
          // icon, with vanilla's fade-out pulse in the last 10 s
          float a = 1f;
@@ -990,7 +1144,7 @@ public final class HudPanelsFeature {
       }
    }
 
-   private static final int CARD_ICON = 22, CARD_ICON_MINI = 18, CARD_PILL_W = 40, CARD_PILL_H = 14, CARD_GAP = 3;
+   private static final int CARD_ICON = 22, CARD_ICON_MINI = 18, CARD_PILL_W = 40, CARD_PILL_H = 14, CARD_GAP_BASE = 3;
    private static final int CARD_W = CARD_ICON + 3 + CARD_PILL_W, CARD_H = CARD_ICON;
    private static final int CARD_MINI_W = CARD_ICON_MINI + 5, CARD_MINI_H = CARD_ICON_MINI;
    /** Longest duration seen per effect type, so the mini bar can show how much is left. */
@@ -1023,18 +1177,18 @@ public final class HudPanelsFeature {
          class_1293 e = effects.get(i);
          int ex, ey;
          if (horiz) {
-            int stride = (mini ? CARD_MINI_H + 6 : CARD_ICON) + CARD_GAP;
+            int stride = (mini ? CARD_MINI_H + 6 : CARD_ICON) + cardGap();
             ex = x + i * stride;
             ey = y;
          } else {
             ex = x;
-            ey = y + i * ((mini ? CARD_MINI_H : CARD_H) + CARD_GAP);
+            ey = y + i * ((mini ? CARD_MINI_H : CARD_H) + cardGap());
          }
          // icon tile
          CustomThemeRenderer.smoothRound(ctx, ex, ey, icon, icon, Math.min(4, config.theme.hudRoundness), cardTile(config));
          drawEffectIcon(ctx, e, ex + (icon - 18) / 2, ey + (icon - 18) / 2);
          if (e.method_5578() > 0) {
-            String lvl = String.valueOf(e.method_5578() + 1);
+            String lvl = CustomThemeRenderer.num(e.method_5578() + 1);
             ctx.method_51433(client.field_1772, lvl, ex + icon - 1 - client.field_1772.method_1727(lvl), ey + 1, 0xFFFFFFFF, true);
          }
          boolean infinite = e.method_48559();
@@ -1127,8 +1281,8 @@ public final class HudPanelsFeature {
          // Horizontal fills across-then-down; vertical fills down-then-across.
          int col = horizontal ? (i % cols) : (i / rows);
          int row = horizontal ? (i / cols) : (i % rows);
-         int slotX = startX + col * POTION_SLOT_PITCH;
-         int slotY = startY + row * POTION_SLOT_PITCH;
+         int slotX = startX + col * potionSlotPitch();
+         int slotY = startY + row * potionSlotPitch();
          // active=false → the subtle hairline border, not the bold accent outline (which read too thick).
          CustomThemeRenderer.renderSlotCell(context, slotX, slotY, POTION_SLOT, POTION_SLOT, config, false);
          drawEffectIcon(context, effect, slotX + 1, slotY + 1);

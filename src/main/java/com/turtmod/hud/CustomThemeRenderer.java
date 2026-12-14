@@ -53,6 +53,7 @@ public final class CustomThemeRenderer {
       }
       context.method_51448().pushMatrix();
       context.method_51448().scale(1f / s, 1f / s);
+      GuiBatch.begin();
       try {
          int X = Math.round(x * s), Y = Math.round(y * s), W = Math.round((x + w) * s) - X, H = Math.round((y + h) * s) - Y;
          float R = Math.min(r * s, Math.min(W, H) / 2f);
@@ -80,6 +81,7 @@ public final class CustomThemeRenderer {
             drawEdge(context, X, Y, W, H, R, s, config);
          }
       } finally {
+         GuiBatch.end(context);
          context.method_51448().popMatrix();
       }
    }
@@ -106,6 +108,7 @@ public final class CustomThemeRenderer {
       float s = pixelScale(context);
       context.method_51448().pushMatrix();
       context.method_51448().scale(1f / s, 1f / s);
+      GuiBatch.begin();
       try {
          int X = Math.round(ix * s), Y = Math.round(iy * s), W = Math.round((ix + iw) * s) - X, H = Math.round((iy + ih) * s) - Y;
          float RR = Math.min(r * s, Math.min(W, H) / 2f);
@@ -120,6 +123,7 @@ public final class CustomThemeRenderer {
             span(context, X + b, X + W - b, Y + j, color);
          }
       } finally {
+         GuiBatch.end(context);
          context.method_51448().popMatrix();
       }
    }
@@ -142,9 +146,21 @@ public final class CustomThemeRenderer {
 
    private static float lastR = Float.NaN;
    private static float[] lastTable;
+   private static float lastR2 = Float.NaN;
+   private static float[] lastTable2;
 
    private static float[] insetTable(float R) {
       if (R == lastR) return lastTable;   // round 12 (JFR): no boxed key + capturing lambda on every row
+      if (R == lastR2) {   // the edge alternates inner/outer radius every row: keep both
+         float[] t = lastTable2;
+         lastTable2 = lastTable;
+         lastR2 = lastR;
+         lastTable = t;
+         lastR = R;
+         return t;
+      }
+      lastR2 = lastR;
+      lastTable2 = lastTable;
       lastR = R;
       return lastTable = INSET_TABLES.computeIfAbsent(Float.floatToIntBits(R), k -> {
          float[] t = new float[(int) Math.ceil(R)];
@@ -172,14 +188,14 @@ public final class CustomThemeRenderer {
       int fa = (int) Math.floor(xa), fb = (int) Math.floor(xb);
       if (fb == fa) {
          int al = Math.round(a * (xb - xa));
-         if (al >= 8) c.method_25294(fa, y, fa + 1, y + 1, al << 24 | rgb);
+         if (al >= 8) GuiBatch.fill(c, fa, y, fa + 1, y + 1, al << 24 | rgb);
          return;
       }
       int left = Math.round(a * (1f - (xa - fa)));
-      if (left >= 8) c.method_25294(fa, y, fa + 1, y + 1, left << 24 | rgb);
-      if (fb > fa + 1) c.method_25294(fa + 1, y, fb, y + 1, argb);
+      if (left >= 8) GuiBatch.fill(c, fa, y, fa + 1, y + 1, left << 24 | rgb);
+      if (fb > fa + 1) GuiBatch.fill(c, fa + 1, y, fb, y + 1, argb);
       int right = Math.round(a * (xb - fb));
-      if (right >= 8) c.method_25294(fb, y, fb + 1, y + 1, right << 24 | rgb);
+      if (right >= 8) GuiBatch.fill(c, fb, y, fb + 1, y + 1, right << 24 | rgb);
    }
 
    /**
@@ -203,8 +219,8 @@ public final class CustomThemeRenderer {
          int col = grad ? (alpha << 24) | (g.colorAt(OH > 1 ? (float) jo / (OH - 1) : 0f) & 0xFFFFFF) : solid;
          if (straight && !grad) {   // the straight middle part of both sides, in one go
             int end = OH - band;
-            c.method_25294(OX, OY + jo, X, OY + end, solid);
-            c.method_25294(X + W, OY + jo, OX + OW, OY + end, solid);
+            GuiBatch.fill(c, OX, OY + jo, X, OY + end, solid);
+            GuiBatch.fill(c, X + W, OY + jo, OX + OW, OY + end, solid);
             jo = end - 1;
             continue;
          }
@@ -366,8 +382,17 @@ public final class CustomThemeRenderer {
          }
          return w;
       }
-      return textRenderer.method_1727(content);
+      Integer w = PLAIN_WIDTH.get(content);   // same: measured once per string, not every frame
+      if (w == null) {
+         w = textRenderer.method_1727(content);
+         PLAIN_WIDTH.put(content, w);
+      }
+      return w;
    }
+
+   private static final java.util.Map<String, Integer> PLAIN_WIDTH = lru(1024);
+   private static final java.util.Map<String, net.minecraft.class_5481> SEQ_PLAIN = lru(1024);
+   private static final java.util.Map<String, net.minecraft.class_5481> SEQ_BOLD = lru(512);
 
    // Small bounded caches (render thread only): the same few HUD strings are drawn every frame.
    private static final java.util.Map<String, Integer> BOLD_WIDTH = lru(512);
@@ -402,10 +427,17 @@ public final class CustomThemeRenderer {
       }
       if (g != null && g.isGradient()) {
          drawGradientString(context, tr, s, x, y, color, g, config);
-      } else if (config.theme.hudTextBold) {
-         context.method_51439(tr, boldText(s), x, y, color, config.theme.enableShadows);
       } else {
-         context.method_51433(tr, s, x, y, color, config.theme.enableShadows);
+         // Prepared once per string (the game re-runs its text reordering for every string, every frame otherwise).
+         // HUD values change at most once a tick, so this hits almost every frame.
+         boolean bold = config.theme.hudTextBold;
+         java.util.Map<String, net.minecraft.class_5481> m = bold ? SEQ_BOLD : SEQ_PLAIN;
+         net.minecraft.class_5481 seq = m.get(s);
+         if (seq == null) {
+            seq = bold ? boldText(s).method_30937() : net.minecraft.class_2477.method_10517().method_30934(net.minecraft.class_5348.method_29430(s));
+            m.put(s, seq);
+         }
+         context.method_51430(tr, seq, x, y, color, config.theme.enableShadows);
       }
    }
 
@@ -443,13 +475,16 @@ public final class CustomThemeRenderer {
          ctx.method_51433(f, s, x, y, color, shadow);
          return;
       }
-      int a = color & 0xFF000000;
-      int n = s.length(), cx = x;
-      for (int i = 0; i < n; i++) {
-         String ch = s.substring(i, i + 1);
-         ctx.method_51433(f, ch, cx, y, a | (g.colorAt(i / (float) (n - 1)) & 0xFFFFFF), shadow);
-         cx += f.method_1727(ch);
+      GradKey k = new GradKey(s, java.util.Arrays.hashCode(g.stops), g.stops.length, 0, -1);
+      net.minecraft.class_5481 seq = GRAD_SEQ.get(k);
+      if (seq == null) {
+         int n = s.length();
+         net.minecraft.class_2583[] styles = new net.minecraft.class_2583[n];
+         for (int i = 0; i < n; i++) styles[i] = net.minecraft.class_2583.field_24360.method_36139(g.colorAt(i / (float) (n - 1)) & 0xFFFFFF);
+         seq = sequence(s, styles);
+         GRAD_SEQ.put(k, seq);
       }
+      ctx.method_51430(f, seq, x, y, (color & 0xFF000000) | 0xFFFFFF, shadow);
    }
 
    public static int applyAlpha(int color, int alpha) {
@@ -505,6 +540,16 @@ public final class CustomThemeRenderer {
 
    }
 
+   private static final String[] NUMS = new String[2048];
+
+   /** Number text for HUD labels without a new String every frame (0..2047 made once). */
+   public static String num(int n) {
+      if (n < 0 || n >= NUMS.length) return String.valueOf(n);
+      String t = NUMS[n];
+      if (t == null) NUMS[n] = t = String.valueOf(n);
+      return t;
+   }
+
    private static final String[] ASCII = new String[128];
 
    static {
@@ -515,7 +560,6 @@ public final class CustomThemeRenderer {
    private static void drawGradientString(class_332 context, class_327 tr, String s, int x, int y, int baseColor,
                                           TurtModConfig.GradientDef grad, TurtModConfig config) {
       int alpha = baseColor >>> 24 & 255;
-      int total = Math.max(1, tr.method_1727(s));
       float phase = 0f;
       if (grad.animate) {
          float period = Math.max(500f, 6000f / Math.max(0.1f, grad.speed));
@@ -523,16 +567,53 @@ public final class CustomThemeRenderer {
       }
       boolean bold = config.theme.hudTextBold;
       boolean shadow = config.theme.enableShadows;
-      int cx = x;
-      for (int i = 0; i < s.length(); i++) {
-         char c = s.charAt(i);
-         String ch = c < 128 ? ASCII[c] : String.valueOf(c);
-         float t = (float)(cx - x) / total + phase;
-         int col = (alpha << 24) | (grad.colorAt(t) & 0xFFFFFF);
-         if (bold) context.method_51439(tr, boldText(ch), cx, y, col, shadow);
-         else context.method_51433(tr, ch, cx, y, col, shadow);
-         cx += textWidth(tr, ch, config);
+      // The finished per-letter sequence is immutable, so it is cached (string + colours + bold + animation step)
+      // and only re-submitted each frame. Animated gradients step 240 times per period (smaller than one colour step).
+      int step = grad.animate ? Math.round(phase * 240f) : -1;
+      if (grad.animate) phase = step / 240f;
+      GradKey key = new GradKey(s, java.util.Arrays.hashCode(grad.stops), grad.stops.length, bold ? 2 : 1, step);
+      net.minecraft.class_5481 cached = GRAD_SEQ.get(key);
+      if (cached != null) {
+         context.method_51430(tr, cached, x, y, (alpha << 24) | 0xFFFFFF, shadow);
+         return;
       }
+      // One draw call for the whole string, each letter carrying its own colour in its style (exactly how coloured
+      // chat is drawn). Same glyphs, same per-letter colours and positions as drawing letter by letter, without
+      // building a separate text job per letter every frame.
+      int total = Math.max(1, tr.method_1727(s));   // only on a cache miss
+      int n = s.length();
+      net.minecraft.class_2583[] styles = new net.minecraft.class_2583[n];   // own array: the GUI draws text later in the frame
+      int cx = 0;
+      for (int i = 0; i < n; i++) {
+         char c = s.charAt(i);
+         float t = (float) cx / total + phase;
+         net.minecraft.class_2583 st = net.minecraft.class_2583.field_24360.method_36139(grad.colorAt(t) & 0xFFFFFF);
+         styles[i] = bold ? st.method_10982(true) : st;
+         cx += textWidth(tr, c < 128 ? ASCII[c] : String.valueOf(c), config);
+      }
+      net.minecraft.class_5481 seq = sequence(s, styles);
+      GRAD_SEQ.put(key, seq);
+      context.method_51430(tr, seq, x, y, (alpha << 24) | 0xFFFFFF, shadow);
+   }
+
+   private record GradKey(String s, int stopsHash, int stopsLen, int mode, int step) {
+   }
+
+   /** Render thread only. Values are immutable per-letter sequences, safe to reuse across frames. */
+   private static final java.util.Map<GradKey, net.minecraft.class_5481> GRAD_SEQ = new java.util.LinkedHashMap<>(128, 0.75f, true) {
+      @Override
+      protected boolean removeEldestEntry(java.util.Map.Entry<GradKey, net.minecraft.class_5481> e) {
+         return size() > 384;
+      }
+   };
+
+   private static net.minecraft.class_5481 sequence(String str, net.minecraft.class_2583[] styles) {
+      return visitor -> {
+         for (int i = 0; i < str.length(); i++) {
+            if (!visitor.accept(i, styles[i], str.charAt(i))) return false;
+         }
+         return true;
+      };
    }
 
    public static void drawHudLabel(class_332 context, class_327 textRenderer, String content, int x, int y, int color, TurtModConfig config) {

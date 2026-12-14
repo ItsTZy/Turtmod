@@ -45,13 +45,13 @@ public class NickNameScreen extends class_437 {
       float x = (this.field_22789 - w) / 2f, y = (this.field_22790 - h) / 2f + (1f - this.open) * 6f;
       Paint.shadow(ctx, x, y, w, h, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, h, 10, TurtMenuScreen.PANEL);
-      Paint.text(ctx, f, this.server ? "Server Nickname" : "Nickname", x + 12, y + 11, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, this.server ? "a /nick the server shows for you: hidden too" : "shown instead of your name, only on your screen",
+      Paint.uiText(ctx, f, this.server ? "Server Nickname" : "Nickname", x + 12, y + 11, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, this.server ? "a /nick the server shows for you: hidden too" : "shown instead of your name, only on your screen",
          x + 12, y + 23, 0.75f, TurtMenuScreen.FAINT);
       com.turtmod.ui.kit.PixelBox.round(ctx, x + 10, y + 36, w - 20, 17, 5, Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.18f));
       String shown = this.text + ((System.currentTimeMillis() / 500L) % 2L == 0L ? "_" : "");
-      Paint.text(ctx, f, Paint.fit(f, shown, w - 34, 1f), x + 17, y + 41, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, "Enter  save   ·   Esc  cancel", x + 12, y + h - 14, 0.75f, TurtMenuScreen.FAINT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, shown, w - 34, 1f), x + 17, y + 41, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, "Enter  save   ·   Esc  cancel", x + 12, y + h - 14, 0.75f, TurtMenuScreen.FAINT);
    }
 
    @Override

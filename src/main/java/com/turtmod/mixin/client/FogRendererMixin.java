@@ -41,6 +41,7 @@ public abstract class FogRendererMixin {
    @ModifyArgs(method = "method_3211", at = @At(value = "INVOKE",
       target = "Lnet/minecraft/class_758;method_71110(Ljava/nio/ByteBuffer;ILorg/joml/Vector4f;FFFFFF)V"), require = 0)
    private void turtmod$fogValues(Args args) {
+      if (com.turtmod.visual.FogTweaks.active() == null) return;   // fog tweaks off: no copies, no work
       float[] v = {args.get(3), args.get(4), args.get(5), args.get(6), args.get(7), args.get(8)};
       float[] before = v.clone();
       FogTweaks.apply(v, turtmod$fogCam == null ? null : turtmod$fogCam.method_19331(), turtmod$fogWorld, turtmod$fogChunks * 16f);

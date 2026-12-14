@@ -62,6 +62,7 @@ public final class ModuleToastFeature {
       if (label == null || label.isEmpty()) {
          return;
       }
+      com.turtmod.ui.shell.ShellToasts.remember(label + (on ? " on" : " off"), on ? 0 : 0xFF7C8E85);
       for (Toast t : TOASTS) {
          if (t.label.equals(label)) {
             t.on = on;

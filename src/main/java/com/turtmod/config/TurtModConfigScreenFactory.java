@@ -56,6 +56,7 @@ public final class TurtModConfigScreenFactory {
          case COMBAT_INFO -> "Combat Info";
          case COOLDOWNS -> "Cooldowns";
          case ENCHANT_GLINT -> "Enchant Glint";
+         case OLD_ANIMATIONS -> "Old Animations";
          case KEYSTROKES -> "Keystrokes";
          case CPS_COUNTER -> "CPS Counter";
          case SPRINT_HUD -> "Sprint Display";
@@ -298,10 +299,16 @@ public final class TurtModConfigScreenFactory {
             cfg.hud.combatSpear = dh.combatSpear;
             cfg.hud.combatInfoScalePercent = dh.combatInfoScalePercent;
          }
+         case OLD_ANIMATIONS -> {
+            cfg.visual.oldAnimEnabled = dv.oldAnimEnabled;
+            com.turtmod.visual.OldAnimations.applyPreset(cfg.visual, TurtModConfig.OldAnimPreset.VANILLA);
+            cfg.visual.oldBlockHitAir = false;
+         }
          case ENCHANT_GLINT -> {
             cfg.visual.glintColorOn = dv.glintColorOn;
             cfg.visual.glintColor = dv.glintColor;
             cfg.visual.oldGlint = dv.oldGlint;
+            cfg.visual.potionGlint = dv.potionGlint;
             cfg.visual.glintCustomColor = dv.glintCustomColor;
          }
          case COOLDOWNS -> {
@@ -382,6 +389,8 @@ public final class TurtModConfigScreenFactory {
          case SCOREBOARD -> {
             cfg.visual.hideScoreboard = dv.hideScoreboard;
             cfg.visual.scoreboardHideNumbers = dv.scoreboardHideNumbers;
+            cfg.visual.scoreboardHideOnlySequential = dv.scoreboardHideOnlySequential;
+            cfg.visual.scoreboardHideWithF3 = dv.scoreboardHideWithF3;
             cfg.visual.scoreboardHideBackground = dv.scoreboardHideBackground;
             cfg.visual.scoreboardScalePercent = dv.scoreboardScalePercent;
             cfg.visual.scoreboardOffsetX = dv.scoreboardOffsetX;
@@ -532,7 +541,7 @@ public final class TurtModConfigScreenFactory {
          case FULLBRIGHT -> group
             .addOption(bool("Enabled", () -> cfg.visual.fullbright.enabled, v -> cfg.visual.fullbright.enabled = v))
             .addOption(bool("Night Vision Method", () -> cfg.visual.fullbrightNightVision, v -> cfg.visual.fullbrightNightVision = v))
-            .addOption(intOpt("Brightness %", () -> cfg.visual.fullbrightPercent, v -> cfg.visual.fullbrightPercent = v, 0, 2000, 25))
+            .addOption(intOpt("Brightness %", () -> cfg.visual.fullbrightPercent, v -> cfg.visual.fullbrightPercent = v, 0, 2000, 1))
             .addOption(bool("Smooth Fade", () -> cfg.visual.fullbrightSmooth, v -> cfg.visual.fullbrightSmooth = v))
             .addOption(intOpt("Fade Time (ms)", () -> cfg.visual.fullbrightFadeMs, v -> cfg.visual.fullbrightFadeMs = v, 0, 2000, 50))
             .addOption(bool("Remove Darkness Effect", () -> cfg.visual.fullbrightRemoveDarkness, v -> cfg.visual.fullbrightRemoveDarkness = v));
@@ -541,18 +550,21 @@ public final class TurtModConfigScreenFactory {
             .addOption(intOpt("Sensitivity %", () -> cfg.visual.freelookSensitivityPercent, v -> cfg.visual.freelookSensitivityPercent = v, 25, 200, 1))
             .addOption(bool("Toggle Mode", () -> cfg.visual.freelookToggleMode, v -> cfg.visual.freelookToggleMode = v))
             .addOption(bool("Invert Up/Down", () -> cfg.visual.freelookInvertY, v -> cfg.visual.freelookInvertY = v))
+            .addOption(intOpt("Head Turn Limit (degrees, 0 = none)", () -> cfg.visual.freelookYawLimit, v -> cfg.visual.freelookYawLimit = v, 0, 180, 1))
             .addOption(bool("Scroll To Change Distance", () -> cfg.visual.freelookScrollDistance, v -> cfg.visual.freelookScrollDistance = v))
             .addOption(bool("Look From The Front (F5 flips front/back while held)", () -> cfg.visual.freelookFrontView, v -> cfg.visual.freelookFrontView = v));
          case HIT_COLOR -> group
             .addOption(bool("Enabled", () -> cfg.visual.hitColor.enabled, v -> cfg.visual.hitColor.enabled = v))
             .addOption(color("Color", () -> cfg.visual.hitColor.color, v -> cfg.visual.hitColor.setColor(v)))
             .addOption(intOpt("Alpha", () -> cfg.visual.hitColor.alpha, v -> cfg.visual.hitColor.setAlpha(v), 0, 255, 1))
+            .addOption(bool("Rainbow", () -> cfg.visual.hitColor.rainbow, v -> cfg.visual.hitColor.rainbow = v))
             .addOption(bool("Armor Damage Tint", () -> cfg.visual.armorDamageTint, v -> cfg.visual.armorDamageTint = v))
             .addOption(bool("Armor Trim Tint", () -> cfg.visual.armorDamageTintTrim, v -> cfg.visual.armorDamageTintTrim = v));
          case LOW_FIRE -> group
             .addOption(bool("Disable Fire Overlay", () -> cfg.visual.disableFireOverlay, v -> cfg.visual.disableFireOverlay = v))
             .addOption(intOpt("Fire Offset Y", () -> cfg.visual.fireYOffset, v -> cfg.visual.fireYOffset = v, -100, 100, 1))
-            .addOption(intOpt("Fire Opacity", () -> cfg.visual.fireOpacity, v -> cfg.visual.fireOpacity = v, 0, 100, 5))
+            .addOption(intOpt("Flames Apart %", () -> cfg.visual.fireSpreadPercent, v -> cfg.visual.fireSpreadPercent = v, 0, 200, 1))
+            .addOption(intOpt("Fire Opacity", () -> cfg.visual.fireOpacity, v -> cfg.visual.fireOpacity = v, 0, 100, 1))
             .addOption(bool("Only With Fire Resistance", () -> cfg.visual.fireOnlyWithFireRes, v -> cfg.visual.fireOnlyWithFireRes = v))
             .addOption(bool("Hide Fire Completely", () -> cfg.visual.hideFireOverlay, v -> cfg.visual.hideFireOverlay = v))
             .addOption(bool("Small \"On Fire\" Warning", () -> cfg.visual.fireHiddenWarning, v -> cfg.visual.fireHiddenWarning = v));
@@ -566,13 +578,13 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Enabled", () -> cfg.visual.fogTweaksEnabled, v -> cfg.visual.fogTweaksEnabled = v))
             .addOption(bool("Same For All Dimensions", () -> cfg.visual.fogSameAllDims, v -> cfg.visual.fogSameAllDims = v))
             .addOption(intOpt("Fog Distance (chunks)", () -> cfg.visual.fogDistOverworld, v -> cfg.visual.fogDistOverworld = v, -1, 32, 1))
-            .addOption(intOpt("Fog Start %", () -> cfg.visual.fogStartOverworld, v -> cfg.visual.fogStartOverworld = v, 0, 100, 5))
+            .addOption(intOpt("Fog Start %", () -> cfg.visual.fogStartOverworld, v -> cfg.visual.fogStartOverworld = v, 0, 100, 1))
             .addOption(intOpt("Nether Fog (chunks)", () -> cfg.visual.fogDistNether, v -> cfg.visual.fogDistNether = v, -1, 32, 1))
-            .addOption(intOpt("Nether Fog Start %", () -> cfg.visual.fogStartNether, v -> cfg.visual.fogStartNether = v, 0, 100, 5))
+            .addOption(intOpt("Nether Fog Start %", () -> cfg.visual.fogStartNether, v -> cfg.visual.fogStartNether = v, 0, 100, 1))
             .addOption(intOpt("End Fog (chunks)", () -> cfg.visual.fogDistEnd, v -> cfg.visual.fogDistEnd = v, -1, 32, 1))
-            .addOption(intOpt("End Fog Start %", () -> cfg.visual.fogStartEnd, v -> cfg.visual.fogStartEnd = v, 0, 100, 5))
+            .addOption(intOpt("End Fog Start %", () -> cfg.visual.fogStartEnd, v -> cfg.visual.fogStartEnd = v, 0, 100, 1))
             .addOption(intOpt("Other Dimensions Fog (chunks)", () -> cfg.visual.fogDistOther, v -> cfg.visual.fogDistOther = v, -1, 32, 1))
-            .addOption(intOpt("Cloud Fog %", () -> cfg.visual.fogCloudPercent, v -> cfg.visual.fogCloudPercent = v, 0, 100, 5))
+            .addOption(intOpt("Cloud Fog %", () -> cfg.visual.fogCloudPercent, v -> cfg.visual.fogCloudPercent = v, 0, 100, 1))
             .addOption(intOpt("Water Fog (blocks)", () -> cfg.visual.fogWater, v -> cfg.visual.fogWater = v, -1, 256, 1))
             .addOption(intOpt("Lava Fog (blocks)", () -> cfg.visual.fogLava, v -> cfg.visual.fogLava = v, -1, 64, 1))
             .addOption(intOpt("Powder Snow Fog (blocks)", () -> cfg.visual.fogPowderSnow, v -> cfg.visual.fogPowderSnow = v, -1, 64, 1))
@@ -581,13 +593,28 @@ public final class TurtModConfigScreenFactory {
          }
          case OVERLAYS -> group
             .addOption(bool("No Death Animation", () -> cfg.visual.noDeathAnimation, v -> cfg.visual.noDeathAnimation = v))
+            .addOption(button("Quick Set: Frozen Body, Short Red Flash, Poof", () -> {
+               cfg.visual.noDeathAnimation = true;
+               cfg.visual.noDeathFreezePose = true;
+               cfg.visual.noDeathPoof = true;
+               cfg.visual.noDeathRedTicks = 12;
+               cfg.visual.noDeathBodyTicks = 20;
+               ConfigManager.save(cfg);
+            }))
+            .addOption(bool("Freeze Body In Last Pose", () -> cfg.visual.noDeathFreezePose, v -> cfg.visual.noDeathFreezePose = v))
+            .addOption(bool("Poof When Body Vanishes Early", () -> cfg.visual.noDeathPoof, v -> cfg.visual.noDeathPoof = v))
             .addOption(button("Death Animation: Only These Mobs... (none = all)", () -> openPicker("No Death Animation", "Only these mobs skip the fall-over. Pick none for every mob.",
                registryIds(net.minecraft.class_7923.field_41177), cfg.visual.noDeathAnimMobs, RegistryPickerScreen.PreviewType.NONE)))
             .addOption(intOpt("Death Red Flash (ticks, 20 = vanilla)", () -> cfg.visual.noDeathRedTicks, v -> cfg.visual.noDeathRedTicks = v, 0, 20, 1))
             .addOption(intOpt("Body Vanishes After (ticks, 20 = vanilla)", () -> cfg.visual.noDeathBodyTicks, v -> cfg.visual.noDeathBodyTicks = v, 1, 20, 1))
             .addOption(bool("Enabled", () -> cfg.visual.overlaysEnabled, v -> cfg.visual.overlaysEnabled = v))
             .addOption(bool("Disable Pumpkin Blur", () -> cfg.visual.disablePumpkinBlur, v -> cfg.visual.disablePumpkinBlur = v))
+            .addOption(intOpt("Pumpkin Overlay Opacity %", () -> cfg.visual.pumpkinOverlayOpacity, v -> cfg.visual.pumpkinOverlayOpacity = v, 0, 100, 1))
             .addOption(bool("Disable Powder Snow", () -> cfg.visual.disablePowderSnowOverlay, v -> cfg.visual.disablePowderSnowOverlay = v))
+            .addOption(intOpt("Powder Snow Overlay Opacity %", () -> cfg.visual.powderSnowOverlayOpacity, v -> cfg.visual.powderSnowOverlayOpacity = v, 0, 100, 1))
+            .addOption(intOpt("Spyglass Overlay Opacity %", () -> cfg.visual.spyglassOverlayOpacity, v -> cfg.visual.spyglassOverlayOpacity = v, 0, 100, 1))
+            .addOption(bool("Hide Elder Guardian Curse", () -> cfg.visual.hideElderGuardian, v -> cfg.visual.hideElderGuardian = v))
+            .addOption(bool("No Hand Sway When Turning", () -> cfg.visual.noHandSway, v -> cfg.visual.noHandSway = v))
             .addOption(bool("Disable Darkness", () -> cfg.visual.disableDarknessOverlay, v -> cfg.visual.disableDarknessOverlay = v))
             .addOption(bool("Hide Portal Overlay", () -> cfg.visual.hidePortalOverlay, v -> cfg.visual.hidePortalOverlay = v))
             .addOption(bool("No Nausea Wobble", () -> cfg.visual.disableNauseaDistortion, v -> cfg.visual.disableNauseaDistortion = v))
@@ -609,12 +636,16 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("No Hand Damage Tilt", () -> cfg.visual.camNoHandTilt, v -> cfg.visual.camNoHandTilt = v));
          case BLOCK_OUTLINE -> group
             .addOption(bool("Fill Faces", () -> cfg.visual.blockOutlineFill, v -> cfg.visual.blockOutlineFill = v))
-            .addOption(intOpt("Fill Strength", () -> cfg.visual.blockOutlineFillAlpha, v -> cfg.visual.blockOutlineFillAlpha = v, 10, 200, 5))
+            .addOption(intOpt("Fill Strength", () -> cfg.visual.blockOutlineFillAlpha, v -> cfg.visual.blockOutlineFillAlpha = v, 10, 200, 1))
             .addOption(bool("Different Fill Color", () -> cfg.visual.blockOutlineFillOwnColor, v -> cfg.visual.blockOutlineFillOwnColor = v))
             .addOption(color("Fill Color", () -> cfg.visual.blockOutlineFillColor, v -> cfg.visual.blockOutlineFillColor = v, GradientKeys.BLOCK_OUTLINE_FILL))
+            .addOption(enumOpt("Fill Which Faces", () -> cfg.visual.blockOutlineFillFaces, v -> cfg.visual.blockOutlineFillFaces = v, TurtModConfig.FillFaces.class))
             .addOption(bool("Enabled", () -> cfg.visual.recolorBlockOutline, v -> cfg.visual.recolorBlockOutline = v))
             .addOption(color("Color", () -> cfg.visual.blockOutlineColor, v -> cfg.visual.blockOutlineColor = v, GradientKeys.BLOCK_OUTLINE))
-            .addOption(intOpt("Width", () -> cfg.visual.blockOutlineWidth, v -> cfg.visual.blockOutlineWidth = v, 1, 10, 1))
+            .addOption(numOpt("Width", () -> cfg.visual.blockOutlineWidth, v -> cfg.visual.blockOutlineWidth = v, 0.5f, 10f, 0.1f))
+            .addOption(enumOpt("Show", () -> cfg.visual.blockOutlineDepth, v -> cfg.visual.blockOutlineDepth = v, TurtModConfig.OutlineDepth.class))
+            .addOption(intOpt("Corners Only (length %, 0 = off)", () -> cfg.visual.blockOutlineCornerPercent, v -> cfg.visual.blockOutlineCornerPercent = v, 0, 50, 1))
+            .addOption(intOpt("Taper (middle width %)", () -> cfg.visual.blockOutlineTaperPercent, v -> cfg.visual.blockOutlineTaperPercent = v, 10, 100, 1))
             .addOption(intOpt("Opacity", () -> cfg.visual.blockOutlineAlpha, v -> cfg.visual.blockOutlineAlpha = v, 0, 255, 1))
             .addOption(bool("Rainbow", () -> cfg.visual.blockOutlineRainbow, v -> cfg.visual.blockOutlineRainbow = v))
             .addOption(numOpt("Rainbow Speed", () -> cfg.visual.blockOutlineRainbowSpeed, v -> cfg.visual.blockOutlineRainbowSpeed = v, 0.5F, 20.0F, 0.5F));
@@ -631,9 +662,9 @@ public final class TurtModConfigScreenFactory {
             .addOption(intOpt("Totem Pop Offset Z", () -> cfg.visual.totemPopOffsetZ, v -> cfg.visual.totemPopOffsetZ = v, -100, 100, 1))
             .addOption(bool("Disable Pop Rotation", () -> cfg.visual.disableTotemPopRotation, v -> cfg.visual.disableTotemPopRotation = v))
             .addOption(bool("Hide Pop Animation", () -> cfg.visual.totemPopHideAnimation, v -> cfg.visual.totemPopHideAnimation = v))
-            .addOption(intOpt("Pop Particles %", () -> cfg.visual.totemPopParticlesPercent, v -> cfg.visual.totemPopParticlesPercent = v, 0, 100, 5))
-            .addOption(intOpt("Pop Particle Size %", () -> cfg.visual.totemPopParticleSize, v -> cfg.visual.totemPopParticleSize = v, 10, 200, 5))
-            .addOption(intOpt("Pop Particle Lifetime %", () -> cfg.visual.totemPopParticleLife, v -> cfg.visual.totemPopParticleLife = v, 10, 200, 5))
+            .addOption(intOpt("Pop Particles %", () -> cfg.visual.totemPopParticlesPercent, v -> cfg.visual.totemPopParticlesPercent = v, 0, 100, 1))
+            .addOption(intOpt("Pop Particle Size %", () -> cfg.visual.totemPopParticleSize, v -> cfg.visual.totemPopParticleSize = v, 10, 200, 1))
+            .addOption(intOpt("Pop Particle Lifetime %", () -> cfg.visual.totemPopParticleLife, v -> cfg.visual.totemPopParticleLife = v, 10, 200, 1))
             .addOption(bool("Recolor Pop Particles", () -> cfg.visual.totemRecolor, v -> cfg.visual.totemRecolor = v))
             .addOption(enumOpt("Particle Colors", () -> cfg.visual.totemRecolorMode, v -> cfg.visual.totemRecolorMode = v, TurtModConfig.TotemColorMode.class))
             .addOption(color("Particle Color 1", () -> cfg.visual.totemRecolorColor1, v -> cfg.visual.totemRecolorColor1 = v))
@@ -644,12 +675,14 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Enabled", () -> cfg.misc.discordRpc.enabled, v -> cfg.misc.discordRpc.enabled = v))
             .addOption(bool("Show Username", () -> cfg.misc.discordRpc.showUsername, v -> cfg.misc.discordRpc.showUsername = v))
             .addOption(bool("Show Server Name", () -> cfg.misc.discordRpc.showServerName, v -> cfg.misc.discordRpc.showServerName = v))
-            .addOption(bool("Show Dimension", () -> cfg.misc.discordRpc.showDimension, v -> cfg.misc.discordRpc.showDimension = v));
+            .addOption(bool("Show Dimension", () -> cfg.misc.discordRpc.showDimension, v -> cfg.misc.discordRpc.showDimension = v))
+            .addOption(textOpt("Top Line (empty = Playing {server})", () -> cfg.misc.discordRpc.customDetails, v -> cfg.misc.discordRpc.customDetails = v))
+            .addOption(textOpt("Bottom Line ({server} {version} {name})", () -> cfg.misc.discordRpc.customState, v -> cfg.misc.discordRpc.customState = v));
          case HELD_ITEM -> group
             .addOption(bool("Held Item Tweaks", () -> cfg.visual.heldItemTweaksEnabled, v -> cfg.visual.heldItemTweaksEnabled = v))
             .addOption(intOpt("Held Item Scale %", () -> cfg.visual.heldItemScalePercent, v -> cfg.visual.heldItemScalePercent = v, 50, 150, 1))
             .addOption(bool("No Re-Equip Bob", () -> cfg.visual.heldItemNoEquipBob, v -> cfg.visual.heldItemNoEquipBob = v))
-            .addOption(intOpt("Swing Speed %", () -> cfg.visual.heldItemSwingPercent, v -> cfg.visual.heldItemSwingPercent = v, 25, 300, 5))
+            .addOption(intOpt("Swing Speed %", () -> cfg.visual.heldItemSwingPercent, v -> cfg.visual.heldItemSwingPercent = v, 25, 300, 1))
             .addOption(bool("Custom Main Hand XYZ", () -> cfg.visual.customHeldItemSize, v -> cfg.visual.customHeldItemSize = v))
             .addOption(numOpt("Main Scale X", () -> cfg.visual.heldItemScaleX, v -> cfg.visual.heldItemScaleX = v, 0.1F, 3.0F, 0.1F))
             .addOption(numOpt("Main Scale Y", () -> cfg.visual.heldItemScaleY, v -> cfg.visual.heldItemScaleY = v, 0.1F, 3.0F, 0.1F))
@@ -678,6 +711,14 @@ public final class TurtModConfigScreenFactory {
                cfg.hud.armorHudHotbarStyle = v == TurtModConfig.ArmorHudStyle.HOTBAR;
             }, TurtModConfig.ArmorHudStyle.class))
             .addOption(enumOpt("Side", () -> cfg.hud.armorHudSide, v -> cfg.hud.armorHudSide = v, TurtModConfig.ArmorHudSide.class))
+            .addOption(bool("Split Around Hotbar", () -> cfg.hud.armorHudSplit, v -> cfg.hud.armorHudSplit = v))
+            .addOption(bool("Arrow Count", () -> cfg.hud.armorHudArrowCount, v -> cfg.hud.armorHudArrowCount = v))
+            .addOption(bool("Free Inventory Slots", () -> cfg.hud.armorHudFreeSlots, v -> cfg.hud.armorHudFreeSlots = v))
+            .addOption(bool("Show Helmet", () -> cfg.hud.armorHudShowHelmet, v -> cfg.hud.armorHudShowHelmet = v))
+            .addOption(bool("Show Chestplate", () -> cfg.hud.armorHudShowChest, v -> cfg.hud.armorHudShowChest = v))
+            .addOption(bool("Show Leggings", () -> cfg.hud.armorHudShowLegs, v -> cfg.hud.armorHudShowLegs = v))
+            .addOption(bool("Show Boots", () -> cfg.hud.armorHudShowBoots, v -> cfg.hud.armorHudShowBoots = v))
+            .addOption(intOpt("Gap Between Pieces", () -> cfg.hud.armorHudGap, v -> cfg.hud.armorHudGap = v, -1, 12, 1))
             .addOption(bool("Reverse Order", () -> cfg.hud.armorHudReverse, v -> cfg.hud.armorHudReverse = v))
             .addOption(enumOpt("Durability Mode", () -> cfg.hud.armorHudDurabilityMode, v -> {
                cfg.hud.armorHudDurabilityMode = v;
@@ -693,20 +734,25 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Hide When No Armor", () -> cfg.hud.armorHudHideNoArmor, v -> cfg.hud.armorHudHideNoArmor = v))
             .addOption(bool("Hide Empty Slots (pieces you aren't wearing)", () -> cfg.hud.armorHudHideEmptySlots, v -> cfg.hud.armorHudHideEmptySlots = v))
             .addOption(bool("Warning Sound", () -> cfg.hud.armorHudWarnSound, v -> cfg.hud.armorHudWarnSound = v))
-            .addOption(intOpt("Warning Volume %", () -> cfg.hud.armorHudWarnVolume, v -> cfg.hud.armorHudWarnVolume = v, 0, 100, 5))
+            .addOption(intOpt("Warning Volume %", () -> cfg.hud.armorHudWarnVolume, v -> cfg.hud.armorHudWarnVolume = v, 0, 100, 1))
             .addOption(intOpt("Warning Icon Shake", () -> cfg.hud.armorHudShake, v -> cfg.hud.armorHudShake = v, 0, 6, 1));
          case LOCATOR_BAR -> group
             .addOption(bool("Enabled", () -> cfg.visual.locatorHeads, v -> cfg.visual.locatorHeads = v))
             .addOption(bool("Show Names", () -> cfg.visual.locatorNames, v -> cfg.visual.locatorNames = v))
-            .addOption(bool("Show Distance", () -> cfg.visual.locatorDistance, v -> cfg.visual.locatorDistance = v));
+            .addOption(bool("Show Distance", () -> cfg.visual.locatorDistance, v -> cfg.visual.locatorDistance = v))
+            .addOption(bool("Fade Far Players", () -> cfg.visual.locatorFadeFar, v -> cfg.visual.locatorFadeFar = v));
          case EFFECT_TIMERS -> group
             .addOption(bool("Enabled", () -> cfg.hud.vanillaEffectTimers, v -> cfg.hud.vanillaEffectTimers = v))
             .addOption(bool("Show Level (II, III)", () -> cfg.hud.effectTimerLevel, v -> cfg.hud.effectTimerLevel = v))
-            .addOption(intOpt("Text Size %", () -> cfg.hud.effectTimerSizePercent, v -> cfg.hud.effectTimerSizePercent = v, 40, 100, 5))
+            .addOption(intOpt("Text Size %", () -> cfg.hud.effectTimerSizePercent, v -> cfg.hud.effectTimerSizePercent = v, 40, 100, 1))
             .addOption(color("Text Color", () -> cfg.hud.effectTimerColor, v -> cfg.hud.effectTimerColor = v, GradientKeys.EFFECT_TIMER))
             .addOption(bool("Red When Ending (under 10s)", () -> cfg.hud.effectTimerWarn, v -> cfg.hud.effectTimerWarn = v))
             .addOption(bool("Time Left Bar", () -> cfg.hud.effectTimerBar, v -> cfg.hud.effectTimerBar = v))
-            .addOption(bool("Time Inside The Icon", () -> cfg.hud.effectTimerInside, v -> cfg.hud.effectTimerInside = v));
+            .addOption(bool("Time Inside The Icon", () -> cfg.hud.effectTimerInside, v -> cfg.hud.effectTimerInside = v))
+            .addOption(bool("Bar At The Top", () -> cfg.hud.effectTimerBarTop, v -> cfg.hud.effectTimerBarTop = v))
+            .addOption(bool("Bar: Own Colour", () -> cfg.hud.effectTimerBarOwnColor, v -> cfg.hud.effectTimerBarOwnColor = v))
+            .addOption(color("Bar Colour", () -> cfg.hud.effectTimerBarColor, v -> cfg.hud.effectTimerBarColor = v))
+            .addOption(bool("No Timer On Beacon / Infinite Effects", () -> cfg.hud.effectTimerHideAmbient, v -> cfg.hud.effectTimerHideAmbient = v));
          case POTION_HUD -> group
             .addOption(bool("Blink When Ending", () -> cfg.hud.potionBlinkWhenEnding, v -> cfg.hud.potionBlinkWhenEnding = v))
             .addOption(bool("Time Left Bar", () -> cfg.hud.potionTimeBar, v -> cfg.hud.potionTimeBar = v))
@@ -715,6 +761,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(enumOpt("Sort By", () -> cfg.hud.potionSortMode, v -> cfg.hud.potionSortMode = v, TurtModConfig.PotionSortMode.class))
             .addOption(bool("Horizontal Layout", () -> cfg.hud.potionHudHorizontal, v -> cfg.hud.potionHudHorizontal = v))
             .addOption(intOpt("Columns", () -> cfg.hud.potionHudColumns, v -> cfg.hud.potionHudColumns = v, 1, 4, 1))
+            .addOption(intOpt("Gap Between Effects", () -> cfg.hud.potionGap, v -> cfg.hud.potionGap = v, -2, 16, 1))
             .addOption(bool("Show Flags", () -> cfg.hud.potionShowFlags, v -> cfg.hud.potionShowFlags = v))
             .addOption(bool("Compact Timer", () -> cfg.hud.potionTimerCompact, v -> cfg.hud.potionTimerCompact = v))
             .addOption(bool("Clock Timer (1:30)", () -> cfg.hud.potionTimerClock, v -> cfg.hud.potionTimerClock = v))
@@ -723,7 +770,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(enumOpt("Vanilla: Frame", () -> cfg.hud.potionFrame, v -> cfg.hud.potionFrame = v, TurtModConfig.PotionFrame.class))
             .addOption(enumOpt("Vanilla: Level Position", () -> cfg.hud.potionLevelPos, v -> cfg.hud.potionLevelPos = v, TurtModConfig.PotionLabelPos.class))
             .addOption(enumOpt("Vanilla: Timer Position", () -> cfg.hud.potionTimerPos, v -> cfg.hud.potionTimerPos = v, TurtModConfig.PotionLabelPos.class))
-            .addOption(intOpt("Vanilla: Label Size %", () -> cfg.hud.potionLabelScale, v -> cfg.hud.potionLabelScale = v, 40, 100, 5))
+            .addOption(intOpt("Vanilla: Label Size %", () -> cfg.hud.potionLabelScale, v -> cfg.hud.potionLabelScale = v, 40, 100, 1))
             .addOption(color("Vanilla: Label Color", () -> cfg.hud.potionLabelColor, v -> cfg.hud.potionLabelColor = v))
             .addOption(bool("Vanilla: Label Shadow", () -> cfg.hud.potionLabelShadow, v -> cfg.hud.potionLabelShadow = v))
             .addOption(bool("Vanilla: Label Background", () -> cfg.hud.potionLabelBackground, v -> cfg.hud.potionLabelBackground = v))
@@ -738,6 +785,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Color-Coded FPS", () -> cfg.hud.fpsColorCoded, v -> cfg.hud.fpsColorCoded = v))
             .addOption(bool("Show 1% Lows", () -> cfg.hud.fpsShowLows, v -> cfg.hud.fpsShowLows = v))
             .addOption(bool("Ping Signal Bars", () -> cfg.hud.pingBars, v -> cfg.hud.pingBars = v))
+            .addOption(textOpt("Text (%d = ping)", () -> cfg.hud.pingHudFormat, v -> cfg.hud.pingHudFormat = v))
             .addOption(bool("Ping Spike Flash", () -> cfg.hud.pingSpikeFlash, v -> cfg.hud.pingSpikeFlash = v))
             .addOption(intOpt("FPS Scale %", () -> cfg.hud.overlayScalePercent, v -> cfg.hud.overlayScalePercent = v, 50, 300, 1))
             .addOption(intOpt("Ping Scale %", () -> cfg.hud.pingHudScalePercent, v -> cfg.hud.pingHudScalePercent = v, 50, 300, 1))
@@ -753,23 +801,51 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Fall Meter (Mace)", () -> cfg.hud.combatFallMeter, v -> cfg.hud.combatFallMeter = v))
             .addOption(bool("Target Distance", () -> cfg.hud.combatTargetDistance, v -> cfg.hud.combatTargetDistance = v))
             .addOption(bool("Spear Charge", () -> cfg.hud.combatSpear, v -> cfg.hud.combatSpear = v))
-            .addOption(intOpt("Size %", () -> cfg.hud.combatInfoScalePercent, v -> cfg.hud.combatInfoScalePercent = v, 50, 300, 5));
+            .addOption(intOpt("Size %", () -> cfg.hud.combatInfoScalePercent, v -> cfg.hud.combatInfoScalePercent = v, 50, 300, 1));
+         case OLD_ANIMATIONS -> group
+            .addOption(bool("Enabled", () -> cfg.visual.oldAnimEnabled, v -> cfg.visual.oldAnimEnabled = v))
+            .addOption(enumOpt("Preset", () -> cfg.visual.oldAnimPreset, v -> com.turtmod.visual.OldAnimations.applyPreset(cfg.visual, v), TurtModConfig.OldAnimPreset.class))
+            .addOption(bool("Block-Hit (swing while using an item)", () -> cfg.visual.oldBlockHit, v -> { cfg.visual.oldBlockHit = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Block-Hit: Keep Swinging While Held (not just on blocks)", () -> cfg.visual.oldBlockHitAir, v -> { cfg.visual.oldBlockHitAir = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Old Sword Block Pose (servers with sword blocking)", () -> cfg.visual.oldSwordBlock, v -> { cfg.visual.oldSwordBlock = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Shield + Sword Shows The Sword Block (hides the shield)", () -> cfg.visual.oldShieldSword, v -> { cfg.visual.oldShieldSword = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Sword Block Without A Shield (looks only)", () -> cfg.visual.oldFakeSwordBlock, v -> { cfg.visual.oldFakeSwordBlock = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("1.7 Item Positions", () -> cfg.visual.oldItemPositions, v -> { cfg.visual.oldItemPositions = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(enumOpt("Sneak Camera", () -> cfg.visual.oldSneak, v -> { cfg.visual.oldSneak = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }, TurtModConfig.OldVersion.class))
+            .addOption(enumOpt("Equip Animation", () -> cfg.visual.oldEquip, v -> { cfg.visual.oldEquip = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }, TurtModConfig.OldVersion.class))
+            .addOption(bool("Swing On Missed Clicks", () -> cfg.visual.oldMissSwing, v -> { cfg.visual.oldMissSwing = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("No Swing When Using Items", () -> cfg.visual.oldNoUseSwing, v -> { cfg.visual.oldNoUseSwing = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("No Swing When Dropping", () -> cfg.visual.oldNoDropSwing, v -> { cfg.visual.oldNoDropSwing = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Old Glint Speed", () -> cfg.visual.oldGlintSpeed, v -> { cfg.visual.oldGlintSpeed = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Old Backwards Walking (body turns sideways)", () -> cfg.visual.oldBackwardsWalk, v -> { cfg.visual.oldBackwardsWalk = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Head Snap On Other Players", () -> cfg.visual.oldHeadSnap, v -> { cfg.visual.oldHeadSnap = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Free Head While Blocking", () -> cfg.visual.oldBlockingHead, v -> { cfg.visual.oldBlockingHead = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(enumOpt("Blocking Arm (third person)", () -> cfg.visual.oldBlockingArm, v -> { cfg.visual.oldBlockingArm = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }, TurtModConfig.OldVersion.class))
+            .addOption(bool("Old Hurt Tilt Timing", () -> cfg.visual.oldHurtTilt, v -> { cfg.visual.oldHurtTilt = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Camera Tilt When Falling (view bobbing)", () -> cfg.visual.oldFallTilt, v -> { cfg.visual.oldFallTilt = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("2D Dropped Items", () -> cfg.visual.oldFlatDrops, v -> { cfg.visual.oldFlatDrops = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("Old Cape Movement", () -> cfg.visual.oldCape, v -> { cfg.visual.oldCape = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }))
+            .addOption(bool("1.7 Third-Person Items", () -> cfg.visual.oldItemPositions3P, v -> { cfg.visual.oldItemPositions3P = v; cfg.visual.oldAnimPreset = TurtModConfig.OldAnimPreset.CUSTOM; }));
          case ENCHANT_GLINT -> group
             .addOption(bool("Enabled", () -> cfg.visual.glintColorOn, v -> cfg.visual.glintColorOn = v))
-            .addOption(bool("Old Glint (before 1.19.4)", () -> cfg.visual.oldGlint, v -> {
+            .addOption(bool("Old Armour Glint (before 1.19.4)", () -> cfg.visual.oldGlint, v -> {
                if (cfg.visual.oldGlint == v) return;
                cfg.visual.oldGlint = v;
                if (ConfigManager.isMuted()) return;   // the menu's switch probe on a copy: no reload
                net.minecraft.class_310 mc = net.minecraft.class_310.method_1551();
                if (mc != null && mc.field_1687 != null || mc != null && mc.field_1755 != null) mc.method_1521();   // textures reload to apply
             }))
+            .addOption(bool("Potion Glint", () -> cfg.visual.potionGlint, v -> cfg.visual.potionGlint = v))
+            .addOption(bool("Old Potion Colours (before 1.19.4)", () -> cfg.visual.oldPotionColors, v -> cfg.visual.oldPotionColors = v))
             .addOption(bool("Custom Colour", () -> cfg.visual.glintCustomColor, v -> cfg.visual.glintCustomColor = v))
             .addOption(color("Glint Color", () -> cfg.visual.glintColor, v -> cfg.visual.glintColor = v))
+            .addOption(enumOpt("Style", () -> cfg.visual.glintPattern, v -> cfg.visual.glintPattern = v, TurtModConfig.GlintPattern.class))
+            .addOption(color("Second Colour (Two Colours)", () -> cfg.visual.glintColor2, v -> cfg.visual.glintColor2 = v))
             .addOption(button("Glint speed and strength are in vanilla Options > Accessibility.", () -> { }));
          case COOLDOWNS -> group
             .addOption(bool("Enabled", () -> cfg.hud.cooldownsHud, v -> cfg.hud.cooldownsHud = v))
             .addOption(bool("Edge Style (time runs round the border)", () -> cfg.hud.cooldownsCircle, v -> cfg.hud.cooldownsCircle = v))
-            .addOption(intOpt("Size %", () -> cfg.hud.cooldownsScalePercent, v -> cfg.hud.cooldownsScalePercent = v, 50, 300, 5));
+            .addOption(intOpt("Size %", () -> cfg.hud.cooldownsScalePercent, v -> cfg.hud.cooldownsScalePercent = v, 50, 300, 1));
          case SLOT_LOCK -> group
             .addOption(bool("Enabled", () -> cfg.hud.slotLockEnabled, v -> cfg.hud.slotLockEnabled = v))
             .addOption(bool("Lock With Alt + Click", () -> cfg.hud.slotLockAltClick, v -> cfg.hud.slotLockAltClick = v))
@@ -785,14 +861,17 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Enabled", () -> cfg.hud.mediaPlayer, v -> cfg.hud.mediaPlayer = v))
             .addOption(enumOpt("Style", () -> cfg.hud.mediaStyle, v -> cfg.hud.mediaStyle = v, TurtModConfig.MediaStyle.class))
             .addOption(bool("Album Art", () -> cfg.hud.mediaShowArt, v -> cfg.hud.mediaShowArt = v))
+            .addOption(bool("Show Which App Is Playing", () -> cfg.hud.mediaShowApp, v -> cfg.hud.mediaShowApp = v))
+            .addOption(textOpt("Ignore Apps (comma separated, e.g. chrome, edge)", () -> cfg.hud.mediaIgnoreApps, v -> cfg.hud.mediaIgnoreApps = v))
             .addOption(bool("Progress Bar", () -> cfg.hud.mediaShowProgress, v -> cfg.hud.mediaShowProgress = v))
-            .addOption(intOpt("Size %", () -> cfg.hud.mediaHudScalePercent, v -> cfg.hud.mediaHudScalePercent = v, 50, 300, 5))
+            .addOption(intOpt("Size %", () -> cfg.hud.mediaHudScalePercent, v -> cfg.hud.mediaHudScalePercent = v, 50, 300, 1))
             .addOption(bool("Lyrics", () -> cfg.hud.mediaLyrics, v -> cfg.hud.mediaLyrics = v))
             .addOption(enumOpt("Lyrics Style", () -> cfg.hud.lyricsStyle, v -> cfg.hud.lyricsStyle = v, TurtModConfig.LyricsStyle.class))
             .addOption(bool("Next Line", () -> cfg.hud.mediaLyricsNext, v -> cfg.hud.mediaLyricsNext = v))
             .addOption(bool("Highlight In Album Colour", () -> cfg.hud.lyricsCoverHighlight, v -> cfg.hud.lyricsCoverHighlight = v))
             .addOption(bool("Bar: Capsule Under Sung Word", () -> cfg.hud.lyricsCapsule, v -> cfg.hud.lyricsCapsule = v))
             .addOption(bool("Bar: Progress Line", () -> cfg.hud.lyricsProgress, v -> cfg.hud.lyricsProgress = v))
+            .addOption(enumOpt("Bar: Icon", () -> cfg.hud.lyricsIcon, v -> cfg.hud.lyricsIcon = v, TurtModConfig.LyricsIcon.class))
             .addOption(bool("Background", () -> cfg.hud.mediaLyricsBg, v -> cfg.hud.mediaLyricsBg = v))
             .addOption(intOpt("Lyrics Timing (ms)", com.turtmod.media.LyricsManager::offset, com.turtmod.media.LyricsManager::setOffset, -3000, 3000, 100));
          case BOW_BOOST -> group
@@ -800,19 +879,25 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Crosshair Cue", () -> cfg.hud.bowBoostCrosshairGuide, v -> cfg.hud.bowBoostCrosshairGuide = v))
             .addOption(bool("Sound", () -> cfg.hud.bowBoostSound, v -> cfg.hud.bowBoostSound = v))
             .addOption(bool("Show Result", () -> cfg.hud.bowBoostGrades, v -> cfg.hud.bowBoostGrades = v))
-            .addOption(intOpt("Size %", () -> cfg.hud.bowBoostHudScalePercent, v -> cfg.hud.bowBoostHudScalePercent = v, 50, 300, 5));
+            .addOption(intOpt("Size %", () -> cfg.hud.bowBoostHudScalePercent, v -> cfg.hud.bowBoostHudScalePercent = v, 50, 300, 1));
          case REACH -> group
             .addOption(bool("Enabled", () -> cfg.hud.reachDisplay, v -> cfg.hud.reachDisplay = v))
             .addOption(bool("Reach Type Tag", () -> cfg.hud.reachShowTypeTag, v -> cfg.hud.reachShowTypeTag = v))
             .addOption(bool("Reach Entity Name", () -> cfg.hud.reachShowEntityName, v -> cfg.hud.reachShowEntityName = v))
             .addOption(intOpt("Reach Decimals", () -> cfg.hud.reachDecimals, v -> cfg.hud.reachDecimals = v, 0, 3, 1))
+            .addOption(enumOpt("Format", () -> cfg.hud.reachFormat, v -> cfg.hud.reachFormat = v, TurtModConfig.ReachFormat.class))
+            .addOption(bool("Colour By Distance", () -> cfg.hud.reachColorByDistance, v -> cfg.hud.reachColorByDistance = v))
+            .addOption(bool("Keep Last Distance", () -> cfg.hud.reachKeepLast, v -> cfg.hud.reachKeepLast = v))
             .addOption(bool("Background", () -> cfg.hud.reachShowBackground, v -> cfg.hud.reachShowBackground = v))
             .addOption(bool("Track Nearest Player", () -> cfg.hud.reachTrackNearestPlayer, v -> cfg.hud.reachTrackNearestPlayer = v))
             .addOption(intOpt("Search Distance", () -> cfg.hud.reachMaxSearchDistance, v -> cfg.hud.reachMaxSearchDistance = v, 3, 16, 1))
-            .addOption(intOpt("Show For (ticks)", () -> cfg.hud.reachDisplayTicks, v -> cfg.hud.reachDisplayTicks = v, 10, 200, 5))
+            .addOption(intOpt("Show For (ticks)", () -> cfg.hud.reachDisplayTicks, v -> cfg.hud.reachDisplayTicks = v, 10, 200, 1))
             .addOption(bool("Show Average", () -> cfg.hud.reachShowAverage, v -> cfg.hud.reachShowAverage = v));
          case KEYSTROKES -> group
             .addOption(bool("Smooth Press", () -> cfg.hud.keystrokesSmoothPress, v -> cfg.hud.keystrokesSmoothPress = v))
+            .addOption(intOpt("Release Fade (ms)", () -> cfg.hud.keystrokesFadeMs, v -> cfg.hud.keystrokesFadeMs = v, 10, 500, 1))
+            .addOption(bool("Arrows Instead Of WASD", () -> cfg.hud.keystrokesArrows, v -> cfg.hud.keystrokesArrows = v))
+            .addOption(intOpt("Gap Between Keys", () -> cfg.hud.keystrokesGap, v -> cfg.hud.keystrokesGap = v, 0, 8, 1))
             .addOption(bool("Show WASD", () -> cfg.hud.keystrokesShowWasd, v -> cfg.hud.keystrokesShowWasd = v))
             .addOption(bool("Show Space Bar", () -> cfg.hud.keystrokesShowSpace, v -> cfg.hud.keystrokesShowSpace = v))
             .addOption(bool("Show Mouse Buttons", () -> cfg.hud.keystrokesShowMouse, v -> cfg.hud.keystrokesShowMouse = v))
@@ -836,6 +921,10 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Enabled", () -> cfg.hud.toggleSprintHud, v -> cfg.hud.toggleSprintHud = v))
             .addOption(enumOpt("Style", () -> cfg.hud.sprintDisplayStyle, v -> cfg.hud.sprintDisplayStyle = v, TurtModConfig.SprintDisplayStyle.class))
             .addOption(bool("Show Sneaking", () -> cfg.hud.sprintShowSneaking, v -> cfg.hud.sprintShowSneaking = v))
+            .addOption(textOpt("Text While Sprinting (empty = default)", () -> cfg.hud.sprintTextSprinting, v -> cfg.hud.sprintTextSprinting = v))
+            .addOption(textOpt("Text While Not Sprinting", () -> cfg.hud.sprintTextIdle, v -> cfg.hud.sprintTextIdle = v))
+            .addOption(textOpt("Text While Sneaking", () -> cfg.hud.sprintTextSneak, v -> cfg.hud.sprintTextSneak = v))
+            .addOption(textOpt("Text While Swimming", () -> cfg.hud.sprintTextSwim, v -> cfg.hud.sprintTextSwim = v))
             .addOption(bool("Show Swimming", () -> cfg.hud.sprintShowSwimming, v -> cfg.hud.sprintShowSwimming = v))
             .addOption(intOpt("Scale %", () -> cfg.hud.toggleSprintHudScalePercent, v -> cfg.hud.toggleSprintHudScalePercent = v, 50, 300, 1))
             .addOption(bool("Background", () -> cfg.hud.sprintShowBackground, v -> cfg.hud.sprintShowBackground = v))
@@ -843,7 +932,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Keep Toggle Sneak Too", () -> cfg.misc.sprintFixSneak, v -> cfg.misc.sprintFixSneak = v))
             .addOption(bool("No Double-Tap W Sprint", () -> cfg.misc.sprintNoDoubleTap, v -> cfg.misc.sprintNoDoubleTap = v))
             .addOption(bool("Stop Sneaking When Flying", () -> cfg.misc.sprintUnsneakFlying, v -> cfg.misc.sprintUnsneakFlying = v))
-            .addOption(intOpt("Creative Fly Boost %", () -> cfg.misc.sprintFlyBoost, v -> cfg.misc.sprintFlyBoost = v, 100, 400, 25));
+            .addOption(intOpt("Creative Fly Boost %", () -> cfg.misc.sprintFlyBoost, v -> cfg.misc.sprintFlyBoost = v, 100, 400, 1));
          case INVENTORY_HUD -> group
             .addOption(bool("Enabled", () -> cfg.hud.inventoryHudEnabled, v -> cfg.hud.inventoryHudEnabled = v))
             .addOption(bool("Show Background", () -> cfg.hud.inventoryHudBackground, v -> cfg.hud.inventoryHudBackground = v))
@@ -854,6 +943,12 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Enabled", () -> cfg.visual.scoreboardTweaksEnabled, v -> cfg.visual.scoreboardTweaksEnabled = v))
             .addOption(bool("Hide Scoreboard", () -> cfg.visual.hideScoreboard, v -> cfg.visual.hideScoreboard = v))
             .addOption(bool("Hide Numbers", () -> cfg.visual.scoreboardHideNumbers, v -> cfg.visual.scoreboardHideNumbers = v))
+            .addOption(bool("Only When Just 1, 2, 3...", () -> cfg.visual.scoreboardHideOnlySequential, v -> cfg.visual.scoreboardHideOnlySequential = v))
+            .addOption(bool("Hide While F3 Is Open", () -> cfg.visual.scoreboardHideWithF3, v -> cfg.visual.scoreboardHideWithF3 = v))
+            .addOption(bool("Hide Title", () -> cfg.visual.scoreboardHideTitle, v -> cfg.visual.scoreboardHideTitle = v))
+            .addOption(bool("Own Title Background", () -> cfg.visual.scoreboardTitleBgOn, v -> cfg.visual.scoreboardTitleBgOn = v))
+            .addOption(color("Title Background Colour", () -> cfg.visual.scoreboardTitleBgColor, v -> cfg.visual.scoreboardTitleBgColor = v))
+            .addOption(intOpt("Show Only After A Change (s, 0 = always; Tab shows it)", () -> cfg.visual.scoreboardShowSeconds, v -> cfg.visual.scoreboardShowSeconds = v, 0, 30, 1))
             .addOption(bool("Hide Background", () -> cfg.visual.scoreboardHideBackground, v -> cfg.visual.scoreboardHideBackground = v))
             .addOption(bool("Own Background Color", () -> cfg.visual.scoreboardCustomBg, v -> cfg.visual.scoreboardCustomBg = v))
             .addOption(color("Background Color", () -> cfg.visual.scoreboardBgColor, v -> cfg.visual.scoreboardBgColor = v, GradientKeys.SCOREBOARD_BG))
@@ -882,7 +977,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(intOpt("Offset X", () -> cfg.hud.moduleToastOffsetX, v -> cfg.hud.moduleToastOffsetX = v, -200, 200, 2))
             .addOption(intOpt("Offset Y", () -> cfg.hud.moduleToastOffsetY, v -> cfg.hud.moduleToastOffsetY = v, -200, 200, 2));
          case CLEAN_F3 -> group
-            .addOption(intOpt("Background Strength", () -> cfg.hud.cleanF3BackgroundAlpha, v -> cfg.hud.cleanF3BackgroundAlpha = v, 0, 255, 5))
+            .addOption(intOpt("Background Strength", () -> cfg.hud.cleanF3BackgroundAlpha, v -> cfg.hud.cleanF3BackgroundAlpha = v, 0, 255, 1))
             .addOption(bool("Text Shadow", () -> cfg.hud.cleanF3Shadow, v -> cfg.hud.cleanF3Shadow = v))
             .addOption(bool("All Vanilla Lines", () -> cfg.hud.cleanF3AllLines, v -> cfg.hud.cleanF3AllLines = v))
             .addOption(bool("Sections (Performance, Position, World...)", () -> cfg.hud.cleanF3Sections, v -> cfg.hud.cleanF3Sections = v))
@@ -923,6 +1018,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(intOpt("Max Hearts", () -> cfg.combat.playerHealthIndicatorMaxHearts, v -> cfg.combat.playerHealthIndicatorMaxHearts = v, 1, 40, 1))
             .addOption(intOpt("Max Distance (0 = any)", () -> cfg.combat.healthIndicatorMaxDistance, v -> cfg.combat.healthIndicatorMaxDistance = v, 0, 64, 2))
             .addOption(bool("Only When Hurt", () -> cfg.combat.healthIndicatorOnlyDamaged, v -> cfg.combat.healthIndicatorOnlyDamaged = v))
+            .addOption(bool("Only The Player You Look At", () -> cfg.combat.healthIndicatorLookAtOnly, v -> cfg.combat.healthIndicatorLookAtOnly = v))
             .addOption(numOpt("Vertical Offset", () -> cfg.combat.playerHealthIndicatorYOffset, v -> cfg.combat.playerHealthIndicatorYOffset = v, -2.0F, 3.0F, 0.1F))
             .addOption(intOpt("Sprite Scale %", () -> cfg.combat.playerHealthIndicatorSpriteScalePercent, v -> cfg.combat.playerHealthIndicatorSpriteScalePercent = v, 25, 300, 1));
          case TRUE_HEALTH -> group
@@ -942,9 +1038,11 @@ public final class TurtModConfigScreenFactory {
             .addOption(numOpt("Zoom Level", () -> cfg.visual.zoomBaseLevel, v -> cfg.visual.zoomBaseLevel = v, 1.0F, 10.0F, 0.1F))
             .addOption(bool("Smooth Zoom", () -> cfg.visual.zoomSmoothInOut, v -> cfg.visual.zoomSmoothInOut = v))
             .addOption(enumOpt("Zoom Animation", () -> cfg.visual.zoomTransition, v -> cfg.visual.zoomTransition = v, TurtModConfig.ZoomTransition.class))
-            .addOption(intOpt("Zoom In Time (ms)", () -> cfg.visual.zoomTransitionMs, v -> cfg.visual.zoomTransitionMs = v, 40, 600, 10))
-            .addOption(intOpt("Zoom Out Time (ms)", () -> cfg.visual.zoomOutTransitionMs, v -> cfg.visual.zoomOutTransitionMs = v, 40, 600, 10))
+            .addOption(intOpt("Zoom In Time (ms)", () -> cfg.visual.zoomTransitionMs, v -> cfg.visual.zoomTransitionMs = v, 40, 600, 1))
+            .addOption(intOpt("Zoom Out Time (ms)", () -> cfg.visual.zoomOutTransitionMs, v -> cfg.visual.zoomOutTransitionMs = v, 40, 600, 1))
             .addOption(bool("Hide HUD While Zooming", () -> cfg.visual.zoomHideHud, v -> cfg.visual.zoomHideHud = v))
+            .addOption(bool("Hide Crosshair While Zooming", () -> cfg.visual.zoomHideCrosshair, v -> cfg.visual.zoomHideCrosshair = v))
+            .addOption(bool("No View Bobbing While Zoomed", () -> cfg.visual.zoomNoBob, v -> cfg.visual.zoomNoBob = v))
             .addOption(bool("Spyglass Overlay While Zooming", () -> cfg.visual.zoomSpyglassOverlay, v -> cfg.visual.zoomSpyglassOverlay = v))
             .addOption(bool("Hide Arms", () -> cfg.visual.zoomHideArms, v -> cfg.visual.zoomHideArms = v))
             .addOption(bool("Slow/Precise Aim", () -> cfg.visual.zoomNormalizeSensitivity, v -> cfg.visual.zoomNormalizeSensitivity = v))
@@ -964,16 +1062,22 @@ public final class TurtModConfigScreenFactory {
             .addOption(color("Accent Color", () -> cfg.theme.hudAccentColor, v -> cfg.theme.hudAccentColor = v, GradientKeys.HUD_ACCENT))
             .addOption(bool("Accent From Song Cover (Media Player)", () -> cfg.theme.accentFromAlbum, v -> cfg.theme.accentFromAlbum = v))
             .addOption(bool("Text Shadow", () -> cfg.theme.enableShadows, v -> cfg.theme.enableShadows = v))
-            .addOption(intOpt("All HUDs Size %", () -> cfg.hud.globalHudScalePercent, v -> cfg.hud.globalHudScalePercent = v, 50, 200, 5))
-            .addOption(intOpt("All HUDs Opacity %", () -> cfg.hud.globalHudOpacityPercent, v -> cfg.hud.globalHudOpacityPercent = v, 10, 100, 5))
+            .addOption(intOpt("All HUDs Size %", () -> cfg.hud.globalHudScalePercent, v -> cfg.hud.globalHudScalePercent = v, 50, 200, 1))
+            .addOption(intOpt("All HUDs Opacity %", () -> cfg.hud.globalHudOpacityPercent, v -> cfg.hud.globalHudOpacityPercent = v, 10, 100, 1))
             .addOption(bool("Auto HUD (fade while nothing happens)", () -> cfg.hud.autoHud, v -> cfg.hud.autoHud = v))
             .addOption(intOpt("Auto HUD: Fade After (seconds)", () -> cfg.hud.autoHudSeconds, v -> cfg.hud.autoHudSeconds = v, 2, 30, 1))
-            .addOption(intOpt("Auto HUD: Idle Opacity %", () -> cfg.hud.autoHudIdlePercent, v -> cfg.hud.autoHudIdlePercent = v, 0, 90, 5))
+            .addOption(intOpt("Auto HUD: Idle Opacity %", () -> cfg.hud.autoHudIdlePercent, v -> cfg.hud.autoHudIdlePercent = v, 0, 90, 1))
             .addOption(bool("Reduced Motion", () -> cfg.misc.reducedMotion, v -> cfg.misc.reducedMotion = v));
          case ELYTRA_HUD -> group
             .addOption(bool("Enabled", () -> cfg.visual.elytraPitchHud, v -> cfg.visual.elytraPitchHud = v))
             .addOption(bool("Show Yaw", () -> cfg.visual.elytraPitchShowYaw, v -> cfg.visual.elytraPitchShowYaw = v))
-            .addOption(intOpt("Size %", () -> cfg.visual.elytraHudScalePercent, v -> cfg.visual.elytraHudScalePercent = v, 50, 200, 5))
+            .addOption(bool("Show Speed", () -> cfg.visual.elytraShowSpeed, v -> cfg.visual.elytraShowSpeed = v))
+            .addOption(bool("Show Height (Y)", () -> cfg.visual.elytraShowHeight, v -> cfg.visual.elytraShowHeight = v))
+            .addOption(bool("Show Flight Status (climb / glide / dive / stall)", () -> cfg.visual.elytraShowStatus, v -> cfg.visual.elytraShowStatus = v))
+            .addOption(bool("Show Time To Ground", () -> cfg.visual.elytraShowGroundTime, v -> cfg.visual.elytraShowGroundTime = v))
+            .addOption(bool("Show Elytra Durability", () -> cfg.visual.elytraShowDurability, v -> cfg.visual.elytraShowDurability = v))
+            .addOption(intOpt("Warn Below Durability % (0 = off)", () -> cfg.visual.elytraWarnPercent, v -> cfg.visual.elytraWarnPercent = v, 0, 50, 1))
+            .addOption(intOpt("Size %", () -> cfg.visual.elytraHudScalePercent, v -> cfg.visual.elytraHudScalePercent = v, 50, 200, 1))
             .addOption(button("Move In HUD Editor...", () -> {
                class_310 mc = class_310.method_1551();
                if (mc != null) mc.method_1507(new com.turtmod.hud.HudEditorScreen(mc.field_1755));
@@ -982,8 +1086,11 @@ public final class TurtModConfigScreenFactory {
             group.addOption(bool("Enabled", () -> cfg.visual.highlighter, v -> cfg.visual.highlighter = v));
             group.addOption(bool("Hotbar + Offhand Too", () -> cfg.visual.highlighterHotbar, v -> cfg.visual.highlighterHotbar = v));
             group.addOption(bool("Border Instead Of Fill", () -> cfg.visual.highlighterBorder, v -> cfg.visual.highlighterBorder = v));
-            group.addOption(button("Open your own item list", com.turtmod.config.TurtModConfigScreenFactory::openHighlightFile));
-            group.addOption(intOpt("Opacity %", () -> cfg.visual.highlighterOpacity, v -> cfg.visual.highlighterOpacity = v, 10, 100, 5));
+            group.addOption(button("Your Items + Enchant Combos (e.g. Mace + Density)...", () -> {
+               class_310 mc = class_310.method_1551();
+               if (mc != null) mc.method_1507(new com.turtmod.ui.menu.HighlighterItemsScreen(mc.field_1755, false));
+            }));
+            group.addOption(intOpt("Opacity %", () -> cfg.visual.highlighterOpacity, v -> cfg.visual.highlighterOpacity = v, 10, 100, 1));
             for (int i = 0; i < com.turtmod.visual.Highlighter.KEYS.length; i++) {
                final int k = i;
                String n = com.turtmod.visual.Highlighter.NAMES[k];
@@ -994,11 +1101,14 @@ public final class TurtModConfigScreenFactory {
          }
          case EMOJI_TYPE -> group
             .addOption(bool("Enabled", () -> cfg.misc.emojiType, v -> cfg.misc.emojiType = v))
+            .addOption(bool("Symbols Pack (swords, hearts, arrows)", () -> cfg.misc.emojiSymbols, v -> cfg.misc.emojiSymbols = v))
+            .addOption(bool("Faces Pack", () -> cfg.misc.emojiFaces, v -> cfg.misc.emojiFaces = v))
+            .addOption(bool("Kaomoji Pack (shrug, tableflip)", () -> cfg.misc.emojiKaomoji, v -> cfg.misc.emojiKaomoji = v))
             .addOption(button("Open custom emoji file", com.turtmod.config.TurtModConfigScreenFactory::openEmojiFile));
          case OWN_NAMETAG -> group.addOption(bool("Show Own Nametag", () -> cfg.visual.showOwnNametag, v -> cfg.visual.showOwnNametag = v))
             .addOption(intOpt("Nametag Height (tenths of a block)", () -> cfg.visual.nametagHeight, v -> cfg.visual.nametagHeight = v, -10, 20, 1))
-            .addOption(intOpt("Nametag Size %", () -> cfg.visual.nametagSizePercent, v -> cfg.visual.nametagSizePercent = v, 25, 300, 5))
-            .addOption(intOpt("Nametag Background % (-1 = vanilla)", () -> cfg.visual.nametagBackgroundPercent, v -> cfg.visual.nametagBackgroundPercent = v, -1, 100, 5));
+            .addOption(intOpt("Nametag Size %", () -> cfg.visual.nametagSizePercent, v -> cfg.visual.nametagSizePercent = v, 25, 300, 1))
+            .addOption(intOpt("Nametag Background % (-1 = vanilla)", () -> cfg.visual.nametagBackgroundPercent, v -> cfg.visual.nametagBackgroundPercent = v, -1, 100, 1));
          case COORDINATES_HUD -> group
             .addOption(bool("Enabled", () -> cfg.hud.coordinatesHud, v -> cfg.hud.coordinatesHud = v))
             .addOption(enumOpt("Display Mode", () -> cfg.hud.coordinatesHudMode, v -> cfg.hud.coordinatesHudMode = v, TurtModConfig.CoordinatesHudMode.class))
@@ -1010,6 +1120,11 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Show Biome", () -> cfg.hud.coordsShowBiome, v -> cfg.hud.coordsShowBiome = v))
             .addOption(bool("Show Dimension", () -> cfg.hud.coordsShowDimension, v -> cfg.hud.coordsShowDimension = v))
             .addOption(bool("Show Day", () -> cfg.hud.coordsShowDay, v -> cfg.hud.coordsShowDay = v))
+            .addOption(bool("Biome Name In Its Colour", () -> cfg.hud.coordsBiomeColor, v -> cfg.hud.coordsBiomeColor = v))
+            .addOption(bool("Own Colours For X / Y / Z", () -> cfg.hud.coordsAxisColors, v -> cfg.hud.coordsAxisColors = v))
+            .addOption(color("X Colour", () -> cfg.hud.coordsXColor, v -> cfg.hud.coordsXColor = v))
+            .addOption(color("Y Colour", () -> cfg.hud.coordsYColor, v -> cfg.hud.coordsYColor = v))
+            .addOption(color("Z Colour", () -> cfg.hud.coordsZColor, v -> cfg.hud.coordsZColor = v))
             .addOption(bool("Show Speed", () -> cfg.hud.coordsShowSpeed, v -> cfg.hud.coordsShowSpeed = v))
             .addOption(bool("Show Light Level", () -> cfg.hud.coordsShowLight, v -> cfg.hud.coordsShowLight = v))
             .addOption(bool("Show Clock", () -> cfg.hud.coordsShowClock, v -> cfg.hud.coordsShowClock = v))
@@ -1030,7 +1145,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Way Back Arrow", () -> cfg.misc.deathCompass, v -> cfg.misc.deathCompass = v));
          case MUTE_SOUNDS -> group
             .addOption(bool("Enabled", () -> cfg.misc.muteSoundsEnabled, v -> cfg.misc.muteSoundsEnabled = v))
-            .addOption(intOpt("Muted Volume %", () -> cfg.misc.muteVolumePercent, v -> cfg.misc.muteVolumePercent = v, 0, 100, 5))
+            .addOption(intOpt("Muted Volume %", () -> cfg.misc.muteVolumePercent, v -> cfg.misc.muteVolumePercent = v, 0, 100, 1))
             .addOption(bool("Mute Anvil", () -> cfg.misc.muteAnvil, v -> cfg.misc.muteAnvil = v))
             .addOption(bool("Mute Note Blocks", () -> cfg.misc.muteNoteBlocks, v -> cfg.misc.muteNoteBlocks = v))
             .addOption(bool("Mute Totem Pop", () -> cfg.misc.muteTotemPop, v -> cfg.misc.muteTotemPop = v))
@@ -1038,6 +1153,10 @@ public final class TurtModConfigScreenFactory {
             .addOption(button("Pick Sounds to Mute...", () -> openPicker(
                "Mute Sounds", "Click a sound to mute/unmute (plays a preview)",
                registryIds(net.minecraft.class_7923.field_41172), cfg.misc.mutedSoundIds,
+               RegistryPickerScreen.PreviewType.SOUND)))
+            .addOption(button("Pick From Recent Sounds...", () -> openPicker(
+               "Recent Sounds", "Sounds you heard lately, newest first. Click to mute/unmute",
+               com.turtmod.utils.RecentSounds.newestFirst(), cfg.misc.mutedSoundIds,
                RegistryPickerScreen.PreviewType.SOUND)));
          case HIDE_PARTICLES -> group
             .addOption(intOpt("Hit Particle Multiplier", () -> cfg.misc.hitParticleMultiplier, v -> cfg.misc.hitParticleMultiplier = v, 1, 5, 1))
@@ -1045,7 +1164,8 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Hide All Particles", () -> cfg.misc.hideParticles, v -> cfg.misc.hideParticles = v))
             .addOption(bool("Fast Particles", () -> cfg.misc.particlesFast, v -> cfg.misc.particlesFast = v))
             .addOption(intOpt("Particle Lifetime %", () -> cfg.misc.particleLifePercent, v -> cfg.misc.particleLifePercent = v, 0, 100, 1))
-            .addOption(intOpt("Particle Size %", () -> cfg.misc.particleSizePercent, v -> cfg.misc.particleSizePercent = v, 10, 300, 5))
+            .addOption(intOpt("Keep % Of Particles", () -> cfg.misc.particleKeepPercent, v -> cfg.misc.particleKeepPercent = v, 5, 100, 1))
+            .addOption(intOpt("Particle Size %", () -> cfg.misc.particleSizePercent, v -> cfg.misc.particleSizePercent = v, 10, 300, 1))
             .addOption(button("Pick Particles to Hide...", () -> openPicker(
                "Hide Particles", "Click a particle to hide/show (spawns a preview)",
                registryIds(net.minecraft.class_7923.field_41180), cfg.misc.hiddenParticleIds,
@@ -1073,6 +1193,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Keep Chat When Leaving", () -> cfg.hud.chatKeepOnLeave, v -> cfg.hud.chatKeepOnLeave = v))
             .addOption(bool("Save Chat Between Sessions", () -> cfg.hud.chatSaveHistory, v -> cfg.hud.chatSaveHistory = v))
             .addOption(bool("Hover Buttons (Copy, Image, Link)", () -> cfg.hud.chatHoverButtons, v -> cfg.hud.chatHoverButtons = v))
+            .addOption(bool("Only Show Chat While It's Open (T)", () -> cfg.hud.chatOnlyWhenOpen, v -> cfg.hud.chatOnlyWhenOpen = v))
             .addOption(bool("Ctrl + Click To Copy A Message", () -> cfg.hud.chatCopy, v -> cfg.hud.chatCopy = v))
             .addOption(bool("Chat Tabs + Copy As Image", () -> cfg.hud.chatTabs, v -> cfg.hud.chatTabs = v))
             .addOption(bool("Player Heads In Chat", () -> cfg.hud.chatHeads, v -> cfg.hud.chatHeads = v))
@@ -1082,7 +1203,11 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Stack Duplicate Messages", () -> cfg.hud.compactChat, v -> cfg.hud.compactChat = v))
             .addOption(intOpt("Stack Look-back (0 = all)", () -> cfg.hud.compactChatDistance, v -> cfg.hud.compactChatDistance = v, 0, 20, 1))
             .addOption(bool("Stack Only Same Style", () -> cfg.hud.compactChatCheckStyle, v -> cfg.hud.compactChatCheckStyle = v))
-            .addOption(bool("Timestamps", () -> cfg.hud.chatTimestamps, v -> cfg.hud.chatTimestamps = v));
+            .addOption(bool("Timestamps", () -> cfg.hud.chatTimestamps, v -> cfg.hud.chatTimestamps = v))
+            .addOption(textOpt("Timestamp Format (HH:mm, h:mm a, HH:mm:ss)", () -> cfg.hud.chatTimestampFormat, v -> cfg.hud.chatTimestampFormat = v))
+            .addOption(color("Timestamp Colour", () -> cfg.hud.chatTimestampColor, v -> cfg.hud.chatTimestampColor = v))
+            .addOption(bool("Keep Messages Servers Delete", () -> cfg.hud.chatKeepDeleted, v -> cfg.hud.chatKeepDeleted = v))
+            .addOption(bool("Divider Line When You Join", () -> cfg.hud.chatRejoinDivider, v -> cfg.hud.chatRejoinDivider = v));
          case COMMAND_KEYS -> group
             .addOption(bool("Enabled", () -> cfg.misc.commandKeysEnabled, v -> cfg.misc.commandKeysEnabled = v))
             .addOption(button("Edit Command Keys...", () -> {
@@ -1128,7 +1253,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Keep Upgrades Apart (Healing / Healing II)", () -> cfg.hud.potionCounterUpgrades, v -> cfg.hud.potionCounterUpgrades = v))
             .addOption(button("Hide Effects...", () -> openPicker("Hide Effects", "Splash potions with these effects aren't counted.",
                registryIds(net.minecraft.class_7923.field_41174), cfg.hud.potionCounterHidden, RegistryPickerScreen.PreviewType.NONE)))
-            .addOption(intOpt("Scale %", () -> cfg.hud.potionCounterScalePercent, v -> cfg.hud.potionCounterScalePercent = v, 25, 400, 5))
+            .addOption(intOpt("Scale %", () -> cfg.hud.potionCounterScalePercent, v -> cfg.hud.potionCounterScalePercent = v, 25, 400, 1))
             .addOption(button("Move In HUD Editor...", () -> {
                class_310 mc = class_310.method_1551();
                if (mc != null) mc.method_1507(new com.turtmod.hud.HudEditorScreen(mc.field_1755));
@@ -1178,14 +1303,17 @@ public final class TurtModConfigScreenFactory {
                class_310 mc = class_310.method_1551();
                if (mc != null) mc.method_1507(new NickNameScreen(mc.field_1755, true));
             }))
-            .addOption(bool("Use Default Skin", () -> cfg.misc.nickHiderSkin, v -> cfg.misc.nickHiderSkin = v));
+            .addOption(bool("Use Default Skin", () -> cfg.misc.nickHiderSkin, v -> cfg.misc.nickHiderSkin = v))
+            .addOption(bool("Hide Other Players' Names Too", () -> cfg.misc.nickHiderOthers, v -> cfg.misc.nickHiderOthers = v));
          case BOSS_BAR -> group
             .addOption(bool("Enabled", () -> cfg.visual.bossBarTweaks, v -> cfg.visual.bossBarTweaks = v))
             .addOption(bool("Hide Boss Bars", () -> cfg.visual.bossBarHide, v -> cfg.visual.bossBarHide = v))
             .addOption(bool("Hide Title Text", () -> cfg.visual.bossBarHideText, v -> cfg.visual.bossBarHideText = v))
             .addOption(bool("Hide Bar (Text Only)", () -> cfg.visual.bossBarHideBar, v -> cfg.visual.bossBarHideBar = v))
+            .addOption(bool("Own Bar Colour", () -> cfg.visual.bossBarOwnColor, v -> cfg.visual.bossBarOwnColor = v))
+            .addOption(color("Bar Colour", () -> cfg.visual.bossBarColor, v -> cfg.visual.bossBarColor = v))
             .addOption(intOpt("Max Bars (0 = all)", () -> cfg.visual.bossBarMax, v -> cfg.visual.bossBarMax = v, 0, 10, 1))
-            .addOption(intOpt("Size %", () -> cfg.visual.bossBarScalePercent, v -> cfg.visual.bossBarScalePercent = v, 30, 200, 5))
+            .addOption(intOpt("Size %", () -> cfg.visual.bossBarScalePercent, v -> cfg.visual.bossBarScalePercent = v, 30, 200, 1))
             .addOption(button("Move / Resize In HUD Editor...", () -> {
                class_310 mc = class_310.method_1551();
                if (mc != null) mc.method_1507(new com.turtmod.hud.HudEditorScreen(mc.field_1755));
@@ -1203,28 +1331,49 @@ public final class TurtModConfigScreenFactory {
             }));
          }
          case SERVER_TOOLS -> group
-            .addOption(bool("TurtMod Home (Main Menu)", () -> cfg.misc.turtTitleScreen, v -> cfg.misc.turtTitleScreen = v))
             .addOption(bool("Home: Continue + Recent", () -> cfg.misc.menuShowContinue, v -> cfg.misc.menuShowContinue = v))
             .addOption(bool("Home: You Card (Skin + Profile)", () -> cfg.misc.menuShowIsland, v -> cfg.misc.menuShowIsland = v))
+            .addOption(bool("TurtPet (Your Skin Lives On Home)", () -> cfg.misc.turtPet, v -> cfg.misc.turtPet = v))
+            .addOption(intOpt("TurtPet Size (1 Small, 2 Normal, 3 Big)", () -> cfg.misc.turtPetSize, v -> cfg.misc.turtPetSize = v, 1, 3, 1))
+            .addOption(bool("TurtPet Speech Bubbles", () -> cfg.misc.turtPetBubbles, v -> cfg.misc.turtPetBubbles = v))
+            .addOption(bool("TurtPet Sounds (Very Soft)", () -> cfg.misc.turtPetSounds, v -> cfg.misc.turtPetSounds = v))
             .addOption(bool("Last 5 Servers (Title Screen)", () -> cfg.misc.lastServerButton, v -> cfg.misc.lastServerButton = v))
             .addOption(bool("Server List Search", () -> cfg.misc.serverSearch, v -> cfg.misc.serverSearch = v))
-            .addOption(bool("TurtMod Server Browser", () -> cfg.misc.turtServerScreen, v -> cfg.misc.turtServerScreen = v))
             .addOption(bool("Server Cards + Favourite Stars (vanilla list)", () -> cfg.misc.serverCards, v -> cfg.misc.serverCards = v))
             .addOption(bool("World Cards + Favourites + Sort", () -> cfg.misc.worldCards, v -> cfg.misc.worldCards = v))
             .addOption(bool("Reconnect Button", () -> cfg.misc.reconnectButton, v -> cfg.misc.reconnectButton = v))
-            .addOption(intOpt("Auto Reconnect After (s, 0 = off)", () -> cfg.misc.autoReconnectSeconds, v -> cfg.misc.autoReconnectSeconds = v, 0, 60, 1));
+            .addOption(intOpt("Auto Reconnect After (s, 0 = off)", () -> cfg.misc.autoReconnectSeconds, v -> cfg.misc.autoReconnectSeconds = v, 0, 60, 1))
+            .addOption(bool("Wait Longer Each Try", () -> cfg.misc.autoReconnectBackoff, v -> cfg.misc.autoReconnectBackoff = v))
+            .addOption(textOpt("Command After Reconnect", () -> cfg.misc.reconnectCommand, v -> cfg.misc.reconnectCommand = v));
          case RESOURCE_PACKS -> group
             .addOption(bool("Background Reload (keep playing during F3+T / pack changes)", () -> cfg.misc.backgroundReload, v -> cfg.misc.backgroundReload = v))
             .addOption(enumOpt("Reload Progress", () -> cfg.misc.backgroundReloadStyle, v -> cfg.misc.backgroundReloadStyle = v, TurtModConfig.BackgroundReloadStyle.class))
             .addOption(intOpt("Reload Bar Fade (ms)", () -> cfg.misc.backgroundReloadFadeMs, v -> cfg.misc.backgroundReloadFadeMs = v, 0, 2000, 50))
-            .addOption(bool("TurtMod Resource Pack Screen", () -> cfg.misc.turtPackScreen, v -> cfg.misc.turtPackScreen = v))
             .addOption(bool("Resource Packs In Sub-Folders", () -> cfg.misc.packFolders, v -> cfg.misc.packFolders = v));
          case GAME_WINDOW -> group
-            .addOption(intOpt("Background FPS (0 = off)", () -> cfg.misc.backgroundFps, v -> cfg.misc.backgroundFps = v, 0, 120, 5))
-            .addOption(intOpt("Menu FPS (0 = off)", () -> cfg.misc.menuFps, v -> cfg.misc.menuFps = v, 0, 240, 10))
-            .addOption(bool("Borderless Fullscreen", () -> cfg.misc.borderlessFullscreen, v -> cfg.misc.borderlessFullscreen = v));
+            .addOption(intOpt("Background FPS (0 = off)", () -> cfg.misc.backgroundFps, v -> cfg.misc.backgroundFps = v, 0, 120, 1))
+            .addOption(intOpt("Menu FPS (0 = off)", () -> cfg.misc.menuFps, v -> cfg.misc.menuFps = v, 0, 240, 1))
+            .addOption(bool("Borderless Fullscreen", () -> cfg.misc.borderlessFullscreen, v -> cfg.misc.borderlessFullscreen = v))
+            .addOption(bool("Ignore Click That Focuses The Game", () -> cfg.misc.ignoreFocusClick, v -> cfg.misc.ignoreFocusClick = v))
+            .addOption(bool("Hide Realms Button", () -> cfg.misc.hideRealmsButton, v -> cfg.misc.hideRealmsButton = v))
+            .addOption(bool("Hide Feedback / Report Bugs Buttons", () -> cfg.misc.hideFeedbackButtons, v -> cfg.misc.hideFeedbackButtons = v))
+            .addOption(bool("Hide Player Reporting Button", () -> cfg.misc.hideReportingButton, v -> cfg.misc.hideReportingButton = v))
+            .addOption(bool("Hide Open To LAN Button", () -> cfg.misc.hideLanButton, v -> cfg.misc.hideLanButton = v))
+            .addOption(bool("Hide \"Saved Screenshot\" Chat Line", () -> cfg.misc.hideScreenshotMessage, v -> cfg.misc.hideScreenshotMessage = v))
+            .addOption(intOpt("Volume When Tabbed Out %", () -> cfg.misc.unfocusedVolumePercent, v -> cfg.misc.unfocusedVolumePercent = v, 0, 100, 1))
+            .addOption(textOpt("Window Title (empty = normal, {default} = normal title)", () -> cfg.misc.windowTitle, v -> { cfg.misc.windowTitle = v; net.minecraft.class_310.method_1551().method_24288(); }));
          case COLOR_FILTER -> group
-            .addOption(enumOpt("Colour Filter (world only)", () -> cfg.visual.colorFilter, v -> cfg.visual.colorFilter = v, TurtModConfig.ColorFilter.class));
+            .addOption(numOpt("Hue Shift (degrees)", () -> cfg.visual.colorHueDeg, v -> cfg.visual.colorHueDeg = v, 0f, 360f, 1f))
+            .addOption(numOpt("Saturation %", () -> cfg.visual.colorSaturationPct, v -> cfg.visual.colorSaturationPct = v, 0f, 200f, 1f))
+            .addOption(numOpt("Brightness %", () -> cfg.visual.colorBrightnessPct, v -> cfg.visual.colorBrightnessPct = v, 0f, 200f, 1f))
+            .addOption(numOpt("Contrast %", () -> cfg.visual.colorContrastPct, v -> cfg.visual.colorContrastPct = v, 0f, 200f, 1f))
+            .addOption(bool("Grayscale", () -> cfg.visual.colorGrayscale, v -> cfg.visual.colorGrayscale = v))
+            .addOption(button("Reset", () -> {
+               cfg.visual.colorHueDeg = 0f;
+               cfg.visual.colorSaturationPct = cfg.visual.colorBrightnessPct = cfg.visual.colorContrastPct = 100f;
+               cfg.visual.colorGrayscale = false;
+               ConfigManager.save(cfg);
+            }));
          case MOUNTS -> group
             .addOption(bool("See Through Your Mount (first person)", () -> cfg.visual.hideMountFirstPerson, v -> cfg.visual.hideMountFirstPerson = v))
             .addOption(bool("Horse Stats While Riding", () -> cfg.visual.mountInfo, v -> cfg.visual.mountInfo = v))
@@ -1243,7 +1392,8 @@ public final class TurtModConfigScreenFactory {
             group.addOption(bool("Click Outside To Close", () -> cfg.visual.screenClickOut, v -> cfg.visual.screenClickOut = v));
             group.addOption(bool("Keep Cursor Position", () -> cfg.visual.screenKeepCursor, v -> cfg.visual.screenKeepCursor = v));
             group.addOption(bool("Keep Chat Open", () -> cfg.visual.screenKeepChat, v -> cfg.visual.screenKeepChat = v));
-            group.addOption(intOpt("Background Dim %", () -> cfg.visual.screenDimPercent, v -> cfg.visual.screenDimPercent = v, 0, 100, 5));
+            group.addOption(intOpt("Background Dim %", () -> cfg.visual.screenDimPercent, v -> cfg.visual.screenDimPercent = v, 0, 100, 1));
+            group.addOption(bool("Darkness: All Menus (not just containers)", () -> cfg.visual.screenDimAllMenus, v -> cfg.visual.screenDimAllMenus = v));
             group.addOption(bool("Hide Recipe Book Button", () -> cfg.visual.screenHideRecipeBook, v -> cfg.visual.screenHideRecipeBook = v));
             group.addOption(bool("Enchant Levels As Numbers", () -> cfg.visual.screenEnchantNumbers, v -> cfg.visual.screenEnchantNumbers = v));
          }
@@ -1253,6 +1403,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Hide Ping", () -> cfg.hud.tabHidePing, v -> cfg.hud.tabHidePing = v))
             .addOption(bool("Hide Player Heads", () -> cfg.hud.tabHideHeads, v -> cfg.hud.tabHideHeads = v))
             .addOption(bool("Me On Top", () -> cfg.hud.tabSelfOnTop, v -> cfg.hud.tabSelfOnTop = v))
+            .addOption(enumOpt("Sort Players", () -> cfg.hud.tabSort, v -> cfg.hud.tabSort = v, TurtModConfig.TabSort.class))
             .addOption(bool("Hide Header", () -> cfg.hud.tabHideHeader, v -> cfg.hud.tabHideHeader = v))
             .addOption(bool("Hide Footer", () -> cfg.hud.tabHideFooter, v -> cfg.hud.tabHideFooter = v))
             .addOption(intOpt("Max Players", () -> cfg.hud.tabMaxPlayers, v -> cfg.hud.tabMaxPlayers = v, 5, 80, 1))
@@ -1260,7 +1411,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(color("Row Color", () -> cfg.hud.tabRowColor, v -> cfg.hud.tabRowColor = v, GradientKeys.TAB_ROW))
             .addOption(color("Header Color", () -> cfg.hud.tabHeaderColor, v -> cfg.hud.tabHeaderColor = v, GradientKeys.TAB_HEADER))
             .addOption(color("Footer Color", () -> cfg.hud.tabFooterColor, v -> cfg.hud.tabFooterColor = v, GradientKeys.TAB_FOOTER))
-            .addOption(intOpt("Tab Size %", () -> cfg.hud.tabScalePercent, v -> cfg.hud.tabScalePercent = v, 50, 150, 5))
+            .addOption(intOpt("Tab Size %", () -> cfg.hud.tabScalePercent, v -> cfg.hud.tabScalePercent = v, 50, 150, 1))
             .addOption(intOpt("Move Tab X", () -> cfg.hud.tabOffsetX, v -> cfg.hud.tabOffsetX = v, -300, 300, 2))
             .addOption(intOpt("Move Tab Down", () -> cfg.hud.tabOffsetY, v -> cfg.hud.tabOffsetY = v, 0, 200, 2))
             .addOption(bool("Hide Fake Ping (0 ms)", () -> cfg.hud.tabHideFakePing, v -> cfg.hud.tabHideFakePing = v))
@@ -1275,7 +1426,9 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Compact List", () -> cfg.visual.shulkerCompact, v -> cfg.visual.shulkerCompact = v))
             .addOption(bool("Box Color Background", () -> cfg.visual.shulkerTint, v -> cfg.visual.shulkerTint = v))
             .addOption(bool("Hide Item Text", () -> cfg.visual.shulkerHideText, v -> cfg.visual.shulkerHideText = v))
-            .addOption(bool("Ender Chest Preview", () -> cfg.visual.shulkerEnderChest, v -> cfg.visual.shulkerEnderChest = v));
+            .addOption(bool("Ender Chest Preview", () -> cfg.visual.shulkerEnderChest, v -> cfg.visual.shulkerEnderChest = v))
+            .addOption(bool("Only While Holding Alt", () -> cfg.visual.shulkerNeedAlt, v -> cfg.visual.shulkerNeedAlt = v))
+            .addOption(bool("Short Counts (1.2k)", () -> cfg.visual.shulkerShortCounts, v -> cfg.visual.shulkerShortCounts = v));
          case CROSSHAIR -> group
             .addOption(bool("Enabled", () -> cfg.visual.crosshairEnabled, v -> cfg.visual.crosshairEnabled = v))
             .addOption(button("Draw Crosshair...", () -> class_310.method_1551().method_1507(new com.turtmod.visual.CrosshairEditorScreen(class_310.method_1551().field_1755))))
@@ -1332,6 +1485,8 @@ public final class TurtModConfigScreenFactory {
             .addOption(color("Sky", () -> cfg.visual.worldSkyColor, v -> cfg.visual.worldSkyColor = v))
             .addOption(bool("Fog Color", () -> cfg.visual.worldFogOn, v -> cfg.visual.worldFogOn = v))
             .addOption(color("Fog", () -> cfg.visual.worldFogColor, v -> cfg.visual.worldFogColor = v))
+            .addOption(bool("World Border Colour", () -> cfg.visual.worldBorderOn, v -> cfg.visual.worldBorderOn = v))
+            .addOption(color("Border Colour", () -> cfg.visual.worldBorderColor, v -> cfg.visual.worldBorderColor = v))
             .addOption(bool("Cloud Color", () -> cfg.visual.worldCloudOn, v -> cfg.visual.worldCloudOn = v))
             .addOption(color("Clouds", () -> cfg.visual.worldCloudColor, v -> cfg.visual.worldCloudColor = v))
             .addOption(bool("Water Color", () -> cfg.visual.worldWaterOn, v -> cfg.visual.worldWaterOn = v))
@@ -1356,7 +1511,7 @@ public final class TurtModConfigScreenFactory {
                RegistryPickerScreen.PreviewType.NONE)))
             .addOption(bool("Every Block", () -> cfg.visual.worldAllBlocksOn, v -> cfg.visual.worldAllBlocksOn = v))
             .addOption(color("Every Block Color", () -> cfg.visual.worldAllColor, v -> cfg.visual.worldAllColor = v))
-            .addOption(intOpt("Every Block Strength %", () -> cfg.visual.worldAllStrength, v -> cfg.visual.worldAllStrength = v, 10, 100, 5))
+            .addOption(intOpt("Every Block Strength %", () -> cfg.visual.worldAllStrength, v -> cfg.visual.worldAllStrength = v, 10, 100, 1))
             .addOption(bool("Every Block: One Color (Mono)", () -> cfg.visual.worldAllMono, v -> cfg.visual.worldAllMono = v))
             .addOption(button("Apply Now (also applies by itself when you close the menu)", () -> {
                ConfigManager.save(cfg);
@@ -1375,15 +1530,15 @@ public final class TurtModConfigScreenFactory {
          case XP_ORBS -> group
             .addOption(bool("Enabled", () -> cfg.visual.xpOrbsEnabled, v -> cfg.visual.xpOrbsEnabled = v))
             .addOption(bool("Hide XP Orbs", () -> cfg.visual.xpOrbsHide, v -> cfg.visual.xpOrbsHide = v))
-            .addOption(intOpt("Orb Size %", () -> cfg.visual.xpOrbScalePercent, v -> cfg.visual.xpOrbScalePercent = v, 10, 300, 5))
+            .addOption(intOpt("Orb Size %", () -> cfg.visual.xpOrbScalePercent, v -> cfg.visual.xpOrbScalePercent = v, 10, 300, 1))
             .addOption(enumOpt("Orb Colors", () -> cfg.visual.xpOrbColorMode, v -> cfg.visual.xpOrbColorMode = v, TurtModConfig.XpOrbColorMode.class))
             .addOption(color("Orb Color 1", () -> cfg.visual.xpOrbColor1, v -> cfg.visual.xpOrbColor1 = v))
             .addOption(color("Orb Color 2", () -> cfg.visual.xpOrbColor2, v -> cfg.visual.xpOrbColor2 = v))
-            .addOption(intOpt("Orb Opacity %", () -> cfg.visual.xpOrbOpacityPercent, v -> cfg.visual.xpOrbOpacityPercent = v, 10, 100, 5))
-            .addOption(intOpt("Pulse Speed %", () -> cfg.visual.xpOrbPulseSpeedPercent, v -> cfg.visual.xpOrbPulseSpeedPercent = v, 0, 300, 10))
+            .addOption(intOpt("Orb Opacity %", () -> cfg.visual.xpOrbOpacityPercent, v -> cfg.visual.xpOrbOpacityPercent = v, 10, 100, 1))
+            .addOption(intOpt("Pulse Speed %", () -> cfg.visual.xpOrbPulseSpeedPercent, v -> cfg.visual.xpOrbPulseSpeedPercent = v, 0, 300, 1))
             .addOption(bool("Glow In The Dark", () -> cfg.visual.xpOrbGlow, v -> cfg.visual.xpOrbGlow = v));
          case TITLES -> group
-            .addOption(intOpt("Subtitles Size %", () -> cfg.visual.subtitleScalePercent, v -> cfg.visual.subtitleScalePercent = v, 50, 200, 5))
+            .addOption(intOpt("Subtitles Size %", () -> cfg.visual.subtitleScalePercent, v -> cfg.visual.subtitleScalePercent = v, 50, 200, 1))
             .addOption(intOpt("Subtitles Move Left/Right", () -> cfg.visual.subtitleOffsetX, v -> cfg.visual.subtitleOffsetX = v, -400, 0, 2))
             .addOption(intOpt("Subtitles Move Up/Down", () -> cfg.visual.subtitleOffsetY, v -> cfg.visual.subtitleOffsetY = v, -300, 0, 2))
             .addOption(bool("Subtitles: Own Colour", () -> cfg.visual.subtitleColorOn, v -> cfg.visual.subtitleColorOn = v))
@@ -1392,10 +1547,12 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Hide Titles", () -> cfg.visual.titleHide, v -> cfg.visual.titleHide = v))
             .addOption(bool("Hide Subtitles", () -> cfg.visual.subtitleHide, v -> cfg.visual.subtitleHide = v))
             .addOption(bool("Hide Action Bar", () -> cfg.visual.actionBarHide, v -> cfg.visual.actionBarHide = v))
-            .addOption(intOpt("Title Size %", () -> cfg.visual.titleScalePercent, v -> cfg.visual.titleScalePercent = v, 25, 200, 5))
-            .addOption(intOpt("Action Bar Size %", () -> cfg.visual.actionBarScalePercent, v -> cfg.visual.actionBarScalePercent = v, 25, 200, 5))
-            .addOption(intOpt("Title Opacity %", () -> cfg.visual.titleOpacity, v -> cfg.visual.titleOpacity = v, 10, 100, 5))
+            .addOption(intOpt("Title Size %", () -> cfg.visual.titleScalePercent, v -> cfg.visual.titleScalePercent = v, 25, 200, 1))
+            .addOption(intOpt("Action Bar Size %", () -> cfg.visual.actionBarScalePercent, v -> cfg.visual.actionBarScalePercent = v, 25, 200, 1))
+            .addOption(intOpt("Title Opacity %", () -> cfg.visual.titleOpacity, v -> cfg.visual.titleOpacity = v, 10, 100, 1))
             .addOption(bool("No Title Shadow", () -> cfg.visual.titleNoShadow, v -> cfg.visual.titleNoShadow = v))
+            .addOption(bool("Shrink Titles That Run Off Screen", () -> cfg.visual.titleShrinkLong, v -> cfg.visual.titleShrinkLong = v))
+            .addOption(bool("No Rainbow \"Now Playing\" Text", () -> cfg.visual.noRainbowNowPlaying, v -> cfg.visual.noRainbowNowPlaying = v))
             .addOption(button("Move / Resize In HUD Editor...", () -> {
                class_310 mc = class_310.method_1551();
                if (mc != null) mc.method_1507(new com.turtmod.hud.HudEditorScreen(mc.field_1755));
@@ -1408,7 +1565,7 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Show \" | \" Before Count", () -> cfg.combat.totemPopSeparator, v -> cfg.combat.totemPopSeparator = v))
             .addOption(bool("Show In Tab List", () -> cfg.combat.totemPopInTab, v -> cfg.combat.totemPopInTab = v))
             .addOption(bool("Target Pops HUD", () -> cfg.combat.totemPopTargetLine, v -> cfg.combat.totemPopTargetLine = v))
-            .addOption(intOpt("Target Pops HUD Size %", () -> cfg.hud.totemPopLineScalePercent, v -> cfg.hud.totemPopLineScalePercent = v, 50, 300, 5))
+            .addOption(intOpt("Target Pops HUD Size %", () -> cfg.hud.totemPopLineScalePercent, v -> cfg.hud.totemPopLineScalePercent = v, 50, 300, 1))
             .addOption(bool("Ignore My Own Pops", () -> cfg.combat.totemPopIgnoreSelf, v -> cfg.combat.totemPopIgnoreSelf = v))
             .addOption(bool("Update One Line Per Player", () -> cfg.combat.totemPopEditChat, v -> cfg.combat.totemPopEditChat = v))
             .addOption(enumOpt("Reset Counts", () -> cfg.combat.totemPopReset, v -> cfg.combat.totemPopReset = v, TurtModConfig.PopReset.class))
@@ -1433,8 +1590,10 @@ public final class TurtModConfigScreenFactory {
             .addOption(enumOpt("Pictures From", () -> cfg.misc.menuBackgroundSource, v -> { cfg.misc.menuBackgroundSource = v; com.turtmod.ui.MenuBackground.invalidate(); }, TurtModConfig.MenuBackgroundSource.class))
             .addOption(bool("Random On Launch", () -> cfg.misc.menuBackgroundRandom, v -> cfg.misc.menuBackgroundRandom = v))
             .addOption(bool("Slow Zoom", () -> cfg.misc.menuBackgroundZoom, v -> cfg.misc.menuBackgroundZoom = v))
-            .addOption(intOpt("Darken %", () -> cfg.misc.menuBackgroundDarkenPercent, v -> cfg.misc.menuBackgroundDarkenPercent = v, 0, 80, 5))
-            .addOption(intOpt("Slideshow Seconds (0 = off)", () -> cfg.misc.menuBackgroundSlideSeconds, v -> cfg.misc.menuBackgroundSlideSeconds = v, 0, 120, 5))
+            .addOption(bool("360 Background (Your Last Place, Spinning)", () -> cfg.misc.menuBackground360, v -> cfg.misc.menuBackground360 = v))
+            .addOption(bool("360 Background: Update When You Leave a World/Server", () -> cfg.misc.menuBackground360Auto, v -> cfg.misc.menuBackground360Auto = v))
+            .addOption(intOpt("Darken %", () -> cfg.misc.menuBackgroundDarkenPercent, v -> cfg.misc.menuBackgroundDarkenPercent = v, 0, 80, 1))
+            .addOption(intOpt("Slideshow Seconds (0 = off)", () -> cfg.misc.menuBackgroundSlideSeconds, v -> cfg.misc.menuBackgroundSlideSeconds = v, 0, 120, 1))
             .addOption(button("Next Background", com.turtmod.ui.MenuBackground::next))
             .addOption(button("Random Picture", com.turtmod.ui.MenuBackground::random))
             .addOption(button("Open Backgrounds Folder", com.turtmod.ui.MenuBackground::openFolder))
@@ -1443,7 +1602,8 @@ public final class TurtModConfigScreenFactory {
             .addOption(bool("Enabled", () -> cfg.visual.tntTimer, v -> cfg.visual.tntTimer = v))
             .addOption(intOpt("Decimals", () -> cfg.visual.tntTimerDecimals, v -> cfg.visual.tntTimerDecimals = v, 0, 2, 1))
             .addOption(intOpt("Max Distance", () -> cfg.visual.tntTimerMaxDistance, v -> cfg.visual.tntTimerMaxDistance = v, 8, 128, 4))
-            .addOption(intOpt("Size %", () -> cfg.visual.tntTimerScalePercent, v -> cfg.visual.tntTimerScalePercent = v, 50, 300, 10))
+            .addOption(intOpt("Max TNT Shown (0 = all)", () -> cfg.visual.tntTimerMaxShown, v -> cfg.visual.tntTimerMaxShown = v, 0, 50, 1))
+            .addOption(intOpt("Size %", () -> cfg.visual.tntTimerScalePercent, v -> cfg.visual.tntTimerScalePercent = v, 50, 300, 1))
             .addOption(bool("Background", () -> cfg.visual.tntTimerBackground, v -> cfg.visual.tntTimerBackground = v));
          case ITEM_SCALE -> {
             group.addOption(bool("Grow When Thrown", () -> cfg.visual.itemScaleGrow, v -> cfg.visual.itemScaleGrow = v));
@@ -1451,7 +1611,7 @@ public final class TurtModConfigScreenFactory {
             group.addOption(bool("Dropped Items Don't Spin", () -> cfg.visual.droppedNoSpin, v -> cfg.visual.droppedNoSpin = v));
             group.addOption(bool("Dropped Items Lie Flat", () -> cfg.visual.droppedFlat, v -> cfg.visual.droppedFlat = v));
             group.addOption(bool("End Crystals: No Bob Or Spin", () -> cfg.visual.crystalStill, v -> cfg.visual.crystalStill = v));
-            group.addOption(intOpt("End Crystal Size %", () -> cfg.visual.crystalScalePercent, v -> cfg.visual.crystalScalePercent = v, 25, 200, 5));
+            group.addOption(intOpt("End Crystal Size %", () -> cfg.visual.crystalScalePercent, v -> cfg.visual.crystalScalePercent = v, 25, 200, 1));
             group.addOption(intOpt("Grow Time (ticks)", () -> cfg.visual.itemScaleGrowTicks, v -> cfg.visual.itemScaleGrowTicks = v, 1, 20, 1));
             String[][] thrown = {{"ender_pearl", "Thrown Pearl"}, {"wind_charge", "Thrown Wind Charge"}, {"experience_bottle", "Thrown XP Bottle"},
                {"splash_potion", "Thrown Splash Potion"}, {"lingering_potion", "Thrown Lingering Potion"}, {"snowball", "Thrown Snowball"}, {"egg", "Thrown Egg"}};
@@ -1467,6 +1627,8 @@ public final class TurtModConfigScreenFactory {
          case FISHING_LINE -> group
             .addOption(bool("Enabled", () -> cfg.visual.fishingRodOverlay, v -> cfg.visual.fishingRodOverlay = v))
             .addOption(color("Line Color", () -> cfg.visual.fishingRodOverlayColor, v -> cfg.visual.fishingRodOverlayColor = v, GradientKeys.FISHING_LINE))
+            .addOption(bool("Gradient Line", () -> cfg.visual.fishingLineGradient, v -> cfg.visual.fishingLineGradient = v))
+            .addOption(color("Second Colour (bobber end)", () -> cfg.visual.fishingLineColor2, v -> cfg.visual.fishingLineColor2 = v))
             .addOption(numOpt("Line Opacity", () -> cfg.visual.fishingRodOverlayAlpha, v -> cfg.visual.fishingRodOverlayAlpha = v, 0.1F, 1.0F, 0.05F))
             .addOption(bool("Hide Own Bobber", () -> cfg.visual.hideFishingBobber, v -> cfg.visual.hideFishingBobber = v));
       }
@@ -1504,12 +1666,12 @@ public final class TurtModConfigScreenFactory {
          .addOption(intOpt("Max Distance", () -> cfg.hud.hitboxMaxDistance, v -> cfg.hud.hitboxMaxDistance = v, 8, 256, 1))
          .addOption(bool("Always Show (no F3+B)", () -> cfg.hud.hitboxAlwaysShow, v -> cfg.hud.hitboxAlwaysShow = v))
          .addOption(bool("Only While Holding A Weapon", () -> cfg.hud.hitboxWeaponOnly, v -> cfg.hud.hitboxWeaponOnly = v))
-         .addOption(intOpt("Fill Opacity", () -> cfg.hud.hitboxFillAlpha, v -> cfg.hud.hitboxFillAlpha = v, 0, 160, 5))
-         .addOption(intOpt("Hurt Fill Opacity (-1 = same)", () -> cfg.hud.hitboxFillHurt, v -> cfg.hud.hitboxFillHurt = v, -1, 160, 5))
-         .addOption(intOpt("Target Fill Opacity (-1 = same)", () -> cfg.hud.hitboxFillTarget, v -> cfg.hud.hitboxFillTarget = v, -1, 160, 5))
-         .addOption(intOpt("In Range Fill Opacity (-1 = same)", () -> cfg.hud.hitboxFillInRange, v -> cfg.hud.hitboxFillInRange = v, -1, 160, 5))
+         .addOption(intOpt("Fill Opacity", () -> cfg.hud.hitboxFillAlpha, v -> cfg.hud.hitboxFillAlpha = v, 0, 160, 1))
+         .addOption(intOpt("Hurt Fill Opacity (-1 = same)", () -> cfg.hud.hitboxFillHurt, v -> cfg.hud.hitboxFillHurt = v, -1, 160, 1))
+         .addOption(intOpt("Target Fill Opacity (-1 = same)", () -> cfg.hud.hitboxFillTarget, v -> cfg.hud.hitboxFillTarget = v, -1, 160, 1))
+         .addOption(intOpt("In Range Fill Opacity (-1 = same)", () -> cfg.hud.hitboxFillInRange, v -> cfg.hud.hitboxFillInRange = v, -1, 160, 1))
          .addOption(bool("Eye Height Line", () -> cfg.hud.hitboxEyeLine, v -> cfg.hud.hitboxEyeLine = v))
-         .addOption(intOpt("Look Line Length (tenths, 20 = vanilla)", () -> cfg.hud.hitboxLookLength, v -> cfg.hud.hitboxLookLength = v, 0, 60, 5))
+         .addOption(intOpt("Look Line Length (tenths, 20 = vanilla)", () -> cfg.hud.hitboxLookLength, v -> cfg.hud.hitboxLookLength = v, 0, 60, 1))
          .addOption(color("Hitbox Color (click: colour or gradient)", () -> cfg.hud.hitboxColor, v -> cfg.hud.hitboxColor = v, GradientKeys.HITBOX))
          .addOption(button("Entity Colors...", () -> class_310.method_1551().method_1507(new com.turtmod.hud.HitboxColorsScreen(class_310.method_1551().field_1755))))
          .addOption(bool("Target Color", () -> cfg.hud.hitboxChangeTargetColor, v -> cfg.hud.hitboxChangeTargetColor = v))
@@ -1519,7 +1681,9 @@ public final class TurtModConfigScreenFactory {
          .addOption(bool("Hurt Color", () -> cfg.hud.hitboxHurtColorEnabled, v -> cfg.hud.hitboxHurtColorEnabled = v))
          .addOption(color("Hurt Hitbox Color", () -> cfg.hud.hitboxHurtColor, v -> cfg.hud.hitboxHurtColor = v, GradientKeys.HITBOX_HURT))
          .addOption(bool("Show Invisible Armored Players", () -> cfg.hud.hitboxShowInvisible, v -> cfg.hud.hitboxShowInvisible = v))
-         .addOption(intOpt("Line Width", () -> cfg.hud.hitboxLineWidth, v -> cfg.hud.hitboxLineWidth = v, 5, 80, 5))
+         .addOption(intOpt("Line Width", () -> cfg.hud.hitboxLineWidth, v -> cfg.hud.hitboxLineWidth = v, 5, 80, 1))
+         .addOption(intOpt("Corners Only (length %, 0 = off)", () -> cfg.hud.hitboxCornerPercent, v -> cfg.hud.hitboxCornerPercent = v, 0, 50, 1))
+         .addOption(intOpt("Taper (middle width %)", () -> cfg.hud.hitboxTaperPercent, v -> cfg.hud.hitboxTaperPercent = v, 10, 100, 1))
          .addOption(bool("Fade With Distance", () -> cfg.hud.hitboxDistanceFade, v -> cfg.hud.hitboxDistanceFade = v))
          .addOption(bool("Hide Fireworks", () -> cfg.hud.hitboxHideFireworks, v -> cfg.hud.hitboxHideFireworks = v));
    }
@@ -1683,14 +1847,14 @@ public final class TurtModConfigScreenFactory {
       cfg.visual.heldItemTweaksEnabled = false;
       cfg.visual.heldItemScalePercent = 100;
       cfg.visual.customHeldItemSize = false;
-      cfg.visual.heldItemScaleX = 1.0045872F;
+      cfg.visual.heldItemScaleX = 1.0F;
       cfg.visual.heldItemScaleY = 1.0F;
       cfg.visual.heldItemScaleZ = 1.0F;
       cfg.visual.heldItemPosX = 0.0F;
       cfg.visual.heldItemPosY = 0.0F;
       cfg.visual.heldItemPosZ = 0.0F;
       cfg.visual.customOffhandHeldItemSize = false;
-      cfg.visual.offhandHeldItemScaleX = 1.0311927F;
+      cfg.visual.offhandHeldItemScaleX = 1.0F;
       cfg.visual.offhandHeldItemScaleY = 1.0F;
       cfg.visual.offhandHeldItemScaleZ = 1.0F;
       cfg.visual.offhandHeldItemPosX = 0.0F;
@@ -1741,6 +1905,7 @@ public final class TurtModConfigScreenFactory {
       cfg.hud.armorHudVertical = true;
       cfg.hud.armorHudHotbarStyle = true;
       cfg.hud.armorHudStyle = TurtModConfig.ArmorHudStyle.HOTBAR;
+      cfg.hud.armorHudSplit = false;
       cfg.hud.armorHudSide = TurtModConfig.ArmorHudSide.RIGHT;
       cfg.hud.armorHudShowDurability = true;
       cfg.hud.armorHudFullDurabilityTextColor = true;
@@ -1885,7 +2050,8 @@ public final class TurtModConfigScreenFactory {
       SLOT_LOCK,
       COMBAT_INFO,
       COOLDOWNS,
-      ENCHANT_GLINT
+      ENCHANT_GLINT,
+      OLD_ANIMATIONS
    }
 
    /** Creates config/turtmod/emoji.txt with an example line if missing, then opens it. */

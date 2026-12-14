@@ -60,9 +60,10 @@ public final class EmojiTypeMixins {
          if (s.startsWith("/") || cur > s.length()) return;
          String before = s.substring(0, cur);
          int colon = before.lastIndexOf(':');
-         if (colon < 0 || colon == before.length() - 1) return;
+         if (colon < 0) return;
          String part = before.substring(colon + 1);
-         if (!part.matches("[A-Za-z0-9_+-]+")) return;
+         // a bare ":" lists everything right away, but only at the start of a word (not "12:30" or "http:")
+         if (part.isEmpty() ? (colon > 0 && !Character.isWhitespace(before.charAt(colon - 1))) : !part.matches("[A-Za-z0-9_+-]+")) return;
          java.util.List<String> hits = EmojiType.suggest(part, 40);
          if (hits.isEmpty()) return;
          SuggestionsBuilder b = new SuggestionsBuilder(before, colon);

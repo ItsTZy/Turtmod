@@ -154,7 +154,7 @@ public final class TurtColorPicker {
 
       // header: swatch chip · title
       com.turtmod.ui.kit.PixelBox.round(ctx, panelX + 10, panelY + 8, 14, 14, 4, 0xFF000000 | rgb);
-      Paint.text(ctx, font, Paint.fit(font, this.title, panelW - 60, 1f), panelX + 30, panelY + 11, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, font, Paint.uiFit(font, this.title, panelW - 60, 1f), panelX + 30, panelY + 11, TurtMenuScreen.TEXT);
       Paint.rect(ctx, panelX, panelY + 29, panelW, 1, TurtMenuScreen.LINE);
 
       // SV square
@@ -208,8 +208,8 @@ public final class TurtColorPicker {
       ctx.method_25294(prevX + prevW * 2 / 3, prevY, prevX + prevW, prevY + prevH, this.originalArgb);
       this.corners(ctx, prevX, prevY, prevW, prevH);
       boolean revertHov = in(mx, my, prevX + prevW * 2 / 3, prevY, prevW - prevW * 2 / 3, prevH);
-      Paint.textScaled(ctx, font, "new", prevX + 4, prevY + prevH + 3, 0.75f, TurtMenuScreen.FAINT);
-      Paint.textScaled(ctx, font, revertHov ? "undo" : "was", prevX + prevW * 2 / 3 + 3, prevY + prevH + 3, 0.75f, revertHov ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, font, "new", prevX + 4, prevY + prevH + 3, 0.75f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, font, revertHov ? "undo" : "was", prevX + prevW * 2 / 3 + 3, prevY + prevH + 3, 0.75f, revertHov ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
 
       int y = prevY + prevH + 14;
       int fH = 15;
@@ -233,12 +233,12 @@ public final class TurtColorPicker {
       }
       String[] lab = this.hsbMode ? new String[]{"H°", "S%", "B%"} : new String[]{"R", "G", "B"};
       for (int i = 0; i < 3; i++) {
-         Paint.textScaled(ctx, font, lab[i], colX + i * (third + 3) + 2, y + fH + 2, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, font, lab[i], colX + i * (third + 3) + 2, y + fH + 2, 0.75f, TurtMenuScreen.FAINT);
       }
       y += fH + 12;
       if (this.allowAlpha) {
          this.field(ctx, font, F_A, colX, y, third, fH, "", String.valueOf(Math.round(this.a / 255f * 100f)));
-         Paint.textScaled(ctx, font, "opacity %", colX + third + 5, y + 5, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, font, "opacity %", colX + third + 5, y + 5, 0.75f, TurtMenuScreen.FAINT);
          y += fH + 6;
       } else {
          this.fw[F_A] = 0;
@@ -250,22 +250,22 @@ public final class TurtColorPicker {
       this.swX0 = panelX + 12;
       this.recentY = (this.allowAlpha ? alphaY + alphaH : hueY + hueH) + 18;
       List<Integer> recent = TurtModClient.getConfig().recentPickerColors;
-      Paint.textScaled(ctx, font, "Recent", swX0, recentY - 8, 0.75f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, font, "Recent", swX0, recentY - 8, 0.75f, TurtMenuScreen.FAINT);
       if (recent.isEmpty()) {
-         Paint.textScaled(ctx, font, "colors you pick show up here", swX0 + 30, recentY - 8, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, font, "colors you pick show up here", swX0 + 30, recentY - 8, 0.75f, TurtMenuScreen.FAINT);
       }
       for (int i = 0; i < recent.size() && i < 12; i++) {
          this.swatch(ctx, mx, my, swX0 + i * (sw + sgap), recentY, recent.get(i), recent.get(i) == argb);
       }
       this.presetY = recentY + sw + 14;
-      Paint.textScaled(ctx, font, "Presets", swX0, presetY - 8, 0.75f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, font, "Presets", swX0, presetY - 8, 0.75f, TurtMenuScreen.FAINT);
       for (int i = 0; i < PRESETS.length; i++) {
          int px = swX0 + i * (sw + sgap);
          this.swatch(ctx, mx, my, px, presetY, 0xFF000000 | PRESETS[i], (rgb == PRESETS[i]));
       }
       List<Integer> saved = TurtModClient.getConfig().savedPickerColors;
       this.savedY = presetY + sw + 14;
-      Paint.textScaled(ctx, font, "Saved  ·  right-click to remove", swX0, savedY - 8, 0.75f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, font, "Saved  ·  right-click to remove", swX0, savedY - 8, 0.75f, TurtMenuScreen.FAINT);
       int si = 0;
       for (; si < saved.size() && si < 12; si++) {
          int px = swX0 + si * (sw + sgap);
@@ -275,7 +275,7 @@ public final class TurtColorPicker {
       if (si < 12) {
          boolean ah = in(mx, my, savedAddX, savedY, sw, sw);
          com.turtmod.ui.kit.PixelBox.round(ctx, savedAddX, savedY, sw, sw, 4, ah ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
-         Paint.text(ctx, font, "+", savedAddX + 4, savedY + 3, TurtMenuScreen.ACCENT);
+         Paint.uiText(ctx, font, "+", savedAddX + 4, savedY + 3, TurtMenuScreen.ACCENT);
       }
 
       // gradient row: Solid | Gradient, the gradient bar with its stops (click one to edit it), + / -
@@ -305,7 +305,7 @@ public final class TurtColorPicker {
             this.button(ctx, font, mx, my, 9, panelX + panelW - 12 - 16, gy + 2, 16, "-", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
          } else {
             this.bw[8] = this.bw[9] = 0;
-            Paint.textScaled(ctx, font, "Gradient = 2 to 5 colours blended", swX0 + 106, gy + 6, 0.75f, TurtMenuScreen.FAINT);
+            Paint.uiTextScaled(ctx, font, "Gradient = 2 to 5 colours blended", swX0 + 106, gy + 6, 0.75f, TurtMenuScreen.FAINT);
          }
       }
 
@@ -313,8 +313,8 @@ public final class TurtColorPicker {
       int fy = panelY + panelH - 23;
       Paint.rect(ctx, panelX, fy - 6, panelW, 1, TurtMenuScreen.LINE);
       boolean showToast = this.toast != null && System.currentTimeMillis() - this.toastAt < 1600;
-      Paint.text(ctx, font, showToast ? this.toast : "Arrows nudge · Enter = done", panelX + 12, fy + 4, showToast ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
-      int doneW = font.method_1727("Done") + 16, cancelW = font.method_1727("Cancel") + 16;
+      Paint.uiText(ctx, font, showToast ? this.toast : "Arrows nudge · Enter = done", panelX + 12, fy + 4, showToast ? TurtMenuScreen.ACCENT : TurtMenuScreen.FAINT);
+      int doneW = Paint.uiWidth(font, "Done") + 16, cancelW = Paint.uiWidth(font, "Cancel") + 16;
       this.button(ctx, font, mx, my, 0, panelX + panelW - 12 - doneW, fy, doneW, "Done", TurtMenuScreen.ACCENT, TurtMenuScreen.ACCENT_INK);
       this.button(ctx, font, mx, my, 1, panelX + panelW - 12 - doneW - 4 - cancelW, fy, cancelW, "Cancel", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
    }
@@ -365,13 +365,13 @@ public final class TurtColorPicker {
       com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, h, 4, editing ? Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.2f) : TurtMenuScreen.SURFACE);
       int tx = x + 5;
       if (!prefix.isEmpty()) {
-         Paint.text(ctx, font, prefix, tx, y + (h - 8) / 2f, TurtMenuScreen.FAINT);
-         tx += font.method_1727(prefix) + 2;
+         Paint.uiText(ctx, font, prefix, tx, y + (h - 8) / 2f, TurtMenuScreen.FAINT);
+         tx += Paint.uiWidth(font, prefix) + 2;
       }
       String shown = editing ? this.buf : value;
-      Paint.text(ctx, font, shown, tx, y + (h - 8) / 2f, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, font, shown, tx, y + (h - 8) / 2f, TurtMenuScreen.TEXT);
       if (editing && System.currentTimeMillis() / 500L % 2L == 0L) {
-         int cx = tx + font.method_1727(shown);
+         int cx = tx + Paint.uiWidth(font, shown);
          ctx.method_25294(cx, y + 3, cx + 1, y + h - 3, TurtMenuScreen.ACCENT);
       }
    }

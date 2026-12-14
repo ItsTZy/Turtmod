@@ -45,6 +45,15 @@ public abstract class InGameHudMixin {
          ci.cancel();
       } else if ((config.visual.overlaysEnabled && config.visual.disablePowderSnowOverlay) && path.contains("powder_snow")) {
          ci.cancel();
+      } else if (config.visual.overlaysEnabled) {
+         // opacity sliders (Overlay Tweaks idea): redraw vanilla's full-screen blit with a lower alpha
+         int pct = path.contains("pumpkin") ? config.visual.pumpkinOverlayOpacity : path.contains("powder_snow") ? config.visual.powderSnowOverlayOpacity : 100;
+         if (pct < 100) {
+            ci.cancel();
+            int w = context.method_51421(), h = context.method_51443();
+            context.method_25291(net.minecraft.class_10799.field_56883, texture, 0, 0, 0.0f, 0.0f, w, h, w, h,
+               net.minecraft.class_9848.method_61317(alpha * Math.max(0, pct) / 100f));
+         }
       }
    }
 
@@ -59,6 +68,25 @@ public abstract class InGameHudMixin {
       TurtModConfig config = TurtModClient.getConfig();
       if (config != null && config.misc.enabled && (config.visual.overlaysEnabled && config.visual.disableSpyglassOverlay)) {
          ci.cancel();
+         return;
+      }
+      if (config != null && config.misc.enabled && config.visual.overlaysEnabled && config.visual.spyglassOverlayOpacity < 100) {
+         // vanilla's scope drawing (1.21.11 Gui.method_32598) with your opacity
+         ci.cancel();
+         float a = Math.max(0, config.visual.spyglassOverlayOpacity) / 100f;
+         if (a <= 0.01f) return;
+         int sw = context.method_51421(), sh = context.method_51443();
+         float g = Math.min(sw, sh);
+         float i = Math.min(sw / g, sh / g) * scale;
+         int j = net.minecraft.class_3532.method_15375(g * i), k = j;
+         int l = (sw - j) / 2, m = (sh - k) / 2, n = l + j, o = m + k;
+         context.method_25291(net.minecraft.class_10799.field_56883, net.minecraft.class_2960.method_60656("textures/misc/spyglass_scope.png"),
+            l, m, 0.0f, 0.0f, j, k, j, k, net.minecraft.class_9848.method_61317(a));
+         int black = Math.round(a * 255) << 24;
+         context.method_25294(0, o, sw, sh, black);
+         context.method_25294(0, 0, sw, m, black);
+         context.method_25294(0, m, l, o, black);
+         context.method_25294(n, m, sw, o, black);
       }
    }
 

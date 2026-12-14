@@ -203,6 +203,7 @@ public final class MenuBackground {
    /** Draws the background; returns false (panorama stays) when off or no image is available. */
    public static boolean render(class_332 ctx, int screenW, int screenH) {
       TurtModConfig cfg = TurtModClient.getConfig();
+      if (cfg != null && cfg.misc.menuBackground360 && Panorama360.render(ctx, screenW, screenH)) return true;   // your own spinning 360 view
       if (cfg == null || !cfg.misc.menuBackgroundEnabled) return false;
       File f = current(cfg);
       if (f == null) {
@@ -213,9 +214,14 @@ public final class MenuBackground {
          long now = System.currentTimeMillis();
          if (slideAt == 0L) slideAt = now;
          else if (now - slideAt > cfg.misc.menuBackgroundSlideSeconds * 1000L && !loading) {
-            slideAt = now;
-            next();
-            f = current(cfg);
+            if (fadeOutAt == 0L) fadeOutAt = now;   // fade to dark first, then switch
+            if (now - fadeOutAt >= FADE_MS) {
+               fadeOutAt = 0L;
+               slideAt = now;
+               fadeInAt = -1L;   // starts once the new picture is ready
+               next();
+               f = current(cfg);
+            }
          }
       }
       if (!ensureLoaded(f) && !ready) {
@@ -223,17 +229,32 @@ public final class MenuBackground {
          return true;
       }
       drawZoomed(ctx, cfg, screenW, screenH, TEX, texW, texH);
+      long now2 = System.currentTimeMillis();
+      float dark = 0f;
+      if (fadeOutAt != 0L) dark = Math.min(1f, (now2 - fadeOutAt) / (float) FADE_MS);
+      if (fadeInAt == -1L && !loading) fadeInAt = now2;
+      if (fadeInAt > 0L) {
+         float k = (now2 - fadeInAt) / (float) (FADE_MS * 2);
+         if (k >= 1f) fadeInAt = 0L;
+         else dark = Math.max(dark, 1f - k);
+      }
+      if (fadeInAt == -1L) dark = 1f;
+      if (dark > 0.003f) ctx.method_25294(0, 0, screenW, screenH, ((int) (dark * 235) << 24) | 0x0B0E12);
       return true;
    }
 
+   private static final long FADE_MS = 450L;
+   private static long fadeOutAt, fadeInAt;
+
    private static void drawZoomed(class_332 ctx, TurtModConfig cfg, int screenW, int screenH, class_2960 tex, int tw, int th) {
-      float zoom = 1f;
+      float zoom = 1f, pan = 0f;
       if (cfg.misc.menuBackgroundZoom) {
          double t = (System.nanoTime() - START) / 1e9;
-         zoom = 1.03f + 0.03f * (float) Math.sin(t * 2 * Math.PI / 40.0);   // 40 s breathing zoom
+         zoom = 1.04f + 0.03f * (float) Math.sin(t * 2 * Math.PI / 40.0);   // 40 s breathing zoom
+         pan = (float) Math.sin(t * 2 * Math.PI / 90.0) * screenW * 0.015f;   // and a slow 90 s side drift (stays inside the zoom margin)
       }
       ctx.method_51448().pushMatrix();
-      ctx.method_51448().translate(screenW / 2f, screenH / 2f);
+      ctx.method_51448().translate(screenW / 2f + pan, screenH / 2f);
       ctx.method_51448().scale(zoom, zoom);
       ctx.method_51448().translate(-screenW / 2f, -screenH / 2f);
       blitCover(ctx, tex, tw, th, 0, 0, screenW, screenH);

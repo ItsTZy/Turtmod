@@ -1,0 +1,29 @@
+{
+ "providers": [
+  {
+   "type": "space",
+   "advances": {
+    " ": 3
+   }
+  },
+  {
+   "type": "bitmap",
+   "file": "turtmod:font/ui.png",
+   "height": 9,
+   "ascent": 7,
+   "chars": [
+    "ABCDEFGHIJKLMNOP",
+    "QRSTUVWXYZabcdef",
+    "ghijklmnopqrstuv",
+    "wxyz0123456789!\"",
+    "#'()+,-./\\:;<=>?",
+    "[]_|%&*@$^~`{}\u2192\u2190",
+    "\u2191\u2193\u2026\u2022\u00b7\u00d7\u00b0\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+   ]
+  },
+  {
+   "type": "reference",
+   "id": "minecraft:default"
+  }
+ ]
+}

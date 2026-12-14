@@ -40,9 +40,9 @@ public final class CpsCounterFeature {
          if (config.hud.cpsShowBoth) {
             cpsText = leftCps + " | " + rightCps;
          } else if (config.hud.cpsShowRightClick) {
-            cpsText = String.valueOf(rightCps);
+            cpsText = CustomThemeRenderer.num(rightCps);
          } else {
-            cpsText = String.valueOf(leftCps);
+            cpsText = CustomThemeRenderer.num(leftCps);
          }
          if (config.hud.cpsShowMax) {
             int cur = Math.max(leftCps, rightCps);
@@ -84,9 +84,9 @@ public final class CpsCounterFeature {
          if (config.hud.cpsShowBoth) {
             cpsText = leftCps + " | " + rightCps;
          } else if (config.hud.cpsShowRightClick) {
-            cpsText = String.valueOf(rightCps);
+            cpsText = CustomThemeRenderer.num(rightCps);
          } else {
-            cpsText = String.valueOf(leftCps);
+            cpsText = CustomThemeRenderer.num(leftCps);
          }
 
          if (config.hud.cpsShowMax) cpsText = cpsText + " (" + Math.max(peakCps, 20) + ")";   // room for the peak

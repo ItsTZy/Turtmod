@@ -7,23 +7,72 @@ import com.turtmod.ui.menu.Paint;
 import com.turtmod.ui.shell.ShellTheme;
 
 /**
- * Every colour, size and timing the "Turtle Pixel" kit uses. Four themes fill it: dark Midnight Turtle (default) and
- * Lily Night, light Lily Pad and Cloud. Screens never hard-code colours: they read {@link #cur()}.
+ * Every colour, size and timing of the "Turtle Flat" design system (see .claude/skills/turtmod-designer). Three
+ * themes fill the same roles: Dark (default), Light and Glass (see-through: the game stays visible behind menus).
+ * Neutrals carry a slight green-teal tint; the accent is the player's colour and means on / selected / primary only.
+ * Screens never hard-code colours: they read {@link #cur()}.
  * Switching theme fades over {@link #THEME_FADE_MS} (instant with Reduced Motion).
  */
 public final class Tokens {
-   /** The two menu looks (General › Appearance › Menu Theme). */
-   /** Saved as the ordinal in misc.uiTheme: 0 and 1 keep meaning "dark" and "light" for older configs. */
-   public enum Theme { MIDNIGHT_TURTLE, LILY_PAD, LILY_NIGHT, CLOUD }
+   /** Menu look (General › Appearance › Menu Theme), saved as the ordinal in misc.uiTheme (old 5-theme values are migrated in ConfigManager). */
+   public enum Theme {
+      DARK("Dark"), LIGHT("Light"), GLASS("Glass");
+
+      private final String label;
+
+      Theme(String label) {
+         this.label = label;
+      }
+
+      @Override
+      public String toString() {
+         return this.label;
+      }
+   }
+
+   /** Menu style: how everything is drawn (the colours come from the Theme). */
+   public enum UiStyle {
+      PIXEL("Pixel"), SMOOTH("Smooth");
+
+      private final String label;
+
+      UiStyle(String label) {
+         this.label = label;
+      }
+
+      @Override
+      public String toString() {
+         return this.label;
+      }
+   }
+
+   /** Pixel style: pixel font, square corners, no shadows (the blocky, vanilla-menu look). */
+   public static boolean pixel() {
+      TurtModConfig c = TurtModClient.getConfig();
+      return c == null || c.misc.uiStyle == 0;
+   }
+
+   /** The See-Through theme: clear glass panels, no blur, the game stays visible behind every TurtMod menu. */
+   public static boolean seeThrough() {
+      TurtModConfig c = TurtModClient.getConfig();
+      return c != null && c.misc.uiTheme == Theme.GLASS.ordinal();
+   }
 
    // spacing / sizes (GUI px)
-   public static final int S1 = 4, S2 = 8, S3 = 12, S4 = 16;
-   public static final int BEVEL = 2, BEVEL_PRESSED = 1;
+   public static final int S1 = 4, S2 = 8, S3 = 12, S4 = 16, S6 = 24, S8 = 32;
+   /** Flat design: no bevel under pressable things (kept as a constant so older layout maths still adds up). */
+   public static final int BEVEL = 0, BEVEL_PRESSED = 0;
    public static final int TOGGLE_W = 30, TOGGLE_H = 14;
    // motion (ms)
-   public static final int HOVER_MS = 120, PRESS_MS = 180, THEME_FADE_MS = 350;
+   public static final int HOVER_MS = com.turtmod.ui.Motion.HOVER_MS, PRESS_MS = 0, OPEN_MS = com.turtmod.ui.Motion.OPEN_MS, CLOSE_MS = com.turtmod.ui.Motion.CLOSE_MS, TOAST_MS = com.turtmod.ui.Motion.TOAST_MS, THEME_FADE_MS = 300;
 
+   /**
+    * Turtle Flat v2 layers (darkest to lightest on Dark): bg = page, {@link #chrome} = sidebar / title strips, card =
+    * surface (tiles, groups), raised = control (buttons, fields), well = input / inset. line = text at 10 % (structure),
+    * {@link #lineStrong} = text at 42 % (control outlines), {@link #hover} / {@link #press} = text washes 8 % / 14 %.
+    */
    public final int bg, card, raised, line, text, muted, faint, well, danger, dangerInk, gold;
+   public final int chrome, lineStrong, hover, press;
    /** Accent and friends: the player's colour (darkened on the light theme so text on it stays readable). */
    public final int accent, accentWeak, accentInk, accentText;
    /** 0 = dark, 1 = light (a blend in between while fading). */
@@ -47,6 +96,10 @@ public final class Tokens {
       this.accentWeak = accentWeak;
       this.accentInk = accentInk;
       this.accentText = accentText;
+      this.chrome = Paint.mix(bg, card, 0.5f) | (Math.max(bg >>> 24, card >>> 24) << 24);
+      this.lineStrong = (text & 0xFFFFFF) | (0x6B << 24);
+      this.hover = (text & 0xFFFFFF) | (0x14 << 24);
+      this.press = (text & 0xFFFFFF) | (0x24 << 24);
    }
 
    /** The default dark theme (Midnight Turtle) for the given accent (ARGB). */
@@ -75,14 +128,11 @@ public final class Tokens {
    /** Theme by index (config misc.uiTheme = Theme ordinal). */
    public static Tokens of(int theme, int accent) {
       return switch (theme) {
-         // Lily Pad: light and cartoony, dark 1px outlines and key bevels, turtle green (inspired by the Punchy look)
-         case 1 -> lightSet(accent, 0xFFEDF3EC, 0xFFFAFDF9, 0xFFE4EDE2, 0xFF3F4D43, 0xFF1D2A21, 0xFF5F7065, 0xFFA3B2A7, 0xFF1C2620);
-         // Lily Night: Lily Pad's dark twin, deep green with clearly visible outlines
-         case 2 -> darkSet(accent, 0xFF101713, 0xFF17201A, 0xFF1F2A23, 0xFF3B4C40, 0xFFE6F0E7, 0xFF93A697, 0xFF5B6E60, 0xFF0A0F0C);
-         // Cloud: clean neutral light, soft grey hairlines
-         case 3 -> lightSet(accent, 0xFFF4F5F7, 0xFFFFFFFF, 0xFFECEEF1, 0xFFDDE0E5, 0xFF16181D, 0xFF6B7180, 0xFFB0B5BF, 0xFF1A1D22);
-         // Midnight Turtle (default): near-black with a hint of green
-         default -> darkSet(accent, 0xFF090B0A, 0xFF101412, 0xFF171C19, 0xFF222A25, 0xFFEEF2EF, 0xFF8F9D94, 0xFF56635A, 0xFF050706);
+         //                       page        surface     control     line(10%)   text        muted       faint       well
+         case 1 -> lightSet(accent, 0xFFE9EFEC, 0xFFFFFFFF, 0xFFF4F7F5, 0x2215201B, 0xFF15201B, 0xFF4A5A53, 0xFF73827B, 0xFFE1E8E4);
+         // Glass: Dark made of clear glass, brighter text so it reads over the game
+         case 2 -> darkSet(accent, 0x8C0E1412, 0x66161E1B, 0x801A2420, 0x18FFFFFF, 0xFFFFFFFF, 0xFFCCD7D1, 0xFF9DAAA3, 0x991D2622);
+         default -> darkSet(accent, 0xFF0F1513, 0xFF161E1B, 0xFF19221E, 0x1AD6EFE3, 0xFFD6EFE3, 0xFFA3B6AC, 0xFF7C8E85, 0xFF1D2622);
       };
    }
 
@@ -159,6 +209,6 @@ public final class Tokens {
 
    /** A face lit up for hover. */
    public int hoverOf(int face) {
-      return Paint.mix(face, this.light > 0.5f ? 0xFF000000 : 0xFFFFFFFF, this.light > 0.5f ? 0.05f : 0.07f);
+      return Paint.mix(face, this.text | 0xFF000000, 0.08f) & 0xFFFFFF | (face & 0xFF000000);
    }
 }

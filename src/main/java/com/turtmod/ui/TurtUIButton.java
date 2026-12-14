@@ -64,11 +64,11 @@ public class TurtUIButton {
       com.turtmod.ui.kit.PixelBox.round(context, this.x, this.y, this.width, this.height, 4, fillC);
       Color text = new Color(com.turtmod.ui.menu.Paint.mix(0xFFC9D0DA, 0xFFFFFFFF, glow), true);
 
-      int textWidth = textRenderer.method_1727(this.label);
+      int textWidth = com.turtmod.ui.menu.Paint.uiWidth(textRenderer, this.label);
       int textY = this.y + (this.height - 8) / 2;
       if (this.icon == null) {
          int textX = this.x + (this.width - textWidth) / 2;
-         context.method_51433(textRenderer, this.label, textX, textY, text.getRGB(), glow > 0.5f);
+         com.turtmod.ui.menu.Paint.uiText(context, textRenderer, this.label, textX, textY + 1, text.getRGB());
       } else {
          int isz = Math.min(14, this.height - 4);
          int gap = 3;
@@ -79,7 +79,7 @@ public class TurtUIButton {
          } else {
             int gx = this.x + (this.width - groupW) / 2;
             TurtIcons.drawFit(context, this.icon, gx, this.y + (this.height - isz) / 2, isz);
-            context.method_51433(textRenderer, this.label, gx + isz + gap, textY, text.getRGB(), glow > 0.5f);
+            com.turtmod.ui.menu.Paint.uiText(context, textRenderer, this.label, gx + isz + gap, textY + 1, text.getRGB());
          }
       }
 

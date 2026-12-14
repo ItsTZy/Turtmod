@@ -37,6 +37,12 @@ public abstract class TabTweaksMixin {
       if (c == null) return;
       List<class_640> list = new ArrayList<>(cir.getReturnValue());
       class_310 mc = class_310.method_1551();
+      // Sort: server order (default) / name / ping (low first)
+      switch (c.hud.tabSort) {
+         case NAME -> list.sort(java.util.Comparator.comparing(e -> e.method_2966().name().toLowerCase(java.util.Locale.ROOT)));
+         case PING -> list.sort(java.util.Comparator.comparingInt(e -> e.method_2959() <= 0 ? Integer.MAX_VALUE : e.method_2959()));
+         default -> { }
+      }
       if (c.hud.tabSelfOnTop && mc.field_1724 != null) {
          java.util.UUID me = mc.field_1724.method_5667();
          for (int i = 0; i < list.size(); i++) {

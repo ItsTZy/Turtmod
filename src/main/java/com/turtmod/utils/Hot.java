@@ -11,7 +11,7 @@ import com.turtmod.config.TurtModConfig;
 public final class Hot {
    /** Bumped on every config save: caches keyed on settings compare this instead of re-checking everything. */
    public static volatile int version;
-   public static volatile boolean particlesAny, nickHider, xpOrbs, xpOrbsHide, xpOrbGlow, worldLeaves, worldWater, swing, heartsSprite, armorTint;
+   public static volatile boolean particlesAny, nickHider, xpOrbs, xpOrbsHide, xpOrbGlow, worldLeaves, worldWater, worldAttr, swing, heartsSprite, armorTint, shieldPose;
 
    private Hot() {
    }
@@ -26,11 +26,13 @@ public final class Hot {
       boolean world = on && c.visual.worldColorsEnabled;
       worldLeaves = world && c.visual.worldLeavesOn;
       worldWater = world && c.visual.worldWaterOn;
+      worldAttr = world && (c.visual.worldSkyOn || c.visual.worldFogOn || c.visual.worldCloudOn || c.visual.worldWaterOn);
       swing = on && c.visual.heldItemTweaksEnabled && c.visual.heldItemSwingPercent != 100;
       heartsSprite = on && c.combat.playerHealthIndicator && c.combat.playerHealthIndicatorStyle == TurtModConfig.PlayerHealthIndicatorStyle.SPRITE;
       armorTint = on && c.visual.armorDamageTint;
+      shieldPose = on && c.visual.shieldTweaksEnabled && c.visual.shieldFixBlockingAnim;
       TurtModConfig.Misc m = on ? c.misc : null;
-      particlesAny = on && ((m.hideParticlesEnabled && (m.hideParticles || !m.hiddenParticleIds.isEmpty() || m.particlesFast || m.particleSizePercent != 100
+      particlesAny = on && (c.visual.hideElderGuardian || (m.hideParticlesEnabled && m.particleKeepPercent < 100) || (m.hideParticlesEnabled && (m.hideParticles || !m.hiddenParticleIds.isEmpty() || m.particlesFast || m.particleSizePercent != 100
          || (m.particleRecolor && !m.particleRecolorIds.isEmpty())))
          || (m.clearViewEnabled && (m.clearViewHideCritParticles || m.clearViewHideEnchantHitParticles))
          || c.visual.totemPopTweaks);

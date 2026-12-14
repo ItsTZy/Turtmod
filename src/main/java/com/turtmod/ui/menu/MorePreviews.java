@@ -49,7 +49,6 @@ final class MorePreviews {
    // ------------------------------------------------------------------ crosshair: cycle through the indicators
    static void crosshair(class_332 ctx, class_310 mc, TurtModConfig cfg, float x, float y, float w, float h, float t) {
       TurtModConfig.Visual v = cfg.visual;
-      ctx.method_25296((int) x, (int) y, (int) (x + w), (int) (y + h), 0xFF5A7FB0, 0xFF2E4A2A);
       String[] phases = {"Crosshair", "Aiming at a player", "Arrow hit", "Shield up", "Shield broken", "Elytra + rocket boost"};
       int phase = (int) (t / 1.6f) % phases.length;
       float k = Math.max(1.5f, Math.min(3f, (h - 20) / 46f));   // room for the icons stacked under the crosshair

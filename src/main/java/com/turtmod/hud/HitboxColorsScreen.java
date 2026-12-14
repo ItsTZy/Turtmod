@@ -117,18 +117,18 @@ public class HitboxColorsScreen extends class_437 {
       int pmx = this.picker != null ? -9999 : mx, pmy = this.picker != null ? -9999 : my;
 
       int sw = this.field_22789, sh = this.field_22790;
-      float pw = Math.min(sw - 24, 420), ph = Math.min(sh - 24, 320);
+      float pw = com.turtmod.ui.kit.PanelSize.w(sw), ph = com.turtmod.ui.kit.PanelSize.h(sh);
       float px = (sw - pw) / 2f, py = (sh - ph) / 2f + (1f - this.open) * 6f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
 
       // header: title + search
       String title = "Entity colors";
-      Paint.text(ctx, f, title, px + 12, py + 11, TurtMenuScreen.TEXT);
-      float sx = px + 22 + f.method_1727(title), sy = py + 7, sW = pw - (sx - px) - 10;
+      Paint.uiText(ctx, f, title, px + 12, py + 11, TurtMenuScreen.TEXT);
+      float sx = px + 22 + Paint.uiWidth(f, title), sy = py + 7, sW = pw - (sx - px) - 10;
       com.turtmod.ui.kit.PixelBox.round(ctx, sx, sy, sW, 17, 5, this.query.isEmpty() ? TurtMenuScreen.SURFACE : Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.18f));
       String q = this.query.isEmpty() ? "Type to find an entity" : this.query + ((this.time % 1f) < 0.5f ? "_" : "");
-      Paint.text(ctx, f, Paint.fit(f, q, sW - 14, 1f), sx + 7, sy + 5, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, q, sW - 14, 1f), sx + 7, sy + 5, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
       Paint.rect(ctx, px, py + 29, pw, 1, TurtMenuScreen.LINE);
 
       // list
@@ -137,7 +137,7 @@ public class HitboxColorsScreen extends class_437 {
       ctx.method_44379((int) lx, (int) ly, (int) (lx + lw), (int) (ly + lh));
       if (this.shown.isEmpty()) {
          String m = "No entity matches that search.";
-         Paint.text(ctx, f, m, lx + lw / 2f - f.method_1727(m) / 2f, ly + lh / 2f - 4, TurtMenuScreen.FAINT);
+         Paint.uiText(ctx, f, m, lx + lw / 2f - Paint.uiWidth(f, m) / 2f, ly + lh / 2f - 4, TurtMenuScreen.FAINT);
       }
       int first = Math.max(0, (int) (this.scroll / ROW));
       for (int i = first; i < this.shown.size(); i++) {
@@ -149,8 +149,8 @@ public class HitboxColorsScreen extends class_437 {
          com.turtmod.ui.kit.PixelBox.round(ctx, lx, y, lw, ROW - 2, 5, hov ? TurtMenuScreen.ROW_HOVER : (col != null ? TurtMenuScreen.SURFACE : 0));
          class_1799 egg = this.egg(id);
          if (!egg.method_7960()) ctx.method_51427(egg, (int) lx + 4, (int) y + 2);
-         Paint.text(ctx, f, pretty(id), lx + 26, y + 3, col != null ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
-         Paint.textScaled(ctx, f, id, lx + 26, y + 12.5f, 0.65f, TurtMenuScreen.FAINT);
+         Paint.uiText(ctx, f, pretty(id), lx + 26, y + 3, col != null ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, id, lx + 26, y + 12.5f, 0.65f, TurtMenuScreen.FAINT);
          if (col != null) {
             float swX = lx + lw - 58;
             com.turtmod.ui.kit.PixelBox.round(ctx, swX, y + 4, 30, ROW - 10, 3, 0xFF2A2F37);
@@ -162,7 +162,7 @@ public class HitboxColorsScreen extends class_437 {
             this.hit(lx, y, lw, ROW - 2, 0, i, ly, lh);
             this.hit(rx, y + 3, 16, ROW - 8, 1, i, ly, lh);
          } else {
-            if (hov) Paint.text(ctx, f, "+ add", lx + lw - 10 - f.method_1727("+ add"), y + 6, TurtMenuScreen.ACCENT);
+            if (hov) Paint.uiText(ctx, f, "+ add", lx + lw - 10 - Paint.uiWidth(f, "+ add"), y + 6, TurtMenuScreen.ACCENT);
             this.hit(lx, y, lw, ROW - 2, 0, i, ly, lh);
          }
       }
@@ -175,7 +175,7 @@ public class HitboxColorsScreen extends class_437 {
       this.kitHits.clear();
       com.turtmod.ui.kit.SaveFooter.draw(ctx, f, "footer", px, fy, pw, this.session.dirty() || this.gradSession.dirty(), this.savedAt, pmx, pmy, this.kitHits);
       if (!colors.isEmpty()) {
-         float bx = px + pw - 8 - (f.method_1727("Save") + 20) - 4 - (f.method_1727("Cancel") + 16) - 4 - (f.method_1727("Clear all") + 14);
+         float bx = px + pw - 8 - (Paint.uiWidth(f, "Save") + 20) - 4 - (Paint.uiWidth(f, "Cancel") + 16) - 4 - (Paint.uiWidth(f, "Clear all") + 14);
          this.button(ctx, f, pmx, pmy, bx, fy + 4, "Clear all", 3, TurtMenuScreen.SURFACE, TurtMenuScreen.DANGER);
       }
 
@@ -188,7 +188,7 @@ public class HitboxColorsScreen extends class_437 {
    }
 
    private void button(class_332 ctx, class_327 f, int mx, int my, float x, float y, String label, int kind, int fill, int text) {
-      float w = f.method_1727(label) + 14;
+      float w = Paint.uiWidth(f, label) + 14;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 15;
       com.turtmod.ui.kit.TurtButton.legacy(ctx, f, x, y, w, 15, label, fill, mx, my, 1f);
       this.hits.add(new float[]{x, y, w, 15, kind, -1});

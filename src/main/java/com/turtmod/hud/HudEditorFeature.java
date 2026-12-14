@@ -94,7 +94,7 @@ public final class HudEditorFeature {
    private static Anchor selected;
    private static int dragOffsetX;
    private static int dragOffsetY;
-   private static final int CLOSE_SIZE = 10;
+   private static final int CLOSE_SIZE = 11;   // odd, so the 5-px X has one exact centre pixel
 
    // ── Multi-select + groups (round 9 phase 2) ────────────────────────────────────────────────────
    /** Everything selected (always contains {@link #selected} when that is non-null). */
@@ -742,7 +742,7 @@ public final class HudEditorFeature {
    }
 
    /** Toggle the config flag that backs an editor anchor (used by the in-editor [x] disable button). */
-   private static void setEnabled(Anchor anchor, boolean enabled, TurtModConfig config) {
+   static void setEnabled(Anchor anchor, boolean enabled, TurtModConfig config) {
       switch (anchor) {
          case ARMOR-> config.hud.movableArmorHud = enabled;
          case POTION-> config.hud.movablePotionHud = enabled;

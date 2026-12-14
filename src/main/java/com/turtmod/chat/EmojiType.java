@@ -18,6 +18,9 @@ public final class EmojiType {
 
    private static final Map<String, String> BUILTIN = new LinkedHashMap<>();
    private static Map<String, String> all;
+   /** Pack of each built-in code: 0 = symbols (PvP, marks, arrows), 1 = faces + hands, 2 = kaomoji. */
+   private static final Map<String, Integer> PACK = new java.util.HashMap<>();
+   private static int packKey = -1;
 
    static {
       String[][] t = {
@@ -49,7 +52,12 @@ public final class EmojiType {
          {"unflip", "┬─┬ノ( º _ ºノ)"}, {"lenny", "( ͡° ͜ʖ ͡°)"},
          {"disapprove", "ಠ_ಠ"}, {"cry", "(╥﹏╥)"}, {"bear", "ʕ•ᴥ•ʔ"},
          {"gg", "ᴳᴳ"}, {"ez", "ᴱᶻ"}, {"owo", "(•ω•)"}, {"hug", "(づ￣ ³￣)づ"}};
+      int pack = 0;
       for (String[] e : t) {
+         if (e[0].equals("smile")) pack = 1;
+         else if (e[0].equals("check")) pack = 0;
+         else if (e[0].equals("shrug")) pack = 2;
+         PACK.put(e[0], pack);
          // keep only Basic-Multilingual-Plane text (surrogate pairs = colour emoji the vanilla font can't draw)
          boolean bmp = true;
          for (int i = 0; i < e[1].length(); i++) if (Character.isSurrogate(e[1].charAt(i))) bmp = false;
@@ -70,8 +78,14 @@ public final class EmojiType {
          if (java.nio.file.Files.exists(p)) mod = java.nio.file.Files.getLastModifiedTime(p).toMillis();
       } catch (java.io.IOException ignored) {
       }
-      if (all == null || mod != customStamp) {
-         Map<String, String> m = new LinkedHashMap<>(BUILTIN);
+      TurtModConfig cfg = TurtModClient.getConfig();
+      int key = cfg == null ? 7 : (cfg.misc.emojiSymbols ? 1 : 0) | (cfg.misc.emojiFaces ? 2 : 0) | (cfg.misc.emojiKaomoji ? 4 : 0);
+      if (all == null || mod != customStamp || key != packKey) {
+         packKey = key;
+         Map<String, String> m = new LinkedHashMap<>();
+         for (Map.Entry<String, String> e : BUILTIN.entrySet()) {
+            if ((key & (1 << PACK.getOrDefault(e.getKey(), 0))) != 0) m.put(e.getKey(), e.getValue());
+         }
          if (mod != 0) {
             try {
                for (String line : java.nio.file.Files.readAllLines(p)) {

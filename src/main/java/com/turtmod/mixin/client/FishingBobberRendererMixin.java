@@ -50,8 +50,27 @@ public abstract class FishingBobberRendererMixin {
          float af = config.visual.fishingRodOverlayAlpha;
          af = af < 0f ? 0f : (af > 1f ? 1f : af);
          int a = Math.round(af * 255f);
-         return (a << 24) | (config.visual.fishingRodOverlayColor & 0xFFFFFF);
+         int rgb = config.visual.fishingRodOverlayColor & 0xFFFFFF;
+         if (config.visual.fishingLineGradient) {   // rod end = colour 1, bobber end = colour 2
+            int b = config.visual.fishingLineColor2 & 0xFFFFFF;
+            float t = turtmod$segT;
+            int r = Math.round(((rgb >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((rgb >> 16) & 0xFF)) * t);
+            int g = Math.round(((rgb >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((rgb >> 8) & 0xFF)) * t);
+            int bl = Math.round((rgb & 0xFF) + ((b & 0xFF) - (rgb & 0xFF)) * t);
+            rgb = (r << 16) | (g << 8) | bl;
+         }
+         return (a << 24) | rgb;
       }
       return original;
+   }
+
+   /** Where along the line this segment is (0..1), stored for the colour hook above (render thread only). */
+   @org.spongepowered.asm.mixin.Unique
+   private static float turtmod$segT;
+
+   @org.spongepowered.asm.mixin.injection.Inject(method = "method_23172", at = @At("HEAD"), require = 0)
+   private static void turtmod$segment(float f, float g, float h, net.minecraft.class_4588 vc, net.minecraft.class_4587.class_4665 pose,
+                                       float i, float j, float k, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+      turtmod$segT = Math.max(0f, Math.min(1f, i));
    }
 }

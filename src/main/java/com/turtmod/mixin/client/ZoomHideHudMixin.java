@@ -21,4 +21,11 @@ public abstract class ZoomHideHudMixin {
          ci.cancel();
       }
    }
+
+   /** Zoom: hide only the crosshair while zoomed (class_329.method_1736 = renderCrosshair). */
+   @Inject(method = "method_1736", at = @At("HEAD"), cancellable = true, require = 0)
+   private void turtmod$hideCrosshairWhileZoomed(class_332 ctx, class_9779 tick, CallbackInfo ci) {
+      TurtModConfig c = TurtModClient.getConfig();
+      if (c != null && c.misc.enabled && c.visual.zoomHideCrosshair && ZoomFeature.isZooming()) ci.cancel();
+   }
 }

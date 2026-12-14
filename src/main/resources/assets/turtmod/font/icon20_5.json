@@ -1,0 +1,14 @@
+{
+ "providers": [
+  {
+   "type": "ttf",
+   "file": "turtmod:lucide_turt.ttf",
+   "size": 20,
+   "oversample": 5,
+   "shift": [
+    0,
+    13
+   ]
+  }
+ ]
+}

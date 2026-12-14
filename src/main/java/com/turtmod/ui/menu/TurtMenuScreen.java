@@ -73,7 +73,7 @@ public class TurtMenuScreen extends class_437 {
       MUTED = t.muted;
       FAINT = t.faint;
       DANGER = t.danger;
-      TRACK_OFF = t.line;
+      TRACK_OFF = t.lineStrong;
       ACCENT = t.accent;
       ACCENT_WEAK = t.accentWeak;
       ACCENT_INK = t.accentInk;
@@ -116,16 +116,16 @@ public class TurtMenuScreen extends class_437 {
          this.tipSeen = key;
          this.tipSince = now;
       }
-      float a = Math.min(1f, Math.max(0f, (now - this.tipSince - 350) / 120f));
+      float a = Math.min(1f, Math.max(0f, (now - this.tipSince - 300) / 120f));
       if (a <= 0f) return;
       class_327 f = font();
-      float k = 0.8f;
-      int maxW = 190;
+      float k = 1f;   // pixel font: whole scale only
+      int maxW = 160;
       java.util.List<String> lines = new ArrayList<>();
       StringBuilder line = new StringBuilder();
       for (String word : this.tipText.split(" ")) {
          String next = line.length() == 0 ? word : line + " " + word;
-         if (f.method_1727(next) * k > maxW && line.length() > 0) {
+         if (Paint.uiWidth(f, next) * k > maxW && line.length() > 0) {
             lines.add(line.toString());
             line = new StringBuilder(word);
          } else {
@@ -134,15 +134,14 @@ public class TurtMenuScreen extends class_437 {
       }
       if (line.length() > 0) lines.add(line.toString());
       float tw = 0;
-      for (String l : lines) tw = Math.max(tw, f.method_1727(l) * k);
+      for (String l : lines) tw = Math.max(tw, Paint.uiWidth(f, l) * k);
       float bw = tw + 12, bh = lines.size() * 9 + 8;
       float bx = Math.min(mx + 10, sw - bw - 4), by = my + 14;
       if (by + bh > sh - 4) by = my - bh - 6;
-      Paint.round(ctx, bx, by, bw, bh, 5, Paint.alpha(PANEL, a));
       com.turtmod.ui.kit.PixelBox.box(ctx, bx, by, bw, bh, Paint.alpha(PANEL, a), Paint.alpha(LINE, a));
       float ty = by + 5;
       for (String l : lines) {
-         Paint.textScaled(ctx, f, l, bx + 6, ty, k, Paint.alpha(MUTED, a));
+         Paint.uiTextScaled(ctx, f, l, bx + 6, ty, k, Paint.alpha(MUTED, a));
          ty += 9;
       }
    }
@@ -201,12 +200,145 @@ public class TurtMenuScreen extends class_437 {
    private final class_437 parent;
    private String tab = lastTab;
    private String query = "";
+   /** Filter for the open module / General page (its own settings), separate from the module search. */
+   private String pageQuery = "";
+
+   private boolean onPage() {
+      return this.selected != null || this.section != null;
+   }
+
+   private boolean pageMatch(Row r) {
+      String q = this.pageQuery.trim().toLowerCase(Locale.ROOT);
+      if (q.isEmpty()) return true;
+      String name = r.opt() != null ? r.opt().getName() : r.special() != null ? String.valueOf(r.special()) : "";
+      String hay = (name + " " + (r.group() == null ? "" : r.group())).toLowerCase(Locale.ROOT);
+      boolean all = true;
+      for (String word : q.split("\\s+")) if (!hay.contains(word)) all = false;
+      if (all) return true;
+      try {   // small typos ("britness") still find it
+         return MenuSearch.score(new MenuSearch.Entry(name, name, r.group() == null ? "" : r.group(), List.of()), q) != null;
+      } catch (RuntimeException e) {
+         return false;
+      }
+   }
    private final List<MenuModules.Module> visible = new ArrayList<>();
    /** Search result per module: "" = module itself matched, otherwise the matching setting name. */
    private final Map<MenuModules.Module, String> searchVia = new HashMap<>();
    private MenuModules.Module selected;
    /** Round 12: 0..1, how far the panel has slid aside to show the real world (live previews). */
    private float aside;
+   /** 0..1: dragging a slider of a hand / world module hides the menu so you see the change on your real game. */
+   private float peek;
+
+   private static final java.util.Set<ModuleKind> PEEK_KINDS = java.util.EnumSet.of(ModuleKind.HELD_ITEM, ModuleKind.SMALL_TOTEM,
+      ModuleKind.LOW_FIRE, ModuleKind.LOW_SHIELD, ModuleKind.COLOR_FILTER, ModuleKind.FULLBRIGHT, ModuleKind.WORLD_COLORS,
+      ModuleKind.BLOCK_OUTLINE, ModuleKind.CUSTOM_HITBOXES, ModuleKind.HIT_COLOR, ModuleKind.CROSSHAIR, ModuleKind.FOG_CONTROLS,
+      ModuleKind.OVERLAYS, ModuleKind.CAMERA_SETTINGS, ModuleKind.ENCHANT_GLINT, ModuleKind.CLEAR_VIEW, ModuleKind.HIDE_PARTICLES,
+      ModuleKind.HEALTH_INDICATOR, ModuleKind.TOTEM_POPS,
+      ModuleKind.OWN_NAMETAG, ModuleKind.XP_ORBS, ModuleKind.ITEM_SCALE, ModuleKind.TNT_TIMER, ModuleKind.ZOOM, ModuleKind.FREELOOK,
+      ModuleKind.FISHING_LINE, ModuleKind.ARMOR_HUD, ModuleKind.POTION_HUD, ModuleKind.EFFECT_TIMERS, ModuleKind.ELYTRA_HUD,
+      ModuleKind.BOW_BOOST, ModuleKind.BOSS_BAR, ModuleKind.TITLES, ModuleKind.TAB_TWEAKS, ModuleKind.SATURATION, ModuleKind.OLD_ANIMATIONS);
+   /** After a change: the menu stays away until this time (ms) so you see the result in your real game. */
+   private long peekUntil;
+   private Option<?> peekOpt;
+
+   private boolean peekable() {
+      return this.selected != null && PEEK_KINDS.contains(this.selected.kind())
+         && this.field_22787 != null && this.field_22787.field_1687 != null;   // search text doesn't matter
+   }
+
+   /** See-through style: on hand / world module pages the menu is clear (no blur, light panel), the game shows behind it. */
+   private boolean seeThrough() {
+      TurtModConfig c = cfg();
+      return c != null && (c.misc.livePreviewSeeThrough || com.turtmod.ui.kit.Tokens.seeThrough()) && this.peekable();
+   }
+
+   private long simUntil;
+
+   private boolean wantPeek() {
+      if (this.seeThrough()) return false;   // see-through style: the menu never steps away
+      return (this.draggingSlider != null || System.currentTimeMillis() < this.peekUntil) && this.peekable();
+   }
+
+   /** Value each setting had before its last change (for the Before -> After flip). */
+   private final java.util.Map<Option<?>, Object> baseline = new java.util.WeakHashMap<>();
+   /** During the flip the setting shows its OLD value until flipEnd, then flipNew goes back. */
+   private Option<?> flipOpt;
+   private Object flipNew;
+   private long flipEnd, afterUntil;
+   private String simName = "";
+   private ModuleKind simKind;
+
+   /** A setting of a hand / world module changed: play the situation it is about (looping) + Before -> After. */
+   private void startPeek(Option<?> opt) {
+      if (!this.peekable()) return;
+      this.endFlip();
+      long now = System.currentTimeMillis();
+      this.peekOpt = opt;
+      this.simUntil = now + 6000;   // keeps looping while you keep changing things
+      if (!this.seeThrough()) this.peekUntil = now + 2600;
+      this.runSim(opt);
+      Object cur = opt == null ? null : opt.getValue(), old = opt == null ? null : this.baseline.get(opt);
+      if (old != null && cur != null && !old.equals(cur) && flippable(cur)) {   // show the OLD value first
+         this.flipOpt = opt;
+         this.flipNew = cur;
+         ((Option) opt).setValue(old);
+         this.flipEnd = now + 700;
+      }
+      if (opt != null && cur != null) this.baseline.put(opt, cur);
+      this.afterUntil = now + 2800;
+   }
+
+   /** Dev smoke tests: flip a bool / step an enum / nudge a number of the setting named {@code name}, as a click would. */
+   public void devChange(String name) {
+      for (Row r : this.rows) {
+         Option o = r.opt();
+         if (o == null || !o.getName().equalsIgnoreCase(name)) continue;
+         Object v = o.getValue();
+         if (v instanceof Boolean b) o.setValue(!b);
+         else if (v instanceof Enum<?> e) {
+            Object[] all = o.getType().getEnumConstants();
+            o.setValue(all[(e.ordinal() + 1) % all.length]);
+         } else if (v instanceof Integer i && o.getMax() instanceof Number hi) o.setValue(Math.min(hi.intValue(), i + Math.max(1, (hi.intValue() - i) / 2)));
+         else if (v instanceof Float f && o.getMax() instanceof Number hi) o.setValue(Math.min(hi.floatValue(), f + (hi.floatValue() - f) / 2f));
+         this.save();
+         this.startPeek(o);
+         return;
+      }
+      if (name.equalsIgnoreCase("Enabled") && this.selected != null && this.selected.hasSwitch()) {   // the page hides it: use the card switch
+         this.selected.setOn(!this.selected.isOn());
+         this.save();
+         this.startPeek(null);
+         return;
+      }
+      com.turtmod.utils.TurtLogger.error("devChange: no setting named " + name);
+   }
+
+   /** Starts the situation for this setting, unless it is already playing (then it just keeps looping). */
+   private void runSim(Option<?> opt) {
+      String name = opt == null ? "" : opt.getName();
+      var s = com.turtmod.visual.PreviewSim.pick(this.selected.kind(), name);
+      if (com.turtmod.visual.PreviewSim.active() != s || !name.equals(this.simName)) com.turtmod.visual.PreviewSim.start(s, name);
+      this.simName = name;
+      this.simKind = this.selected.kind();
+   }
+
+   private static boolean flippable(Object v) {
+      return v instanceof Boolean || v instanceof Number || v instanceof Enum<?> || v instanceof com.turtmod.ui.config.model.ConfigColor;
+   }
+
+   /** Puts the new value back after the Before -> After flip (also when the menu closes mid-flip). */
+   private void endFlip() {
+      if (this.flipOpt == null) return;
+      ((Option) this.flipOpt).setValue(this.flipNew);
+      this.flipOpt = null;
+      this.flipNew = null;
+   }
+
+   @Override
+   public boolean method_25421() {   // singleplayer keeps running while you look, so pops / hits / fire animate
+      return !(this.wantPeek() || this.peek > 0.01f || this.seeThrough());
+   }
 
    /** A module whose preview is the real world behind the menu, and a world to show. */
    private boolean liveWorld() {
@@ -216,7 +348,14 @@ public class TurtMenuScreen extends class_437 {
 
    @Override
    public void method_25420(class_332 ctx, int mx, int my, float delta) {
-      if (this.aside > 0.01f) return;   // live preview: no blur or darkening over the world
+      if (this.dock && this.parent != null) {   // the HUD editor keeps drawing underneath, untouched
+         try {
+            this.parent.method_25394(ctx, -1000, -1000, delta);
+         } catch (Throwable ignored) {
+         }
+         return;
+      }
+      if (this.aside > 0.01f || this.peek > 0.01f || this.seeThrough() || com.turtmod.ui.kit.Tokens.seeThrough()) return;   // live preview: no blur or darkening over the world
       super.method_25420(ctx, mx, my, delta);
    }
    private final List<Row> rows = new ArrayList<>();
@@ -253,6 +392,54 @@ public class TurtMenuScreen extends class_437 {
    }
 
    private com.turtmod.config.TurtModConfigScreenFactory.ModuleKind pendingKind;
+
+   private boolean bellOpen;
+   private float bellX, bellY;
+   private float[] bellBox;
+
+   /** The bell's list, opening upward from the account card. */
+   private void drawBell(class_332 ctx, int mx, int my) {
+      class_327 f = font();
+      Tokens t = Tokens.cur();
+      List<Object[]> items = com.turtmod.ui.shell.ShellToasts.history();
+      float w = 210, rowH = 22, head = 22;
+      int n = Math.min(items.size(), 8);
+      float h = head + Math.max(1, n) * rowH + 6;
+      float x = Math.max(4, this.bellX - 20), y = this.bellY - 8 - h;
+      this.bellBox = new float[]{x, y, w, h};
+      Paint.shadow(ctx, x, y, w, h, 10, 10, 0xFF000000);
+      PixelBox.box(ctx, x, y, w, h, t.raised, t.lineStrong);
+      Paint.uiText(ctx, f, "Notifications", x + 10, y + 8, TEXT);
+      Paint.rect(ctx, x + 1, y + head, w - 2, 1, t.line);
+      if (n == 0) {
+         Paint.uiText(ctx, f, "Nothing yet", x + 10, y + head + 8, FAINT);
+         return;
+      }
+      float cy = y + head + 3;
+      for (int i = 0; i < n; i++) {
+         Object[] it = items.get(i);
+         int col = (int) it[1] == 0 ? ACCENT : (int) it[1];
+         PixelBox.shape(ctx, x + 10, cy + 8, 4, 4, 0, col);
+         String when = com.turtmod.ui.shell.ShellToasts.ago((long) it[2]);
+         float ww = Paint.uiWidth(f, when);
+         Paint.uiText(ctx, f, Paint.uiFit(f, (String) it[0], w - 40 - ww), x + 20, cy + 6, TEXT);
+         Paint.uiText(ctx, f, when, x + w - 10 - ww, cy + 6, FAINT);
+         cy += rowH;
+      }
+   }
+
+   /** Docked: a narrow settings panel on the right over the screen underneath (the HUD editor), one module only. */
+   private boolean dock;
+
+   public static TurtMenuScreen docked(class_437 parent, com.turtmod.config.TurtModConfigScreenFactory.ModuleKind kind) {
+      TurtMenuScreen t = new TurtMenuScreen(parent, kind);
+      t.dock = true;
+      return t;
+   }
+
+   public boolean isDocked() {
+      return this.dock;
+   }
 
    /** Re-select a module when coming back to this same menu (e.g. after rebinding a key). */
    public void reopen(com.turtmod.config.TurtModConfigScreenFactory.ModuleKind kind) {
@@ -311,6 +498,8 @@ public class TurtMenuScreen extends class_437 {
     */
    @Override
    public void method_25432() {
+      this.endFlip();
+      com.turtmod.visual.PreviewSim.stop();   // menu closed: end any live preview
       super.method_25432();
       int sig = this.textureSig;
       net.minecraft.class_310 mc = net.minecraft.class_310.method_1551();
@@ -372,6 +561,12 @@ public class TurtMenuScreen extends class_437 {
    private float clipTop = -1e9f, clipBottom = 1e9f;
 
    private void addHit(Hit h) {
+      Object pl = h.payload();   // remember each setting's value before it gets changed (Before -> After flip)
+      Option<?> o = pl instanceof Option<?> op ? op : pl instanceof Object[] arr && arr.length > 0 && arr[0] instanceof Option<?> op2 ? op2 : null;
+      if (o != null && o != this.flipOpt && o != this.draggingSlider) {
+         Object v = o.getValue();
+         if (v != null) this.baseline.putIfAbsent(o, v);
+      }
       float top = Math.max(h.y(), this.clipTop), bottom = Math.min(h.y() + h.h(), this.clipBottom);
       if (bottom - top < 1) return;
       this.hits.add(new Hit(h.kind(), h.x(), top, h.w(), bottom - top, h.payload()));
@@ -534,6 +729,17 @@ public class TurtMenuScreen extends class_437 {
       });
    }
 
+   /** Startup warm-up: adds ONE module to the search index. True when the index is complete. */
+   public static boolean warmIndexStep(class_437 parent) {
+      for (MenuModules.Module m : MenuModules.all()) {
+         if (!SEARCH_INDEX.containsKey(m.name())) {
+            searchEntry(m, parent);
+            return false;
+         }
+      }
+      return true;
+   }
+
    /** Builds the whole index up front (first menu open), so the first keystroke doesn't stall. */
    private void warmSearchIndex() {
       if (SEARCH_INDEX.size() >= MenuModules.all().size()) return;
@@ -575,11 +781,16 @@ public class TurtMenuScreen extends class_437 {
    }
 
    private void openModule(MenuModules.Module m) {
+      if (m != null && m != this.selected) {   // the pet leans in to see
+         com.turtmod.ui.pet.TurtPet.INSTANCE.react("nod");
+         if (Math.random() < 0.3) com.turtmod.ui.pet.TurtPet.INSTANCE.talk(m.name() + "? nice", 2f);
+      }
       if (m != null) {
          this.section = null;
          lastSection = null;
       }
       this.selected = m;
+      this.pageQuery = "";
       this.rows.clear();
       this.paneScroll = this.paneScrollTarget = 0;
       this.pane = 0f;
@@ -611,6 +822,7 @@ public class TurtMenuScreen extends class_437 {
    // ================================================================== General sections
 
    private void openSection(Section s) {
+      this.pageQuery = "";
       this.section = s;
       lastSection = s;
       this.selected = null;
@@ -675,7 +887,11 @@ public class TurtMenuScreen extends class_437 {
             out.add(new Row("TurtMod menus", new Option<Tokens.Theme>("Menu Theme",
                () -> Tokens.Theme.values()[Math.max(0, Math.min(Tokens.Theme.values().length - 1, c.misc.uiTheme))],
                v -> c.misc.uiTheme = v.ordinal(), Tokens.Theme.class, null, null, null),
-               new Option<Tokens.Theme>("Menu Theme", () -> Tokens.Theme.MIDNIGHT_TURTLE, v -> { }, Tokens.Theme.class, null, null, null), null));
+               new Option<Tokens.Theme>("Menu Theme", () -> Tokens.Theme.DARK, v -> { }, Tokens.Theme.class, null, null, null), null));
+            out.add(new Row("TurtMod menus", new Option<Tokens.UiStyle>("Menu Style",
+               () -> c.misc.uiStyle == 1 ? Tokens.UiStyle.SMOOTH : Tokens.UiStyle.PIXEL,
+               v -> c.misc.uiStyle = v.ordinal(), Tokens.UiStyle.class, null, null, null),
+               new Option<Tokens.UiStyle>("Menu Style", () -> Tokens.UiStyle.PIXEL, v -> { }, Tokens.UiStyle.class, null, null, null), null));
             out.add(new Row("TurtMod menus", new Option<ConfigColor>("Menu Accent Colour", () -> new ConfigColor(0xFF000000 | c.misc.shellAccent), v -> {
                if (v != null) c.misc.shellAccent = v.getRGB() & 0xFFFFFF;
                ConfigManager.save(cfg());
@@ -685,8 +901,19 @@ public class TurtMenuScreen extends class_437 {
             this.addKind(out, ModuleKind.MODULE_TOASTS, c, null, null);
          }
          case MENUS -> {
+            // which screens TurtMod replaces (off = the game's own screen)
+            out.add(new Row("Which menus", boolOpt("Main Menu: Use TurtMod Home", () -> c.misc.turtTitleScreen, v -> c.misc.turtTitleScreen = v), null, null));
+            out.add(new Row("Which menus", boolOpt("Pause Menu: Use TurtMod Side Panel (off = vanilla layout)", () -> c.misc.turtPauseScreen, v -> c.misc.turtPauseScreen = v), null, null));
+            out.add(new Row("Which menus", boolOpt("Pause Menu: TurtMod Buttons + TurtMod Button (vanilla layout)", () -> c.misc.turtPauseButtons, v -> c.misc.turtPauseButtons = v), null, null));
+            out.add(new Row("Which menus", boolOpt("Options: Use TurtMod Settings Layout", () -> c.misc.turtOptionsScreen, v -> c.misc.turtOptionsScreen = v), null, null));
+            out.add(new Row("Which menus", boolOpt("Multiplayer: Use TurtMod Server Browser", () -> c.misc.turtServerScreen, v -> c.misc.turtServerScreen = v), null, null));
+            out.add(new Row("Which menus", boolOpt("Singleplayer: Use TurtMod Worlds Browser", () -> c.misc.shellWorlds, v -> c.misc.shellWorlds = v), null, null));
+            out.add(new Row("Which menus", boolOpt("Resource Packs: Use TurtMod Pack Screen", () -> c.misc.turtPackScreen, v -> c.misc.turtPackScreen = v), null, null));
+            out.add(new Row("Which menus", boolOpt("Joining A Server: Use TurtMod Join Screen", () -> c.misc.turtJoinScreen, v -> c.misc.turtJoinScreen = v), null, null));
+            out.add(new Row("Which menus", boolOpt("Loading Screen: Use TurtMod Style", () -> c.misc.turtLoadingScreen, v -> c.misc.turtLoadingScreen = v), null, null));
             this.addKind(out, ModuleKind.SERVER_TOOLS, c, "Main menu & servers", n -> !isReconnect(n));
-            out.add(new Row("Worlds", boolOpt("TurtMod Worlds Browser", () -> c.misc.shellWorlds, v -> c.misc.shellWorlds = v), null, null));
+            out.add(new Row("TurtMod menu", boolOpt("See-Through Menu On Hand / World Modules (off = it steps away 2 s after a change)",
+               () -> c.misc.livePreviewSeeThrough, v -> c.misc.livePreviewSeeThrough = v), null, null));
             out.add(new Row("Worlds", boolOpt("World Thumbnails", () -> c.misc.worldThumbs, v -> c.misc.worldThumbs = v), null, null));
             out.add(new Row("Worlds", action("Delete all TurtMod thumbnails", () -> {
                int n = com.turtmod.utils.WorldThumbs.deleteAll();
@@ -703,8 +930,6 @@ public class TurtMenuScreen extends class_437 {
             out.add(new Row("Server packs", boolOpt("Keep server packs after leaving (instant rejoin)", () -> c.misc.serverPacksKeep, v -> c.misc.serverPacksKeep = v), null, null));
             out.add(new Row("Server packs", boolOpt("Move or turn off server packs in the pack screen", () -> c.misc.serverPacksUnlock, v -> c.misc.serverPacksUnlock = v), null, null));
             out.add(new Row("Server packs", boolOpt("Skip server packs (some servers still kick you)", () -> c.misc.serverPacksSkip, v -> c.misc.serverPacksSkip = v), null, null));
-            out.add(new Row("Loading screen", boolOpt("TurtMod Loading Screen", () -> c.misc.turtLoadingScreen, v -> c.misc.turtLoadingScreen = v), null, null));
-            out.add(new Row("Loading screen", boolOpt("TurtMod Join Screen (worlds and servers)", () -> c.misc.turtJoinScreen, v -> c.misc.turtJoinScreen = v), null, null));
             this.addKind(out, ModuleKind.RESOURCE_PACKS, c, null, null);
             this.addKind(out, ModuleKind.MENU_BACKGROUND, c, null, null);
          }
@@ -754,7 +979,7 @@ public class TurtMenuScreen extends class_437 {
       return out;
    }
 
-   private static final float KEY_H = 18f, PROFILE_H = 24f;
+   private static final float KEY_H = 18f, PROFILE_H = 28f;
 
    private float specialHeight(Object sp) {
       if (sp instanceof KeyItem) return KEY_H;
@@ -789,51 +1014,50 @@ public class TurtMenuScreen extends class_437 {
       float h = this.specialHeight(sp);
       boolean hov = mx >= x && mx < x + w && my >= cy && my < cy + h - 2 && this.picker == null && this.palette == null;
       if (sp instanceof KeyItem ki) {
-         if (hov) Paint.round(ctx, x, cy, w, h - 2, 5, 0x08FFFFFF);
+         if (hov) PixelBox.round(ctx, x, cy, w, h - 2, 5, 0x08FFFFFF);
          String lab = ki.label() + (ki.conflict() ? "  !" : "");
-         float kw = Math.min(110, f.method_1727(lab) + 12);
-         Paint.text(ctx, f, Paint.fit(f, ki.entry().name(), w - kw - 24, 1f), x + 8, cy + 5, TEXT);
+         float kw = Math.min(110, Paint.uiWidth(f, lab) + 12);
+         Paint.uiText(ctx, f, Paint.uiFit(f, ki.entry().name(), w - kw - 24, 1f), x + 8, cy + 5, TEXT);
          float kx = x + w - kw - 6;
-         Paint.round(ctx, kx, cy + 2, kw, 13, 4, hov ? SURFACE_2 : SURFACE);
-         Paint.text(ctx, f, Paint.fit(f, lab, kw - 8, 1f), kx + 6, cy + 5, ki.conflict() ? DANGER : ki.label().equals("None") ? FAINT : TEXT);
+         PixelBox.round(ctx, kx, cy + 2, kw, 13, 4, hov ? SURFACE_2 : SURFACE);
+         Paint.uiText(ctx, f, Paint.uiFit(f, lab, kw - 8, 1f), kx + 6, cy + 5, ki.conflict() ? DANGER : ki.label().equals("None") ? FAINT : TEXT);
          this.addHit(new Hit("keyRow", x, cy, w, h - 2, ki.entry()));
          if (hov) this.hoverTip(ki, "Click to change. Right click to unbind." + (ki.conflict() ? " This key is also used by something else." : ""));
       } else if (sp instanceof ProfileItem pi) {
          ProfileManager.Profile act = ProfileManager.active();
          boolean active = act != null && act.id.equals(pi.profile().id);
-         Paint.round(ctx, x + 4, cy + 1, w - 8, h - 4, 6, active ? Paint.mix(SURFACE, ACCENT, 0.16f) : hov ? SURFACE_2 : SURFACE);
-         if (active) Paint.round(ctx, x + 4, cy + 6, 2, h - 14, 1, ACCENT);
+         PixelBox.box(ctx, x + 4, cy + 1, w - 8, h - 4, active ? Paint.mix(SURFACE, ACCENT, 0.12f) : hov ? SURFACE_2 : SURFACE, active ? ACCENT : LINE);
          ShellIcons.draw(ctx, ShellIcons.USER, x + 12, cy + 6, 10, active ? ACCENT : MUTED);
-         Paint.text(ctx, f, Paint.fit(f, pi.profile().name, w * 0.5f, 1f), x + 28, cy + 4, TEXT);
+         Paint.uiText(ctx, f, Paint.uiFit(f, pi.profile().name, w * 0.5f, 1f), x + 28, cy + 4, TEXT);
          int servers = pi.profile().servers == null ? 0 : pi.profile().servers.size();
          String sub = active ? "Active" : "Click to switch";
          if (servers > 0) sub += " \u00b7 auto on " + servers + " server" + (servers == 1 ? "" : "s");
-         Paint.textScaled(ctx, f, sub, x + 28, cy + 13.5f, 0.72f, active ? ACCENT : MUTED);
+         Paint.uiText(ctx, f, Paint.uiFit(f, sub, w - 40), x + 28, cy + 14, active ? ACCENT : MUTED);
          if (!active) this.addHit(new Hit("profileRow", x + 4, cy + 1, w - 8, h - 4, pi.profile()));
       } else if (sp == Special.PERF) {
          List<com.turtmod.utils.Guard.Stat> st = this.perf();
-         Paint.round(ctx, x + 4, cy, w - 8, h - 4, 6, SURFACE);
+         PixelBox.round(ctx, x + 4, cy, w - 8, h - 4, 6, SURFACE);
          float cA = x + w - 92, cB = x + w - 48;
-         Paint.textScaled(ctx, f, "FEATURE", x + 12, cy + 6, 0.7f, FAINT);
-         Paint.textScaled(ctx, f, "AVG \u00b5s", cA, cy + 6, 0.7f, FAINT);
-         Paint.textScaled(ctx, f, "PEAK \u00b5s", cB, cy + 6, 0.7f, FAINT);
+         Paint.uiText(ctx, f, "Feature", x + 12, cy + 5, FAINT);
+         Paint.uiText(ctx, f, "Avg \u00b5s", cA, cy + 5, FAINT);
+         Paint.uiText(ctx, f, "Peak \u00b5s", cB, cy + 5, FAINT);
          float ry = cy + 17;
-         if (st.isEmpty()) Paint.textScaled(ctx, f, "Nothing measured yet. Play for a bit and come back.", x + 12, ry + 1, 0.75f, MUTED);
+         if (st.isEmpty()) Paint.uiText(ctx, f, Paint.uiFit(f, "Nothing measured yet. Play for a bit and come back.", w - 24), x + 12, ry + 1, MUTED);
          for (int i = 0; i < Math.min(12, st.size()); i++) {
             com.turtmod.utils.Guard.Stat s = st.get(i);
             int col = s.tripped() ? DANGER : s.avgNs > 200_000 ? 0xFFE7C35A : TEXT;
-            Paint.textScaled(ctx, f, Paint.fit(f, s.name + (s.tripped() ? " (paused)" : s.errors > 0 ? " (" + s.errors + " errors)" : ""), cA - x - 20, 0.8f), x + 12, ry + 1, 0.8f, col);
-            Paint.textScaled(ctx, f, micros(s.avgNs), cA, ry + 1, 0.8f, MUTED);
-            Paint.textScaled(ctx, f, micros(s.peakNs), cB, ry + 1, 0.8f, MUTED);
+            Paint.uiTextScaled(ctx, f, Paint.uiFit(f, s.name + (s.tripped() ? " (paused)" : s.errors > 0 ? " (" + s.errors + " errors)" : ""), cA - x - 20), x + 12, ry + 1, 1f, col);
+            Paint.uiText(ctx, f, micros(s.avgNs), cA, ry + 1, MUTED);
+            Paint.uiText(ctx, f, micros(s.peakNs), cB, ry + 1, MUTED);
             ry += 11;
          }
       } else if (sp == Special.ABOUT) {
-         Paint.round(ctx, x + 4, cy, w - 8, h - 4, 6, SURFACE);
+         PixelBox.round(ctx, x + 4, cy, w - 8, h - 4, 6, SURFACE);
          TurtModuleIcons.drawItem(ctx, TurtModuleIcons.forModule("Enable TurtMod"), (int) (x + 12), (int) (cy + 11));
-         Paint.text(ctx, f, "TurtMod " + com.turtmod.utils.UpdateChecker.currentVersion(), x + 34, cy + 7, TEXT);
-         Paint.textScaled(ctx, f, "Minecraft 1.21.11 \u00b7 Fabric", x + 34, cy + 18, 0.75f, MUTED);
+         Paint.uiText(ctx, f, "TurtMod " + com.turtmod.utils.UpdateChecker.currentVersion(), x + 34, cy + 7, TEXT);
+         Paint.uiText(ctx, f, "Minecraft 1.21.11, Fabric", x + 34, cy + 18, MUTED);
          String upd = com.turtmod.utils.UpdateChecker.newerVersion();
-         Paint.textScaled(ctx, f, upd != null ? "Update " + upd + " is on Modrinth" : "No newer version found", x + 34, cy + 28, 0.75f, upd != null ? ACCENT : FAINT);
+         Paint.uiTextScaled(ctx, f, upd != null ? "Update " + upd + " is on Modrinth" : "No newer version found", x + 34, cy + 29, 1f, upd != null ? ACCENT : FAINT);
       }
       return cy + h;
    }
@@ -842,6 +1066,36 @@ public class TurtMenuScreen extends class_437 {
 
    @Override
    public void method_25394(class_332 ctx, int mouseX, int mouseY, float delta) {
+      float k = com.turtmod.ui.kit.UiScale.factor();   // our own pixel scale: 1080p = 2 screen px per menu px
+      this.uiK = k;
+      if (Math.abs(k - 1f) < 1e-4f) {
+         this.renderScaled(ctx, mouseX, mouseY, delta);
+         return;
+      }
+      int w0 = this.field_22789, h0 = this.field_22790;
+      ctx.method_51448().pushMatrix();
+      ctx.method_51448().scale(k, k);
+      this.field_22789 = (int) Math.floor(w0 / k);
+      this.field_22790 = (int) Math.floor(h0 / k);
+      Paint.pxOverride = com.turtmod.ui.kit.UiScale.px();
+      try {
+         this.renderScaled(ctx, (int) Math.floor(mouseX / k), (int) Math.floor(mouseY / k), delta);
+      } finally {
+         Paint.pxOverride = 0f;
+         this.field_22789 = w0;
+         this.field_22790 = h0;
+         ctx.method_51448().popMatrix();
+      }
+   }
+
+   /** GUI units to menu pixels (see {@link com.turtmod.ui.kit.UiScale}); mouse input is divided by it. */
+   private float uiK = 1f;
+
+   private class_11909 sc(class_11909 c) {
+      return this.uiK == 1f ? c : new class_11909(c.comp_4798() / this.uiK, c.comp_4799() / this.uiK, c.comp_4800());
+   }
+
+   private void renderScaled(class_332 ctx, int mouseX, int mouseY, float delta) {
       ShellTheme.refresh();
       this.realMx = mouseX;
       this.realMy = mouseY;
@@ -859,6 +1113,23 @@ public class TurtMenuScreen extends class_437 {
       this.listScroll = Paint.approach(this.listScroll, this.listScrollTarget, dt, 18f);
       this.paneScroll = Paint.approach(this.paneScroll, this.paneScrollTarget, dt, 18f);
       this.sideScroll = Paint.approach(this.sideScroll, this.sideScrollTarget, dt, 18f);
+      long nowMs = System.currentTimeMillis();
+      if (this.flipOpt != null && nowMs > this.flipEnd) this.endFlip();
+      if (this.draggingSlider != null && this.peekable()) this.simUntil = nowMs + 6000;   // dragging: keep it playing
+      if (com.turtmod.visual.PreviewSim.active() != com.turtmod.visual.PreviewSim.Sim.NONE
+         && (this.selected == null || this.selected.kind() != this.simKind)) {   // another page: end it now
+         this.endFlip();
+         com.turtmod.visual.PreviewSim.stop();
+      }
+      boolean peeking = this.wantPeek();
+      this.peek = Paint.approach(this.peek, peeking ? 1f : 0f, dt, 18f);
+      if (!peeking && System.currentTimeMillis() > this.simUntil && com.turtmod.visual.PreviewSim.active() != com.turtmod.visual.PreviewSim.Sim.NONE) com.turtmod.visual.PreviewSim.stop();
+      if (this.peek > 0.5f && peeking) {   // the menu steps away: your real game + the faked situation, and the setting
+         com.turtmod.visual.PreviewSim.tick();
+         this.drawSimOverlay(ctx);
+         this.drawPeekBar(ctx);
+         return;
+      }
       this.hits.clear();
       if (this.devModule != null) {
          MenuModules.Module dm = this.devModule;
@@ -867,47 +1138,60 @@ public class TurtMenuScreen extends class_437 {
       }
 
       int sw = this.field_22789, sh = this.field_22790;
-      float maxW = Math.max(620, Math.min(860, sw * 0.62f)), maxH = Math.max(340, Math.min(480, sh * 0.78f));
-      this.pw = Math.min(sw - 8, Math.max(320, Math.min(sw - 24, maxW)));
-      this.ph = Math.min(sh - 8, Math.max(220, Math.min(sh - 24, maxH)));
-      this.px = (sw - this.pw) / 2f;
-      this.py = (sh - this.ph) / 2f + com.turtmod.ui.Motion.slide((1f - this.open) * 6f);
-      boolean live = this.liveWorld();
+      // one big panel (sidebar + content), like a desktop app window; sizes are menu pixels (UiScale)
+      this.pw = com.turtmod.ui.kit.PanelSize.w(sw);
+      this.ph = com.turtmod.ui.kit.PanelSize.h(sh);
+      this.px = Math.round((sw - this.pw) / 2f);
+      this.py = Math.round((sh - this.ph) / 2f + com.turtmod.ui.Motion.slide((1f - this.open) * 6f));
+      boolean live = !this.dock && (this.liveWorld() || this.seeThrough());
+      if (this.dock) {   // docked: right edge, full height, narrow
+         this.pw = Math.min(sw - 16, Math.max(260, Math.min(320, Math.round(sw * 0.34f))));
+         this.ph = sh - 16;
+         this.px = sw - this.pw - 8 + Math.round(com.turtmod.ui.Motion.slide((1f - this.open) * 14f));
+         this.py = 8;
+      }   // see-through: slide left so the hand + world show on the right
       this.aside = Paint.approach(this.aside, live ? 1f : 0f, dt, 10f);
       if (live) com.turtmod.visual.FullbrightFeature.markLivePreview();   // lightmap keeps updating while paused
       if (this.aside > 0.001f) {   // slide to the left edge, narrower, so the world shows on the right
-         float asideW = Math.min(this.pw, Math.max(320, sw * 0.56f));
-         this.pw = this.pw + (asideW - this.pw) * this.aside;
-         this.px = this.px + (Math.min(8, (sw - this.pw) / 2f) - this.px) * this.aside;
+         float asideW = Math.min(this.pw, Math.max(360, sw * 0.58f));
+         this.pw = Math.round(this.pw + (asideW - this.pw) * this.aside);
+         this.px = Math.round(this.px + (Math.min(8, (sw - this.pw) / 2f) - this.px) * this.aside);
       }
 
       float a = this.open;
-      Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
-      PixelBox.box(ctx, px, py, pw, ph, Paint.alpha(PANEL, a), LINE);
+      boolean clear = this.seeThrough();
+      if (clear) {   // see-through: fake situation plays behind a light panel, its setting shown on the open side
+         com.turtmod.visual.PreviewSim.tick();
+         this.drawSimOverlay(ctx);
+         if (this.draggingSlider != null || nowMs < this.afterUntil) this.drawPeekBar(ctx, (px + pw + sw) / 2f, this.draggingSlider != null ? null : this.flipOpt != null ? "Before" : "After");
+      }
+      PixelBox.box(ctx, px, py, pw, ph, Paint.alpha(PANEL, a * (clear && !com.turtmod.ui.kit.Tokens.seeThrough() ? 0.45f : 1f)), LINE);
 
-      this.drawHeader(ctx, mouseX, mouseY);
-      Paint.rect(ctx, px, py + 29, pw, 2, LINE);
-
-      float bodyY = py + 31, bodyH = ph - 30 - 26;
-      float sbW = pw < 460 ? 30 : pw < 540 ? 108 : 122;   // narrow: icon rail
-      this.drawSidebar(ctx, mouseX, mouseY, px, bodyY, sbW, bodyH);
-      float cx0 = px + sbW, cw = pw - sbW;
+      float sbW = this.dock ? 0 : pw < 560 ? 40 : 172;   // narrow: icon rail; docked: none
+      if (sbW > 0) this.drawSidebar(ctx, mouseX, mouseY, px + 1, py + 1, sbW, ph - 2);
+      float cx0 = px + 1 + sbW, cw = pw - 2 - sbW;
+      this.drawHeader(ctx, mouseX, mouseY, cx0, py + 1, cw);
       boolean searching = !this.query.trim().isEmpty();
+      float bodyY = py + 1 + HEADER_H;
+      if (this.section == null && this.selected == null) {
+         this.drawTabs(ctx, mouseX, mouseY, cx0 + 14, bodyY, cw - 28);
+         bodyY += 24;
+      }
+      float bodyH = py + ph - 1 - bodyY;
       if (this.section != null && !searching) {
          float slide = com.turtmod.ui.Motion.slide((1f - this.pane) * 10f);
-         this.drawPane(ctx, mouseX, mouseY, cx0 + slide, bodyY, cw - 6, bodyH);
+         this.drawPane(ctx, mouseX, mouseY, cx0 + 4 + slide, bodyY, cw - 10, bodyH);
       } else {
-         float paneW = this.selected != null ? cw : 0;   // the module page takes the whole content area (‹ Back returns)
+         float paneW = this.selected != null ? cw : 0;   // the module page takes the whole content area (back arrow returns)
          this.listX = cx0;
          this.listW = cw - paneW;
          if (this.listW > 1) this.drawList(ctx, mouseX, mouseY, cx0, bodyY, this.listW, bodyH);
          if (this.selected != null) {
             float slide = com.turtmod.ui.Motion.slide((1f - this.pane) * 14f);
-            this.drawPane(ctx, mouseX, mouseY, cx0 + this.listW + slide, bodyY, paneW, bodyH);
+            this.drawPane(ctx, mouseX, mouseY, cx0 + 4 + this.listW + slide, bodyY, paneW - 10, bodyH);
          }
       }
-      this.drawFooter(ctx, mouseX, mouseY);
-      ShellToasts.render(ctx, font(), px + pw / 2f, py + ph - 32);
+      ShellToasts.render(ctx, font(), cx0 + cw / 2f, py + ph - 14);
       this.drawTip(ctx, mouseX, mouseY, sw, sh);
 
       if (this.picker != null) {
@@ -924,9 +1208,10 @@ public class TurtMenuScreen extends class_437 {
             PixelBox.shape(ctx, bx, at.y(), 2, at.h(), 0, ACCENT);
          }
          String lab = this.dragRow.title();
-         Paint.round(ctx, mouseX + 8, mouseY - 6, font().method_1727(lab) + 10, 13, 4, 0xF0121519);
-         Paint.text(ctx, font(), lab, mouseX + 13, mouseY - 3, TEXT);
+         PixelBox.round(ctx, mouseX + 8, mouseY - 6, Paint.uiWidth(font(), lab) + 10, 13, 4, 0xF0121519);
+         Paint.uiText(ctx, font(), lab, mouseX + 13, mouseY - 3, TEXT);
       }
+      if (this.bellOpen) this.drawBell(ctx, mouseX, mouseY);
       if (this.tourStep >= 0) this.drawTour(ctx, mouseX, mouseY, sw, sh);
       if (this.palette != null) {
          this.palette.render(ctx, font(), sw, sh, this.realMx, this.realMy);
@@ -958,18 +1243,33 @@ public class TurtMenuScreen extends class_437 {
          return e;
       }
       if (cmd.equals("hitboxes")) return new com.turtmod.hud.HitboxColorsScreen(parent);
+      if (cmd.equals("addserver")) return new net.minecraft.class_422(parent, net.minecraft.class_2561.method_43470("Add Server"), b -> {}, new net.minecraft.class_642("Minecraft Server", "", net.minecraft.class_642.class_8678.field_45611));
+      if (cmd.equals("direct")) return new net.minecraft.class_420(parent, b -> {}, new net.minecraft.class_642("", "", net.minecraft.class_642.class_8678.field_45611));
       if (cmd.equals("skins")) return new SkinsScreen(parent);
+      if (cmd.equals("gallery")) return new GalleryScreen(parent);
+      if (cmd.startsWith("wizard")) return new SetupWizardScreen(parent).at(cmd.length() > 7 ? Integer.parseInt(cmd.substring(7)) : 0);
+      if (cmd.equals("whatsnew")) return new WhatsNewScreen(parent);
+      if (cmd.equals("mods")) return new ModsScreen(parent);
       if (cmd.equals("keymap")) return new com.turtmod.config.KeyboardMapScreen(parent);
       if (cmd.equals("keys")) return new com.turtmod.config.KeybindsScreen(parent);
       if (cmd.equals("profiles")) return new ProfilesScreen(parent);
       if (cmd.equals("f3order")) return new com.turtmod.config.CleanF3OrderScreen(parent);
-      if (cmd.startsWith("modcfg:")) {   // dev: another mod's config screen through Mod Menu
-         try {
-            Object scr = Class.forName("com.terraformersmc.modmenu.ModMenu").getMethod("getConfigScreen", String.class, class_437.class).invoke(null, cmd.substring(7), parent);
-            if (scr instanceof class_437 cs) return cs;
-         } catch (ReflectiveOperationException e) {
-            System.out.println("modcfg failed: " + e);
-         }
+      if (cmd.startsWith("modcfg:")) {   // dev: another mod's settings screen (same finder as the Mods page)
+         class_437 cs = ModConfigScreens.open(cmd.substring(7), parent);
+         if (cs != null) return cs;
+      }
+      if (cmd.equals("pause")) return new net.minecraft.class_433(true);   // swapped to TurtPauseScreen like the real Esc
+      if (cmd.startsWith("dock")) {   // dev: the HUD editor with Keystrokes' settings docked on the right
+         return TurtMenuScreen.docked(new com.turtmod.hud.HudEditorScreen(parent), com.turtmod.config.TurtModConfigScreenFactory.ModuleKind.KEYSTROKES);
+      }
+      if (cmd.startsWith("options")) {   // dev: options / options:N = TurtMod Settings on page N
+         TurtOptionsScreen os = new TurtOptionsScreen(new net.minecraft.class_429(parent, net.minecraft.class_310.method_1551().field_1690));
+         if (cmd.length() > 8) os.devPage = Integer.parseInt(cmd.substring(8));
+         return os;
+      }
+      if (cmd.startsWith("style:")) {   // dev: style:0 pixel / style:1 smooth, then the menu
+         com.turtmod.TurtModClient.getConfig().misc.uiStyle = Integer.parseInt(cmd.substring(6));
+         return new TurtMenuScreen(parent);
       }
       if (cmd.startsWith("themeN:")) {   // dev: themeN:INDEX, then the menu
          com.turtmod.TurtModClient.getConfig().misc.uiTheme = Integer.parseInt(cmd.substring(7));
@@ -980,6 +1280,11 @@ public class TurtMenuScreen extends class_437 {
          return new com.turtmod.ui.kit.StyleGuideScreen(parent);
       }
       if (cmd.equals("editor")) return new com.turtmod.hud.HudEditorScreen(parent);
+      if (cmd.startsWith("editor:")) {   // dev: editor:lib (Add HUD library) / editor:ctx (right-click menu)
+         com.turtmod.hud.HudEditorScreen e = new com.turtmod.hud.HudEditorScreen(parent);
+         e.devOpen(cmd.substring(7));
+         return e;
+      }
       if (cmd.equals("home")) return new com.turtmod.ui.shell.home.HomeScreen();
       if (cmd.equals("play")) return new TurtServersScreen(new com.turtmod.ui.shell.home.HomeScreen());
       if (cmd.equals("worlds")) return new com.turtmod.ui.shell.worlds.WorldsScreen(new com.turtmod.ui.shell.home.HomeScreen());
@@ -1039,7 +1344,7 @@ public class TurtMenuScreen extends class_437 {
          {"Wardrobe", "Skins and capes", "skins capes wardrobe"},
          {"Screenshot gallery", "Your screenshots", "gallery screenshots pictures"},
          {"Mods", "Every mod you have installed", "mods modlist"},
-         {"What's new", "Changes in this version", "whats new changelog"}};
+         {"Run setup again", "Theme, accent, screens, a few modules, keys", "setup wizard first launch welcome start"}};
       src.add((q, out) -> {
          for (int i = 0; i < places.length; i++) {
             String[] pl = places[i];
@@ -1057,8 +1362,8 @@ public class TurtMenuScreen extends class_437 {
                   case 1 -> this.go(new com.turtmod.config.KeybindsScreen(this));
                   case 2 -> this.go(new SkinsScreen(this));
                   case 3 -> this.go(new GalleryScreen(this));
-                  case 4 -> this.go(new ModsScreen(this));
-                  default -> this.go(new WhatsNewScreen(this));
+                  case 5 -> this.go(new SetupWizardScreen(this));
+                  default -> this.go(new ModsScreen(this));
                }
             }));
          }
@@ -1120,74 +1425,169 @@ public class TurtMenuScreen extends class_437 {
       };
    }
 
+   /** Height of the content header (back / forward, page title, filter, switch, close). */
+   private static final float HEADER_H = 36f;
+   /** Sidebar groups the player folded away (kept while the game runs). */
+   private static final java.util.Set<String> FOLDED = new java.util.HashSet<>();
+   private static final Section[] SIDE_TOP = {Section.KEYBINDS, Section.PROFILES};
+   private static final Section[] SIDE_TURT = {Section.APPEARANCE, Section.MENUS, Section.PERFORMANCE, Section.GAMEPLAY, Section.INTEGRATIONS, Section.TOOLS, Section.ABOUT};
+   private boolean showPreview;
+   private MenuModules.Module fwdModule;
+   private Section fwdSection;
+
+   /** The sidebar: wordmark, Search (Ctrl K), two foldable groups of places, then Edit HUD and the account card. */
    private void drawSidebar(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
       class_327 f = font();
+      Tokens t = Tokens.cur();
+      boolean rail = w < 60;
+      PixelBox.shape(ctx, x, y, w - 1, h, 0, t.chrome);
       Paint.rect(ctx, x + w - 1, y, 1, h, LINE);
-      ctx.method_44379((int) x, (int) y, (int) (x + w - 1), (int) (y + h));
-      this.clipTop = y;
-      this.clipBottom = y + h;
-      float cy = y + 6 - this.sideScroll;
       boolean searching = !this.query.trim().isEmpty();
-      float itemH = 20;   // room for full-size 16px item icons
-      if (w >= 60) { Kit.drawHeading(ctx, f, "Modules", x + 10, cy + 1, 1, Paint.mix(MUTED, TEXT, 0.55f)); Paint.rect(ctx, x + 10, cy + 10, w - 21, 1, LINE); }
-      cy += 14;
-      for (String t : MenuModules.TABS) {
-         boolean active = !searching && this.section == null && t.equals(this.tab);
-         this.sideItem(ctx, mx, my, x, cy, w, itemH, tabIcon(t), t, String.valueOf(this.tabCounts.getOrDefault(t, 0)), active, "tab", t);
-         cy += itemH;
+
+      // wordmark (same height as the content header)
+      float bx = rail ? x + (w - 1 - 16) / 2f : x + 14;
+      PixelBox.logo(ctx, bx, y + 9, 17, 1f);
+      if (!rail) Kit.drawHeading(ctx, f, "TurtMod", x + 36, y + 11, 2, ACCENT);
+
+      // Search row: opens the Ctrl K palette
+      float cy = y + HEADER_H + 2;
+      this.navItem(ctx, mx, my, x, cy, w, ShellIcons.SEARCH, "Search", null, false, "palette", null, y, y + h, rail ? null : "Ctrl K");
+      cy += 26;
+
+      float bottomH = rail ? 26 : 62;
+      float top = cy, bottom = y + h - bottomH;
+      ctx.method_44379((int) x, (int) top, (int) (x + w - 1), (int) bottom);
+      this.clipTop = top;
+      this.clipBottom = bottom;
+      cy -= this.sideScroll;
+      cy = this.navGroup(ctx, mx, my, x, cy, w, "Mods & options", rail);
+      if (!FOLDED.contains("Mods & options")) {
+         boolean onList = this.section == null;
+         this.navItem(ctx, mx, my, x, cy, w, ShellIcons.ALL, "Modules", String.valueOf(this.tabCounts.getOrDefault("All", 0)), onList && !searching, "tab", this.tab, top, bottom, null);
+         cy += 24;
+         for (Section s : SIDE_TOP) {
+            this.navItem(ctx, mx, my, x, cy, w, s.icon, s.title, null, !searching && this.section == s, "section", s, top, bottom, null);
+            cy += 24;
+         }
       }
-      cy += 6;
-      if (w >= 60) { Kit.drawHeading(ctx, f, "General", x + 10, cy + 1, 1, Paint.mix(MUTED, TEXT, 0.55f)); Paint.rect(ctx, x + 10, cy + 10, w - 21, 1, LINE); }
-      cy += 14;
-      for (Section s : Section.values()) {
-         boolean active = !searching && this.section == s;
-         this.sideItem(ctx, mx, my, x, cy, w, itemH, s.icon, s.title, null, active, "section", s);
-         cy += itemH;
+      cy += 8;
+      cy = this.navGroup(ctx, mx, my, x, cy, w, "TurtMod", rail);
+      if (!FOLDED.contains("TurtMod")) {
+         for (Section s : SIDE_TURT) {
+            this.navItem(ctx, mx, my, x, cy, w, s.icon, s.title, null, !searching && this.section == s, "section", s, top, bottom, null);
+            cy += 24;
+         }
       }
-      float contentH = cy + this.sideScroll - y + 4;
-      this.sideMax = Math.max(0, contentH - h);
+      float contentH = cy + this.sideScroll - top + 4;
+      this.sideMax = Math.max(0, contentH - (bottom - top));
       this.sideScrollTarget = Math.max(0, Math.min(this.sideScrollTarget, this.sideMax));
       this.clipTop = -1e9f;
       this.clipBottom = 1e9f;
-      this.hits.add(new Hit("sideArea", x, y, w, h, null));
+      this.hits.add(new Hit("sideArea", x, top, w, bottom - top, null));
+      scrollFade(ctx, x, top, w - 1, bottom - top, this.sideScroll, this.sideMax, t.chrome);
       ctx.method_44380();
-      this.scrollbar(ctx, x + w - 5, y, h, this.sideScroll, this.sideMax, contentH);
+      this.scrollbar(ctx, x + w - 5, top, bottom - top, this.sideScroll, this.sideMax, contentH);
+
+      // bottom: Edit HUD, then the account card
+      Paint.rect(ctx, x, bottom, w - 1, 1, LINE);
+      this.navItem(ctx, mx, my, x, bottom + 4, w, ShellIcons.HUD, "Edit HUD", null, false, "hud", null, y, y + h, null);
+      if (!rail) {
+         float ay = bottom + 30;
+         try {
+            net.minecraft.class_8685 skin = com.turtmod.cosmetics.SkinPreviewButton.currentSkin();
+            if (skin != null) net.minecraft.class_7532.method_44445(ctx, skin.comp_1626().comp_3627(), Math.round(x + 16), Math.round(ay + 4), 16, true, false, -1);
+         } catch (RuntimeException ignored) {
+         }
+         String name = this.field_22787 != null ? this.field_22787.method_1548().method_1676() : "Player";
+         Paint.uiText(ctx, f, Paint.uiFit(f, name, w - 70), x + 38, ay + 4, TEXT);
+         // bell: what happened lately (toasts you may have missed)
+         float bx2 = x + w - 26, by2 = ay + 4;
+         boolean bh = mx >= bx2 - 3 && mx < bx2 + 15 && my >= by2 - 3 && my < by2 + 15;
+         if (bh || this.bellOpen) PixelBox.shape(ctx, bx2 - 3, by2 - 3, 18, 18, 0, t.hover);
+         ShellIcons.drawCode(ctx, ShellIcons.BELL, bx2, by2, 12, bh || this.bellOpen ? TEXT : MUTED);
+         if (com.turtmod.ui.shell.ShellToasts.unread() > 0) {
+            PixelBox.shape(ctx, bx2 + 8, by2 - 2, 5, 5, 0, Paint.alpha(ACCENT, 0.35f));
+            PixelBox.shape(ctx, bx2 + 9, by2 - 1, 3, 3, 0, ACCENT);
+         }
+         this.hits.add(new Hit("bell", bx2 - 3, by2 - 3, 18, 18, null));
+         if (bh) this.hoverTip("bell", "Notifications");
+         this.bellX = bx2;
+         this.bellY = by2;
+         String update = com.turtmod.utils.UpdateChecker.newerVersion();
+         boolean justSaved = System.currentTimeMillis() - this.savedAt < 2000;
+         String sub = update != null ? "Update " + update + " ready" : justSaved ? "Saved" : "TurtMod " + this.onSummary();
+         Paint.uiText(ctx, f, Paint.uiFit(f, sub, w - 70), x + 38, ay + 14, update != null || justSaved ? ACCENT : FAINT);
+      }
    }
 
-   /** Sidebar icons: real Minecraft items (tabs and General pages, by label). */
-   private static final Map<String, String> SIDE_ITEMS = Map.ofEntries(
-      Map.entry("All", "compass"), Map.entry("Visual", "spyglass"), Map.entry("HUD", "clock"), Map.entry("Combat", "iron_sword"),
-      Map.entry("Utility", "iron_pickaxe"), Map.entry("Favourites", "nether_star"), Map.entry("Hidden", "ender_eye"),
-      Map.entry("Appearance", "painting"), Map.entry("Menus", "item_frame"), Map.entry("Keybinds", "tripwire_hook"),
-      Map.entry("Profiles", "name_tag"), Map.entry("Performance", "redstone"), Map.entry("Gameplay QoL", "chest"),
-      Map.entry("Integrations", "ender_pearl"), Map.entry("Tools", "crafting_table"), Map.entry("About", "book"));
+   /** "12 of 40 on", counted 4x a second (round 12 JFR: not every frame). */
+   private String onSummary() {
+      long nowMs = System.currentTimeMillis();
+      if (nowMs - this.countAt > 250) {
+         this.countAt = nowMs;
+         int on0 = 0, total0 = 0;
+         for (MenuModules.Module m : MenuModules.all()) {
+            if (m.hasSwitch() && !m.general()) {
+               total0++;
+               if (m.isOn()) on0++;
+            }
+         }
+         this.countOn = on0;
+         this.countTotal = total0;
+      }
+      return this.countOn + " of " + this.countTotal + " on";
+   }
 
-   private void sideItem(class_332 ctx, int mx, int my, float x, float cy, float w, float ih, String[] icon, String label, String count,
-                         boolean active, String kind, Object payload) {
-      class_327 f = font();
-      float rx = x + 4, rw = w - 9;
-      boolean rail = w < 60;   // icon rail: icons only, the name shows as a tooltip
-      boolean hov = mx >= rx && mx < rx + rw && my >= cy && my < cy + ih - 1 && my >= this.clipTop && my < this.clipBottom && this.picker == null;
-      float k = this.anim.merge("side:" + label, active ? 1f : 0f, (o, z) -> o);
-      k = Paint.approach(k, active ? 1f : 0f, this.frameDt, 16f);
-      this.anim.put("side:" + label, k);
-      if (k > 0.5f) {   // selected: an outlined card (accent-tinted fill, accent-ish 1px border)
-         PixelBox.box(ctx, rx, cy, rw, ih - 1, Paint.mix(SURFACE_2, ACCENT_WEAK, 0.9f), Paint.mix(LINE, ACCENT, 0.55f));
-      } else if (k > 0.01f || hov) PixelBox.shape(ctx, rx, cy, rw, ih - 1, 1, Paint.mix(hov ? ROW_HOVER : Paint.alpha(ROW_HOVER, 0f), SURFACE_2, k));
-      int col = active ? Tokens.cur().accentText : hov ? Paint.mix(MUTED, TEXT, 0.6f) : MUTED;
-      String itemId = SIDE_ITEMS.get(label);
+   /** A small muted group label with a fold chevron; returns the y under it. */
+   private float navGroup(class_332 ctx, int mx, int my, float x, float cy, float w, String label, boolean rail) {
       if (rail) {
-         if (itemId != null) com.turtmod.ui.kit.ItemIcon.draw(ctx, itemId, rx + (rw - 16) / 2f, cy + 1.5f, 16);
-         else ShellIcons.draw(ctx, icon, rx + (rw - 11) / 2f, cy + 4f, 11, active ? ACCENT : col);
+         Paint.rect(ctx, x + 10, cy + 6, w - 21, 1, LINE);
+         return cy + 12;
+      }
+      class_327 f = font();
+      boolean hov = mx >= x + 8 && mx < x + w - 9 && my >= cy && my < cy + 16 && my >= this.clipTop && my < this.clipBottom;
+      Paint.uiText(ctx, f, label, x + 16, cy + 5, hov ? MUTED : FAINT);
+      ShellIcons.draw(ctx, FOLDED.contains(label) ? ShellIcons.CHEV_RIGHT : ShellIcons.DOWN, x + w - 26, cy + 2, 12, hov ? MUTED : FAINT);
+      this.addHit(new Hit("navGroup", x + 8, cy, w - 17, 16, label));
+      return cy + 18;
+   }
+
+   /** One sidebar row: outline icon + label; selected = solid accent bar with dark ink, hover = a light wash. */
+   private void navItem(class_332 ctx, int mx, int my, float x, float cy, float w, String[] icon, String label, String count,
+                        boolean active, String kind, Object payload, float clipTop, float clipBottom, String chip) {
+      class_327 f = font();
+      Tokens t = Tokens.cur();
+      boolean rail = w < 60;
+      float rx = x + 8, rw = w - 17, ih = 22;
+      if (rail) {
+         rx = x + 4;
+         rw = w - 9;
+      }
+      boolean hov = mx >= rx && mx < rx + rw && my >= cy && my < cy + ih && my >= clipTop && my < clipBottom && this.picker == null;
+      if (active) PixelBox.shape(ctx, rx, cy, rw, ih, 0, ACCENT);
+      else if (hov) PixelBox.shape(ctx, rx, cy, rw, ih, 0, t.hover);
+      int col = active ? ACCENT_INK : hov ? TEXT : Paint.mix(MUTED, TEXT, 0.35f);
+      if (rail) {
+         ShellIcons.draw(ctx, icon, rx + (rw - 12) / 2f, cy + 5, 12, col);
          if (hov) this.hoverTip("side:" + label, label);
       } else {
-         if (itemId != null) com.turtmod.ui.kit.ItemIcon.draw(ctx, itemId, rx + 3, cy + 1.5f, 16);   // real items, full size
-         else ShellIcons.draw(ctx, icon, rx + 5, cy + 4f, 11, active ? ACCENT : col);
-         float countW = count != null ? f.method_1727(count) * 0.72f + 4 : 0;
-         Paint.text(ctx, f, Paint.fit(f, label, rw - 28 - countW, 1f), rx + 23, cy + 6f, col);
-         if (count != null) Paint.textScaled(ctx, f, count, rx + rw - countW - 2, cy + 7.5f, 0.72f, FAINT);
+         ShellIcons.draw(ctx, icon, rx + 6, cy + 5, 12, col);
+         float right = rx + rw - 6;
+         if (chip != null) {   // key hint, e.g. Ctrl K
+            float cw = Paint.uiWidth(f, chip) + 8;
+            right -= cw;
+            PixelBox.box(ctx, right, cy + 4, cw, 14, Paint.alpha(t.well, 0.6f), LINE);
+            Paint.uiText(ctx, f, chip, right + 4, cy + 7, FAINT);
+            right -= 4;
+         } else if (count != null) {
+            float cw = Paint.uiWidth(f, count);
+            right -= cw;
+            Paint.uiText(ctx, f, count, right, cy + 8, active ? Paint.alpha(ACCENT_INK, 0.7f) : FAINT);
+            right -= 6;
+         }
+         Paint.uiText(ctx, f, Paint.uiFit(f, label, right - (rx + 24)), rx + 24, cy + 8, col);
       }
-      this.addHit(new Hit(kind, rx, cy, rw, ih - 1, payload));
+      this.addHit(new Hit(kind, rx, cy, rw, ih, payload));
    }
 
    // ── first-open tour (like the HUD editor's): a few steps that spotlight the real parts of the menu ──
@@ -1196,9 +1596,9 @@ public class TurtMenuScreen extends class_437 {
    private static final String[][] TOUR = {
       {null, "Welcome to TurtMod", "Everything lives in this menu. Right Shift opens it, and \\ opens a quick search over the game."},
       {"search", "Search", "Just type: \"bright\", \"hitbox\", \"lag\"... Small typos are fine, and a result opens right at that setting."},
-      {"side", "Sidebar", "Modules are sorted into Visual, HUD, Combat and Utility. General settings (menus, keybinds, profiles, performance) sit below them."},
-      {"row", "Modules", "Click a module to see its settings. The switch on the right turns it on or off. Everything starts off."},
-      {"hud", "Editor and more", "Edit HUD moves and resizes everything on screen. Ctrl+K searches everything, and General \u203a Tools has the wardrobe, gallery and mods."}};
+      {"side", "Sidebar", "Modules, keybinds and profiles sit on top. TurtMod settings (appearance, menus, performance, tools) sit below. Click a group name to fold it."},
+      {"row", "Modules", "Click a tile to see its settings. The name bar under it is the switch: green means on. Everything starts off."},
+      {"hud", "Editor and more", "Edit HUD moves and resizes everything on screen. Ctrl+K searches everything, and Tools has the wardrobe, gallery and mods."}};
 
    private void endTour() {
       this.tourStep = -1;
@@ -1224,8 +1624,7 @@ public class TurtMenuScreen extends class_437 {
             Hit side = this.firstHit("sideArea");
             if (side != null) { hx = side.x(); hy = side.y(); hw = side.w(); hh = side.h(); }
          } else if (st[0].equals("hud")) {   // the footer buttons
-            Hit last = this.firstHit("resetAll");
-            if (h != null && last != null) { hx = h.x(); hy = h.y(); hw = last.x() + last.w() - h.x(); hh = h.h(); }
+            if (h != null) { hx = h.x(); hy = h.y(); hw = h.w(); hh = h.h(); }
          } else if (h != null) {
             hx = h.x(); hy = h.y(); hw = h.w(); hh = h.h();
          }
@@ -1246,59 +1645,106 @@ public class TurtMenuScreen extends class_437 {
          ctx.method_25294(x1 - 1, y0, x1, y1, ACCENT);
       }
       float cw = Math.min(250, sw - 24);
-      java.util.List<net.minecraft.class_5481> lines = f.method_1728(net.minecraft.class_2561.method_43470(st[2]), (int) (cw - 20));
+      java.util.List<net.minecraft.class_5481> lines = f.method_1728(Paint.ui(st[2]), (int) (cw - 20));
       float ch = 40 + lines.size() * 10 + 18;
       float cx = (sw - cw) / 2f, cy;
       if (hx < 0) cy = (sh - ch) / 2f;
       else cy = hy + hh + 10 + ch < sh - 6 ? hy + hh + 10 : Math.max(6, hy - ch - 10);
       Paint.shadow(ctx, cx, cy, cw, ch, 8, 8, 0xFF000000);
-      Paint.round(ctx, cx, cy, cw, ch, 8, 0xF8121519);
-      Paint.text(ctx, f, (this.tourStep + 1) + " / " + TOUR.length, cx + 10, cy + 9, FAINT);
-      Paint.text(ctx, f, st[1], cx + 10, cy + 22, TEXT);
+      PixelBox.round(ctx, cx, cy, cw, ch, 8, 0xF8121519);
+      Paint.uiText(ctx, f, (this.tourStep + 1) + " / " + TOUR.length, cx + 10, cy + 9, FAINT);
+      Paint.uiText(ctx, f, st[1], cx + 10, cy + 22, TEXT);
       float ly = cy + 36;
       for (net.minecraft.class_5481 l : lines) {
          ctx.method_51430(f, l, Math.round(cx + 10), Math.round(ly), MUTED, false);
          ly += 10;
       }
       String next = this.tourStep == TOUR.length - 1 ? "Got it" : "Next";
-      float bw = f.method_1727(next) + 14, bx = cx + cw - bw - 8, by = cy + ch - 21;
+      float bw = Paint.uiWidth(f, next) + 14, bx = cx + cw - bw - 8, by = cy + ch - 21;
       boolean hov = mx >= bx && mx < bx + bw && my >= by && my < by + 15;
-      Paint.round(ctx, bx, by, bw, 15, 4, hov ? Paint.mix(ACCENT, 0xFFFFFFFF, 0.07f) : ACCENT);
-      Paint.text(ctx, f, next, bx + 7, by + 4, ACCENT_INK);
-      if (this.tourStep < TOUR.length - 1) Paint.text(ctx, f, "Skip (Esc)", cx + 10, by + 4, FAINT);
+      PixelBox.round(ctx, bx, by, bw, 15, 4, hov ? Paint.mix(ACCENT, 0xFFFFFFFF, 0.07f) : ACCENT);
+      Paint.uiText(ctx, f, next, bx + 7, by + 4, ACCENT_INK);
+      if (this.tourStep < TOUR.length - 1) Paint.uiText(ctx, f, "Skip (Esc)", cx + 10, by + 4, FAINT);
    }
 
-   private void drawHeader(class_332 ctx, int mx, int my) {
+   /** Content header: back / forward, the page title (2x), then filter field, TurtMod switch and close on the right. */
+   private void drawHeader(class_332 ctx, int mx, int my, float x, float y, float w) {
       class_327 f = font();
       Tokens t = Tokens.cur();
-      // title bar: its own shade with a 2px divider under it (the body starts below)
-      PixelBox.shape(ctx, px + 1, py + 1, pw - 2, 28, 1, t.light > 0.5f ? Paint.mix(t.card, 0xFFFFFFFF, 0.6f) : t.raised);
-      // brand: the shell tile + name in the pixel font
-      PixelBox.scute(ctx, px + 9, py + 7, 16, Paint.mix(t.well, ACCENT, 0.25f));
-      TurtModuleIcons.drawItem(ctx, TurtModuleIcons.forModule("Enable TurtMod"), (int) px + 9, (int) py + 7);
-      boolean narrow = pw < 460;
-      if (!narrow) Kit.drawHeading(ctx, f, "TurtMod", px + 30, py + 11, 1, TEXT);
+      float cy = y + 10;
+      boolean canBack = this.selected != null || this.section != null || !this.query.isEmpty();
+      boolean canFwd = !canBack && (this.fwdModule != null || this.fwdSection != null);
+      if (this.dock) {   // docked over the HUD editor: back to the editor, the module's name, close
+         this.iconButton(ctx, mx, my, x + 12, cy, ShellIcons.CHEV_LEFT, true, "navBack");
+         this.iconButton(ctx, mx, my, x + w - 28, cy, ShellIcons.CLOSE, true, "navBack");
+         String title = this.selected != null ? this.selected.title() : "Settings";
+         Kit.drawHeading(ctx, f, Paint.uiFit(f, title, (w - 76) / 2f), x + 32, cy + 1, 2, TEXT);
+         return;
+      }
+      this.iconButton(ctx, mx, my, x + 12, cy, ShellIcons.CHEV_LEFT, canBack, "navBack");
+      this.iconButton(ctx, mx, my, x + 30, cy, ShellIcons.CHEV_RIGHT, canFwd, "navFwd");
 
-      // search box
-      float sx = px + (narrow ? 30 : 84), sy = py + 7, sW = pw - (sx - px) - 92, sH = 17;
-      boolean hasQuery = !this.query.isEmpty();
-      PixelBox.box(ctx, sx, sy, sW, sH, t.light > 0.5f ? t.card : t.well, hasQuery ? ACCENT : LINE);
-      String shown = hasQuery ? this.query + (com.turtmod.ui.Motion.caretOn() ? "_" : "") : "Type to search modules and settings";
-      Paint.text(ctx, f, Paint.fit(f, shown, sW - 14, 1f), sx + 7, sy + 5, hasQuery ? TEXT : FAINT);
-      this.hits.add(new Hit("search", sx, sy, sW, sH, null));
-
-      // master switch
+      // right side: close, master switch, filter field
+      float rx = x + w - 12 - 16;
+      this.iconButton(ctx, mx, my, rx, cy, ShellIcons.CLOSE, true, "close");
       TurtModConfig c = cfg();
       boolean master = c != null && c.misc.enabled;
-      float tx = px + pw - 62, ty = py + 8;
-      IOToggle.draw(ctx, f, "master", tx, ty, master, Kit.state(mx, my, tx, ty, 30, 14, true));
-      this.hits.add(new Hit("master", tx - 2, ty - 2, 34, 18, null));
-      if (mx >= tx && mx < tx + 30 && my >= ty && my < ty + 14) this.hoverTip("master", master ? "TurtMod is on. Click to turn every module off at once." : "TurtMod is off. Click to turn it back on.");
+      rx -= 10 + 30;
+      IOToggle.draw(ctx, f, "master", rx, cy + 1, master, Kit.state(mx, my, rx, cy + 1, 30, 14, true));
+      this.hits.add(new Hit("master", rx - 2, cy - 1, 34, 18, null));
+      if (mx >= rx && mx < rx + 30 && my >= cy && my < cy + 16) this.hoverTip("master", master ? "TurtMod is on. Click to turn every module off at once." : "TurtMod is off. Click to turn it back on.");
+      float fw = Math.max(90, Math.min(170, w * 0.3f));
+      rx -= 10 + fw;
+      boolean page = this.onPage();
+      String fq = page ? this.pageQuery : this.query;
+      boolean hasQuery = !this.query.isEmpty();
+      boolean hasField = !fq.isEmpty();
+      PixelBox.box(ctx, rx, cy, fw, 16, t.well, hasField ? ACCENT : t.lineStrong);
+      ShellIcons.draw(ctx, ShellIcons.SEARCH, rx + 4, cy + 2, 12, hasField ? TEXT : FAINT);
+      String shown = hasField ? fq + (com.turtmod.ui.Motion.caretOn() ? "_" : "") : page ? "Filter settings" : "Filter modules";
+      Paint.uiText(ctx, f, Paint.uiFit(f, shown, fw - 24), rx + 19, cy + 4, hasQuery ? TEXT : FAINT);
+      this.hits.add(new Hit("search", rx, cy, fw, 16, null));
 
-      // close
-      float cx = px + pw - 24, cy = py + 7;
-      TurtButton.draw(ctx, f, "close", cx, cy, 17, 17, "×", TurtButton.Variant.GHOST, Kit.state(mx, my, cx, cy, 17, 17, true));
-      this.hits.add(new Hit("close", cx, cy, 17, 17, null));
+      // title, 2x, fitted between the arrows and the filter field
+      String title = hasQuery ? "Search" : this.selected != null ? this.selected.title() : this.section != null ? this.section.title : "Modules";
+      float tx = x + 54, maxW = (rx - 12 - tx) / 2f;
+      Kit.drawHeading(ctx, f, Paint.uiFit(f, title, maxW), tx, cy + 1, 2, TEXT);
+   }
+
+   /** A 16x16 ghost icon button (hover = light wash); disabled ones are faint and record no hit. */
+   private void iconButton(class_332 ctx, int mx, int my, float x, float y, String[] icon, boolean enabled, String kind) {
+      Tokens t = Tokens.cur();
+      boolean hov = enabled && mx >= x && mx < x + 16 && my >= y && my < y + 16 && this.picker == null;
+      if (hov) PixelBox.shape(ctx, x, y, 16, 16, 0, t.hover);
+      ShellIcons.draw(ctx, icon, x + 2, y + 2, 12, !enabled ? Paint.alpha(FAINT, 0.5f) : hov ? TEXT : MUTED);
+      if (enabled) this.hits.add(new Hit(kind, x, y, 16, 16, null));
+   }
+
+   /** Category tabs over the module grid: name + count, accent underline on the open one; Reset all on the right. */
+   private void drawTabs(class_332 ctx, int mx, int my, float x, float y, float w) {
+      class_327 f = font();
+      boolean searching = !this.query.trim().isEmpty();
+      boolean armed = this.resetArmedAt > 0 && System.currentTimeMillis() - this.resetArmedAt < 3000;
+      String resetLabel = armed ? "Click again to reset" : "Reset all";
+      float resetW = Paint.uiWidth(f, resetLabel);
+      float tx = x;
+      for (String tb : MenuModules.TABS) {
+         boolean active = !searching && tb.equals(this.tab);
+         String cnt = String.valueOf(this.tabCounts.getOrDefault(tb, 0));
+         float lw = Paint.uiWidth(f, tb), nw = Paint.uiWidth(f, cnt), iw = lw + 4 + nw;
+         if (tx + iw > x + w - resetW - 16) break;
+         boolean hov = mx >= tx - 4 && mx < tx + iw + 4 && my >= y && my < y + 18 && this.picker == null;
+         Paint.uiText(ctx, f, tb, tx, y + 5, active ? TEXT : hov ? Paint.mix(MUTED, TEXT, 0.6f) : MUTED);
+         Paint.uiText(ctx, f, cnt, tx + lw + 4, y + 5, FAINT);
+         if (active) Paint.rect(ctx, tx - 2, y + 16, iw + 4, 2, ACCENT);
+         this.addHit(new Hit("tab", tx - 4, y, iw + 8, 18, tb));
+         tx += iw + 16;
+      }
+      Paint.rect(ctx, x, y + 18, w, 1, LINE);
+      float rx = x + w - resetW;
+      boolean rh = mx >= rx - 4 && mx < rx + resetW + 4 && my >= y && my < y + 16;
+      Paint.uiText(ctx, f, resetLabel, rx, y + 5, armed ? DANGER : rh ? TEXT : FAINT);
+      this.hits.add(new Hit("resetAll", rx - 4, y, resetW + 8, 16, null));
    }
 
    private void drawList(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
@@ -1306,7 +1752,7 @@ public class TurtMenuScreen extends class_437 {
       ctx.method_44379((int) x, (int) y, (int) (x + w), (int) (y + h));
       this.clipTop = y;
       this.clipBottom = y + h;
-      float cy = y + 6 - this.listScroll;
+      float cy = y + 8 - this.listScroll;
       String q = this.query.trim().toLowerCase(Locale.ROOT);
       if (!q.isEmpty()) {
          int total = this.visible.size() + this.sectionResults.size();
@@ -1328,8 +1774,8 @@ public class TurtMenuScreen extends class_437 {
             msg = "Nothing here";
             tip = "";
          }
-         Paint.text(ctx, f, Paint.fit(f, msg, w - 24, 1f), x + 12, cy + 10, MUTED);
-         Paint.textScaled(ctx, f, Paint.fit(f, tip, w - 24, 0.75f), x + 12, cy + 24, 0.75f, FAINT);
+         Paint.uiText(ctx, f, Paint.uiFit(f, msg, w - 24, 1f), x + 12, cy + 10, MUTED);
+         Paint.uiText(ctx, f, Paint.uiFit(f, tip, w - 24), x + 12, cy + 23, FAINT);
       }
       for (Object[] sr : this.sectionResults) {   // General pages that match, above the modules
          Section s = (Section) sr[0];
@@ -1340,29 +1786,29 @@ public class TurtMenuScreen extends class_437 {
             if (hov) PixelBox.shape(ctx, rx, cy, rw, ROW_H - 2, 2, ROW_HOVER);
             PixelBox.box(ctx, rx + 4, cy + 3, 20, 20, SURFACE, LINE);
             ShellIcons.draw(ctx, s.icon, rx + 8, cy + 7, 12, ACCENT);
-            Paint.text(ctx, f, Paint.fit(f, s.title, rw - 50, 1f), rx + 30, cy + 5, TEXT);
+            Paint.uiText(ctx, f, Paint.uiFit(f, s.title, rw - 50, 1f), rx + 30, cy + 5, TEXT);
             String sub = "General \u203a " + s.title + (via.isEmpty() ? "" : " \u00b7 " + via);
-            Paint.textScaled(ctx, f, Paint.fit(f, sub, rw - 46, 0.72f), rx + 30, cy + 15.5f, 0.72f, MUTED);
-            Paint.text(ctx, f, "\u203a", rx + rw - 12, cy + 8, hov ? TEXT : MUTED);
+            Paint.uiText(ctx, f, Paint.uiFit(f, sub, rw - 46), rx + 30, cy + 15, MUTED);
+            Paint.uiText(ctx, f, "\u203a", rx + rw - 12, cy + 8, hov ? TEXT : MUTED);
             this.addHit(new Hit("sectionResult", rx, cy, rw, ROW_H - 2, sr));
          }
          cy += ROW_H;
       }
-      // module cards: same 16:9 picture, name, one line, I/O switch; up to 4 per row, 8 px gaps
+      // module tiles: icon on top, the name bar under it is the on/off switch (fills with the accent when on)
       List<String> pins = cfg() != null ? cfg().misc.pinnedModules : null;
-      int gx = Math.round(x + 8), gw = Math.round(w - 16), gap = 8;
-      int cols = Math.max(1, Math.min(4, (gw + gap) / (150 + gap)));
+      int gx = Math.round(x + 14), gw = Math.round(w - 28), gap = 12;
+      int cols = Math.max(1, (gw + gap) / (120 + gap));
       int cardW = (gw - (cols - 1) * gap) / cols;
-      int picH = 0;
-      int cardH = 50;
+      int cardH = 92;
       int idx = 0;
+      cy = Math.round(cy + 4);
       for (MenuModules.Module m : this.visible) {
          int col = idx % cols;
          if (col == 0 && idx > 0) cy += cardH + gap;
          idx++;
          float cx = gx + col * (cardW + gap);
          if (cy + cardH < y || cy > y + h) continue;   // scrolled out: draw nothing
-         this.moduleCard(ctx, mx, my, m, cx, Math.round(cy), cardW, cardH, picH, q, pins, y, h);
+         this.moduleTile(ctx, mx, my, m, cx, Math.round(cy), cardW, cardH, q, pins, y, h);
       }
       if (!this.visible.isEmpty()) cy += cardH + gap;
       float contentH = cy + this.listScroll - (y + 6);
@@ -1371,56 +1817,57 @@ public class TurtMenuScreen extends class_437 {
       this.clipTop = -1e9f;
       this.clipBottom = 1e9f;
       this.hits.add(new Hit("listArea", x, y, w, h, null));
+      scrollFade(ctx, x, y, w, h, this.listScroll, this.listMax, PANEL);
       ctx.method_44380();
       this.scrollbar(ctx, x + w - 4, y, h, this.listScroll, this.listMax, contentH);
    }
 
-   /** One module card: item tile, category tag, name, one line, switch. Whole card opens the module. */
-   private void moduleCard(class_332 ctx, int mx, int my, MenuModules.Module m, float x, float y0, int w, int h, int picH,
+   /** One module tile: the module's item at 2x on top, its name bar below = the switch. Body opens the page. */
+   private void moduleTile(class_332 ctx, int mx, int my, MenuModules.Module m, float x, float y, int w, int h,
                            String q, List<String> pins, float clipY, float clipH) {
       class_327 f = font();
       Tokens t = Tokens.cur();
       boolean inClip = my >= clipY && my < clipY + clipH && this.picker == null && this.dragRow == null;
-      boolean hov = inClip && mx >= x && mx < x + w && my >= y0 && my < y0 + h;
-      float lift = Math.round(Kit.anim("card:" + m.name(), hov ? 1f : 0f, Tokens.HOVER_MS));
-      float y = y0 - lift;
-      boolean on = !m.hasSwitch() || m.isOn();
-      boolean sel = m == this.selected;
-      int cat = Tokens.category(m.tab());
-      int border = sel ? ACCENT : hov ? Paint.mix(LINE, ACCENT, 0.55f) : LINE;
-      PixelBox.box(ctx, x, y, w, h, hov ? t.hoverOf(SURFACE) : SURFACE, border);
+      boolean hov = inClip && mx >= x && mx < x + w && my >= y && my < y + h;
+      float barH = 24, bodyH = h - barH;
+      boolean sw = m.hasSwitch();
+      boolean on = !sw || m.isOn();
+      boolean barHov = sw && hov && my >= y + bodyH;
+      PixelBox.box(ctx, x, y, w, h, hov && !barHov ? t.hoverOf(SURFACE) : SURFACE, hov ? t.lineStrong : LINE);
 
-      // item tile: a dark well tinted by the category, the module's real item at 2x (pixel-exact)
-      float tile = 36, tx0 = x + 7, ty0 = y + (h - tile) / 2f - 1;
-      PixelBox.box(ctx, tx0, ty0, tile, tile, Paint.mix(t.well, cat, on ? 0.22f : 0.08f), Paint.mix(t.line, cat, on ? 0.45f : 0.15f));
+      // icon (the module's real item, 2x = pixel-exact), dimmed when off
       class_1799 icon = TurtModuleIcons.forModule(m.name());
-      if (icon != null) com.turtmod.ui.kit.ItemIcon.draw(ctx, icon, tx0 + 2, ty0 + 2, tile - 4);
-      if (!on) PixelBox.shape(ctx, tx0 + 1, ty0 + 1, tile - 2, tile - 2, 1, Paint.alpha(t.well, 0.5f));   // off: dimmed
+      String via = q.isEmpty() ? null : this.searchVia.get(m);
+      boolean hasVia = via != null && !via.isEmpty();
+      float iy = Math.round(y + (bodyH - 32) / 2f - (hasVia ? 5 : 0));
+      // the module's outline icon (its item when it has none), quieter when off
+      if (!ShellIcons.drawModule(ctx, m.name(), Math.round(x + (w - 32) / 2f), iy, 32, on ? (hov ? TEXT : Paint.mix(MUTED, TEXT, 0.5f)) : FAINT)) {
+         if (icon != null) com.turtmod.ui.kit.ItemIcon.draw(ctx, icon, Math.round(x + (w - 32) / 2f), iy, 32);
+         if (!on && icon != null) PixelBox.shape(ctx, x + (w - 32) / 2f, iy, 32, 32, 0, Paint.alpha(SURFACE, 0.45f));
+      }
+      if (hasVia) {
+         String vs = Paint.uiFit(f, via, w - 12);
+         Paint.uiText(ctx, f, vs, x + (w - Paint.uiWidth(f, vs)) / 2f, iy + 35, FAINT);
+      }
 
-      // text column
-      float tx = tx0 + tile + 8;
-      float textW = x + w - tx - (m.hasSwitch() ? 40 : 8);
-      Kit.drawHeading(ctx, f, m.tab(), tx, y + 6, 1, on ? cat : Paint.mix(cat, t.faint, 0.5f));   // category tag
-      if (pins != null && pins.contains(m.name()))
-         ShellIcons.draw(ctx, ShellIcons.STAR, tx + Kit.headingWidth(f, m.tab(), 1f) + 4, y + 5, 8, t.gold);
-      Paint.text(ctx, f, Paint.fit(f, m.title(), textW, 1f), tx, y + 16, on ? TEXT : MUTED);
-      String sub = m.about();
-      if (!q.isEmpty()) {
-         String via = this.searchVia.get(m);
-         if (via != null && !via.isEmpty()) sub = "Setting: " + via;
-      }
-      String shown = Paint.fit(f, sub, x + w - tx - 8, 0.75f);
-      Paint.textScaled(ctx, f, shown, tx, y + 29, 0.75f, MUTED);
-      if (hov && shown.length() < sub.length()) this.hoverTip("card:" + m.name(), sub);
-      this.addHit(new Hit("row", x, y0, w, h, m));
-      if (m.hasSwitch()) {
-         float sx = x + w - 7 - 30, sy = y + 6;
-         IOToggle.draw(ctx, f, "mod:" + m.name(), sx, sy, m.isOn(), inClip ? Kit.state(mx, my, sx, sy, 30, 14, true) : Kit.State.NORMAL);
-         this.addHit(new Hit("modToggle", sx - 2, sy - 2, 34, 18, m));
-      }
+      // favourite star top-left (faint outline on hover)
+      boolean pinned = pins != null && pins.contains(m.name());
+      if (pinned) ShellIcons.draw(ctx, ShellIcons.STAR, x + 4, y + 4, 12, t.gold);
+      else if (hov && !barHov) ShellIcons.draw(ctx, ShellIcons.STAR_OUT, x + 4, y + 4, 12, FAINT);
+
+      // name bar = switch
+      float by = y + bodyH;
+      int barCol = !sw ? Paint.alpha(t.text, 0.05f) : on ? (barHov ? Paint.mix(ACCENT, 0xFFFFFFFF, 0.08f) : ACCENT) : barHov ? t.press : t.hover;
+      PixelBox.shape(ctx, x + 1, by, w - 2, barH - 1, 0, barCol);
+      int nameCol = sw && on ? ACCENT_INK : sw ? (barHov ? TEXT : MUTED) : TEXT;
+      String name = Paint.uiFit(f, m.title(), w - 12);
+      Paint.uiText(ctx, f, name, x + (w - Paint.uiWidth(f, name)) / 2f, by + 8, nameCol);
+
+      if (hov) this.hoverTip("card:" + m.name(), barHov ? (on ? "Click to turn off" : "Click to turn on") : m.about());
+      this.addHit(new Hit("row", x, y, w, sw ? bodyH : h, m));
+      if (pinned || (hov && !barHov)) this.addHit(new Hit("pin", x + 2, y + 2, 16, 16, m));
+      if (sw) this.addHit(new Hit("modToggle", x, by, w, barH, m));
    }
-
-   private boolean showPreview;   // medium widths: the preview pops over the settings when asked
 
    private void drawPane(class_332 ctx, int mx, int my, float x, float y, float w, float h) {
       class_327 f = font();
@@ -1433,15 +1880,17 @@ public class TurtMenuScreen extends class_437 {
       float cy = y + 8 - this.paneScroll;
       float setW = w;   // the settings column (the preview column sits on its right when there's room)
       float pvX = 0, pvY = 0, pvW = 0, pvH = 0;
-      boolean hasPv = m != null && MenuPreviews.has(m.kind()) && !(this.aside > 0.5f && MenuPreviews.liveKind(m.kind()));
+      boolean hasPv = m != null && MenuPreviews.has(m.kind()) && !(this.aside > 0.5f && MenuPreviews.liveKind(m.kind()))
+         && (!this.seeThrough() || com.turtmod.visual.PreviewSim.feedsHud(m.kind()));   // HUD modules keep their box (it shows the faked data)   // see-through: the game itself is the preview
       if (m == null && this.section != null) {   // a General page: pixel title + one plain sentence
          Section s = this.section;
-         cy += PageHeader.draw(ctx, f, "page", x + 10, cy, w - 20, s.title, s.desc, null, 0, mx, my, null) + 6;
+         Paint.uiText(ctx, f, Paint.uiFit(f, s.desc, w - 20), x + 10, cy, MUTED);   // the header shows the title
+         cy += 14;
+         PixelBox.shape(ctx, x + 10, cy, w - 20, 1, 0, LINE);
+         cy += 6;
       } else {
          // top row: ‹ Back · (Preview) · Hide · star · switch
          float bh = 16;
-         TurtButton.draw(ctx, f, "back", x + 8, cy, 44, bh, "\u2039 Back", TurtButton.Variant.GHOST, Kit.state(mx, my, x + 8, cy, 44, bh, true));
-         this.addHit(new Hit("back", x + 8, cy, 44, bh, null));
          float rx = x + w - 10;
          if (m.hasSwitch()) {
             rx -= 30;
@@ -1457,24 +1906,21 @@ public class TurtMenuScreen extends class_437 {
          this.addHit(new Hit("pin", rx, cy, 16, bh, m));
          if (starHov) this.hoverTip("pin", pinned ? "Favourite: shown first. Click to remove." : "Add to Favourites (shown first)");
          String hl = isHidden(m) ? "Unhide" : "Hide";
-         float hw = f.method_1727(hl) + 12;
+         float hw = Paint.uiWidth(f, hl) + 12;
          rx -= hw + 4;
          TurtButton.draw(ctx, f, "hide", rx, cy, hw, bh, hl, TurtButton.Variant.SECONDARY, Kit.state(mx, my, rx, cy, hw, bh, true));
          this.addHit(new Hit("hideModule", rx, cy, hw, bh, m));
          boolean twoCol = hasPv && w >= 420;
          if (hasPv && !twoCol) {
             String pl = this.showPreview ? "Hide preview" : "Preview";
-            float plw = f.method_1727(pl) + 12;
+            float plw = Paint.uiWidth(f, pl) + 12;
             rx -= plw + 4;
             TurtButton.draw(ctx, f, "pv", rx, cy, plw, bh, pl, TurtButton.Variant.GHOST, Kit.state(mx, my, rx, cy, plw, bh, true));
             this.addHit(new Hit("togglePreview", rx, cy, plw, bh, null));
          }
+         // one plain line beside the actions (the header shows the title)
+         Paint.uiText(ctx, f, Paint.uiFit(f, m.about(), rx - x - 20, 1f), x + 10, cy + 4, MUTED);
          cy += bh + 6;
-         // title + one line
-         Kit.drawTitle(ctx, f, Paint.fit(f, m.title(), (w - 58) / 2f, 1f), x + 10, cy, t);
-         cy += 19;
-         Paint.text(ctx, f, Paint.fit(f, m.about(), w - 20, 1f), x + 10, cy, MUTED);
-         cy += 13;
          PixelBox.shape(ctx, x + 10, cy, w - 20, 1, 0, LINE);
          cy += 6;
 
@@ -1493,15 +1939,39 @@ public class TurtMenuScreen extends class_437 {
          }
       }
 
-      // settings
+      // settings, grouped: each group is one bordered card under a heading ("Name · 6 options")
       String lastGroup = null;
       boolean moduleOn = m == null || !m.hasSwitch() || m.isOn();
-      for (Row r : this.rows) {
-         if (!Objects.equals(r.group(), lastGroup) && r.group() != null && !r.group().equalsIgnoreCase("Settings")) {
-            PageHeader.section(ctx, f, r.group(), x + 12, cy + 5);
-            cy += 14;
+      float cardTop = -1;
+      boolean firstGroup = true;
+      List<Row> rowsShown = new ArrayList<>();
+      for (Row r0 : this.rows) if (this.pageMatch(r0)) rowsShown.add(r0);
+      if (rowsShown.isEmpty() && !this.pageQuery.isEmpty()) {
+         Paint.uiText(ctx, f, "No settings match \"" + this.pageQuery.trim() + "\"", x + 8, cy + 4, MUTED);
+         cy += 20;
+      }
+      for (int ri = 0; ri < rowsShown.size(); ri++) {
+         Row r = rowsShown.get(ri);
+         boolean newGroup = ri == 0 || !Objects.equals(r.group(), lastGroup);
+         if (newGroup) {
+            if (cardTop >= 0) this.cardFrame(ctx, x + 4, cardTop, setW - 8, cy - cardTop);
+            if (!firstGroup) cy += 8;
+            firstGroup = false;
+            if (r.group() != null && !r.group().equalsIgnoreCase("Settings")) {
+               int n = 0;
+               for (int k = ri; k < rowsShown.size() && Objects.equals(rowsShown.get(k).group(), r.group()); k++) n++;
+               PageHeader.section(ctx, f, r.group(), x + 6, cy + 2);
+               String cnt = n + (n == 1 ? " option" : " options");
+               Paint.uiText(ctx, f, cnt, x + 4 + setW - 8 - Paint.uiWidth(f, cnt) - 2, cy + 2, FAINT);
+               cy += 14;
+            }
+            cardTop = cy;
          }
          lastGroup = r.group();
+         {   // card face under this row
+            float rh0 = r.special() != null ? this.specialHeight(r.special()) : this.rowHeight(r);
+            if (cy + rh0 > y && cy < y + h) Paint.rect(ctx, x + 4, cy, setW - 8, rh0, Paint.alpha(t.card, 0.9f));
+         }
          if (r.special() != null) {
             float sh2 = this.specialHeight(r.special());
             if (cy + sh2 > y && cy < y + h) cy = this.specialRow(ctx, mx, my, r.special(), x + 4, cy, setW - 8);
@@ -1521,23 +1991,17 @@ public class TurtMenuScreen extends class_437 {
          }
          cy = this.optionRow(ctx, mx, my, r, x + 4, cy, setW - 8, y, h, moduleOn);
       }
+      if (cardTop >= 0) this.cardFrame(ctx, x + 4, cardTop, setW - 8, cy - cardTop);
       float contentH = cy + this.paneScroll - (y + 8);
       if (pvW > 0) {   // the preview (drawn last so the settings never paint over it)
          if (pvY + pvH > y && pvY < y + h) {
             PixelBox.box(ctx, pvX, pvY, pvW, pvH, t.well, LINE);
-            // camera-frame corner marks
-            int mark = Paint.alpha(0xFFFFFFFF, 0.55f);
-            float mx0 = pvX + pvW * 0.18f, my0 = pvY + pvH * 0.16f, mx1 = pvX + pvW * 0.82f, my1 = pvY + pvH * 0.84f;
-            Paint.rect(ctx, mx1 - 6, my0, 6, 1, mark);
-            Paint.rect(ctx, mx1 - 1, my0, 1, 6, mark);
-            Paint.rect(ctx, mx0, my1 - 1, 6, 1, mark);
-            Paint.rect(ctx, mx0, my1 - 6, 1, 6, mark);
             MenuPreviews.render(ctx, this.field_22787, cfg(), m, pvX + 2, pvY + 2, pvW - 4, pvH - 4, this.time, mx, my);
             if (!m.isOn() && m.hasSwitch()) {
                String off = "Off in game";
-               float ow = f.method_1727(off) * 0.75f + 8;
-               PixelBox.shape(ctx, pvX + 5, pvY + 5, ow, 11, 1, Paint.alpha(t.well, 0.85f));
-               Paint.textScaled(ctx, f, off, pvX + 9, pvY + 7.5f, 0.75f, MUTED);
+               float ow = Paint.uiWidth(f, off) + 8;
+               PixelBox.box(ctx, pvX + 5, pvY + 5, ow, 13, Paint.alpha(t.well, 0.85f), t.line);
+               Paint.uiText(ctx, f, off, pvX + 9, pvY + 7, MUTED);
             }
          }
       }
@@ -1546,8 +2010,19 @@ public class TurtMenuScreen extends class_437 {
       this.clipTop = -1e9f;
       this.clipBottom = 1e9f;
       this.hits.add(new Hit("paneArea", x, y, w, h, null));
+      scrollFade(ctx, x, y, w, h, this.paneScroll, this.paneMax, PANEL);
       ctx.method_44380();
       this.scrollbar(ctx, x + w - 4, y, h, this.paneScroll, this.paneMax, contentH);
+   }
+
+   /** Border around one settings group (drawn over the rows' last hairline). */
+   private void cardFrame(class_332 ctx, float x, float y, float w, float h) {
+      if (h <= 2) return;
+      int c = Tokens.cur().line;
+      Paint.rect(ctx, x, y, w, 1, c);
+      Paint.rect(ctx, x, y + h - 2, w, 1, c);
+      Paint.rect(ctx, x, y, 1, h - 1, c);
+      Paint.rect(ctx, x + w - 1, y, 1, h - 1, c);
    }
 
    private static boolean on(MenuModules.Module m) {
@@ -1574,7 +2049,7 @@ public class TurtMenuScreen extends class_437 {
       float need = 2;
       for (int i = 0; i < vals.length; i++) {
          out[i] = friendly(String.valueOf(vals[i]));
-         need += f.method_1727(out[i]) + 12;
+         need += Paint.uiWidth(f, out[i]) + 12;
       }
       return need <= maxW ? out : null;
    }
@@ -1598,17 +2073,18 @@ public class TurtMenuScreen extends class_437 {
       if (type == Runnable.class) {
          String label = opt.getName();
          if (rh <= 12) {   // informational line written as a "button" in the old pages
-            Paint.textScaled(ctx, f, Paint.fit(f, label, w - 16, 0.75f), x + 8, cy + 3, 0.75f, MUTED);
+            Paint.uiText(ctx, f, Paint.uiFit(f, label, w - 16), x + 8, cy + 2, MUTED);
             return cy + rh;
          }
-         float bw = Math.min(w - 8, f.method_1727(label) + 24);
-         TurtButton.draw(ctx, f, "btn", x + 6, cy + 2, bw, 18, Paint.fit(f, label, bw - 8, 1f), TurtButton.Variant.SECONDARY,
+         float bw = Math.min(w - 8, Paint.uiWidth(f, label) + 24);
+         TurtButton.draw(ctx, f, "btn", x + 6, cy + 2, bw, 18, Paint.uiFit(f, label, bw - 8, 1f), TurtButton.Variant.SECONDARY,
             Kit.state(mx, my, x + 6, cy + 2, bw, 18, true));
          this.addHit(new Hit("button", x + 6, cy + 2, bw, 18, opt));
          return cy + rh;
       }
 
-      if (hov) PixelBox.shape(ctx, x, cy, w, rh - 2, 2, Paint.alpha(TEXT, 0.04f));
+      if (hov) PixelBox.shape(ctx, x, cy, w, rh - 2, 0, Paint.alpha(TEXT, 0.04f));
+      Paint.rect(ctx, x + 8, cy + rh - 2, w - 16, 1, LINE);   // hairline between rows
       Option def = r.def();
       boolean changed = def != null && !sameValue(opt.getValue(), def.getValue());
       this.addHit(new Hit("rowReset", x, cy, w, rh - 2, r));   // right-click anywhere on the row resets it
@@ -1621,24 +2097,25 @@ public class TurtMenuScreen extends class_437 {
       else if (type == Integer.class || type == Float.class) ctlW = 108;
       else if (seg != null) {
          float need = 2;
-         for (String c : seg) need += f.method_1727(c) + 12;
+         for (String c : seg) need += Paint.uiWidth(f, c) + 12;
          ctlW = need + 4;
       } else ctlW = 100;
       String desc = describe(opt);
       boolean hasSub = desc != null && !desc.isEmpty();
       float nameY = hasSub ? cy + 5 : cy + 7;
-      float textW = w - ctlW - 26;
-      Paint.text(ctx, f, Paint.fit(f, opt.getName(), textW, 1f), x + 12, nameY, Paint.alpha(TEXT, dim));
+      float textW = w - ctlW - 38;   // room for the reset arrow
+      Paint.uiText(ctx, f, Paint.uiFit(f, opt.getName(), textW, 1f), x + 12, nameY, Paint.alpha(TEXT, dim));
       if (hasSub) {
-         String sub = Paint.fit(f, desc, textW, 0.75f);
-         Paint.textScaled(ctx, f, sub, x + 12, cy + 16.5f, 0.75f, Paint.alpha(MUTED, dim));
+         String sub = Paint.uiFit(f, desc, textW);
+         Paint.uiText(ctx, f, sub, x + 12, cy + 16, Paint.alpha(MUTED, dim));
          if (hov && sub.length() < desc.length()) this.hoverTip(opt, desc);   // the full sentence when it was cut
       }
-      if (changed) {
-         float dx = x + 4, dy = nameY + 2;
-         boolean rhov = mx >= dx - 2 && mx < dx + 6 && my >= dy - 3 && my < dy + 7;
-         PixelBox.shape(ctx, dx, dy, 4, 4, 0, rhov ? TEXT : ACCENT);
-         if (rhov) this.hoverTip("reset:" + opt.getName(), "Changed from default. Click (or right-click the row) to reset.");
+      float resetX = x + w - ctlW - 26, resetY = Math.round(cy + (rh - 2) / 2f - 7);
+      if (changed) {   // reset arrow left of the control, only when the value differs from the default
+         boolean rhov = mx >= resetX && mx < resetX + 14 && my >= resetY && my < resetY + 14;
+         if (rhov) PixelBox.shape(ctx, resetX, resetY, 14, 14, 0, t.hover);
+         ShellIcons.draw(ctx, ShellIcons.RESET, resetX + 1, resetY + 1, 12, rhov ? TEXT : FAINT);
+         if (rhov) this.hoverTip("reset:" + opt.getName(), "Reset to default (or right-click the row)");
       }
 
       float ctlY = cy + (rh - 2) / 2f;   // vertical centre of the row
@@ -1669,19 +2146,19 @@ public class TurtMenuScreen extends class_437 {
          Paint.rect(ctx, thx + 2.5f, ty - 6, 1, 2, Paint.alpha(t.text, 0.6f));   // tick mark above the knob
          String val = type == Integer.class ? String.valueOf(((Number) opt.getValue()).intValue()) : trimFloat(v);
          if (dragging) {   // value bubble above the thumb
-            float bw = f.method_1727(val) + 8;
+            float bw = Paint.uiWidth(f, val) + 8;
             float bx = Math.round(thx + 3 - bw / 2f), by = ty - 17;
             PixelBox.box(ctx, bx, by, bw, 12, SURFACE_2, ACCENT);
-            Paint.text(ctx, f, val, bx + 4, by + 2, TEXT);
+            Paint.uiText(ctx, f, val, bx + 4, by + 2, TEXT);
          }
          boolean editing = this.editingSlider == opt;
          float vx = tx + tw + 6, vy = Math.round(ctlY - 7);
          if (editing) {   // typed value with a blinking caret
             String shown = this.editText + (com.turtmod.ui.Motion.caretOn() ? "_" : "");
             PixelBox.box(ctx, vx - 2, vy, 36, 14, t.light > 0.5f ? t.card : t.well, ACCENT);
-            Paint.text(ctx, f, shown, vx + 2, vy + 3, ACCENT);
+            Paint.uiText(ctx, f, shown, vx + 2, vy + 3, ACCENT);
          } else {
-            Paint.text(ctx, f, val, vx, vy + 3, Paint.alpha(TEXT, dim));
+            Paint.uiText(ctx, f, val, vx, vy + 3, Paint.alpha(TEXT, dim));
          }
          this.addHit(new Hit("slider", tx - 4, cy, tw + 8, rh - 2, new Object[]{opt, tx, tw}));
          this.addHit(new Hit("sliderValue", vx - 2, cy + 2, 36, rh - 4, opt));
@@ -1697,11 +2174,11 @@ public class TurtMenuScreen extends class_437 {
          }
       } else if (type.isEnum()) {
          String name = friendly(String.valueOf(opt.getValue()));
-         float bw = Math.min(ctlW, f.method_1727(name) + 24);
+         float bw = Math.min(ctlW, Paint.uiWidth(f, name) + 24);
          float bx = x + w - bw - 6, by = Math.round(ctlY - 8);
          float fy = PixelBox.pressable(ctx, bx, by, bw, 17, t.light > 0.5f ? t.card : t.raised, LINE, Kit.state(mx, my, bx, by, bw, 17, true));
          ShellIcons.draw(ctx, ShellIcons.CHEV_LEFT, bx + 2, fy + 4, 8, FAINT);
-         Paint.text(ctx, f, Paint.fit(f, name, bw - 20, 1f), bx + 11, fy + 4, Paint.alpha(TEXT, dim));
+         Paint.uiText(ctx, f, Paint.uiFit(f, name, bw - 20, 1f), bx + 11, fy + 4, Paint.alpha(TEXT, dim));
          ShellIcons.draw(ctx, ShellIcons.CHEV_RIGHT, bx + bw - 10, fy + 4, 8, FAINT);
          this.addHit(new Hit("enum", bx, by, bw, 17, opt));
       } else if (type == String.class) {   // short text: click to type, Enter applies
@@ -1709,7 +2186,7 @@ public class TurtMenuScreen extends class_437 {
          String shown = editing ? this.editText + (com.turtmod.ui.Motion.caretOn() ? "_" : "") : String.valueOf(opt.getValue());
          float bw = ctlW, bx = x + w - bw - 6, by = Math.round(ctlY - 7);
          PixelBox.box(ctx, bx, by, bw, 14, t.light > 0.5f ? t.card : t.well, editing ? ACCENT : LINE);
-         Paint.text(ctx, f, Paint.fit(f, shown, bw - 10, 1f), bx + 5, by + 3, editing ? ACCENT : Paint.alpha(TEXT, dim));
+         Paint.uiText(ctx, f, Paint.uiFit(f, shown, bw - 10, 1f), bx + 5, by + 3, editing ? ACCENT : Paint.alpha(TEXT, dim));
          this.addHit(new Hit("sliderValue", bx, by, bw, 14, opt));
       } else if (type == ConfigColor.class) {
          ConfigColor c = (ConfigColor) opt.getValue();
@@ -1725,13 +2202,13 @@ public class TurtMenuScreen extends class_437 {
          }
          this.addHit(new Hit("color", bx, by, 26, 14, opt));
       }
-      if (changed) this.addHit(new Hit("reset", x + 1, nameY - 1, 10, 10, r));   // on top of the row hits
+      if (changed) this.addHit(new Hit("reset", resetX, resetY, 14, 14, r));   // on top of the row hits
       return cy + rh;
    }
 
    private void footerButton(class_332 ctx, int mx, int my, float x, float y, String label, String kind, TurtButton.Variant v) {
       class_327 f = font();
-      float w = f.method_1727(label) + 16;
+      float w = Paint.uiWidth(f, label) + 16;
       TurtButton.draw(ctx, f, kind, x, y, w, 17, label, v, Kit.state(mx, my, x, y, w, 17, true));
       this.hits.add(new Hit(kind, x, y, w, 17, null));
    }
@@ -1763,33 +2240,43 @@ public class TurtMenuScreen extends class_437 {
       boolean armed = this.resetArmedAt > 0 && System.currentTimeMillis() - this.resetArmedAt < 3000;
       String resetLabel = armed ? "Click again to reset" : "Reset all";
       float x = px + pw - 10;
-      x -= f.method_1727(resetLabel) + 16;
+      x -= Paint.uiWidth(f, resetLabel) + 16;
       this.footerButton(ctx, mx, my, x, y, resetLabel, "resetAll", armed ? TurtButton.Variant.DANGER : TurtButton.Variant.SECONDARY);
-      x -= f.method_1727("Edit HUD") + 16 + 4;
+      x -= Paint.uiWidth(f, "Edit HUD") + 16 + 4;
       this.footerButton(ctx, mx, my, x, y, "Edit HUD", "hud", TurtButton.Variant.PRIMARY);
 
-      // "What's new" link after the status text, with a dot until the newest release has been opened
+      // "Keybinds" link after the status text (opens every keybind: search, filters, conflicts)
       boolean justSaved = System.currentTimeMillis() - this.savedAt < 2000;
       String status = update != null ? "Update " + update + " available" : justSaved ? "Saved \u2713" : on + " of " + total + " on \u00b7 Ctrl+K";
-      String link = "What's new";
-      float lw = f.method_1727(link) * 0.8f;
-      float lx = px + 12 + f.method_1727(status) + 12;
+      String link = "Keybinds";
+      float lw = Paint.uiWidth(f, link);
+      float lx = px + 12 + Paint.uiWidth(f, status) + 12;
       boolean both = lx + lw + 8 < x - 4;
       if (both || update != null) {   // an update notice always wins the space
-         Paint.text(ctx, f, status, px + 12, y + 4, update != null || justSaved ? ACCENT : MUTED);
+         Paint.uiText(ctx, f, status, px + 12, y + 4, update != null || justSaved ? ACCENT : MUTED);
       } else {
          lx = px + 12;   // narrow window: the link takes the module count's place
       }
       if (both || update == null) {
          boolean lh = mx >= lx - 2 && mx < lx + lw + 8 && my >= y + 1 && my < y + 14;
-         Paint.textScaled(ctx, f, link, lx, y + 5, 0.8f, lh ? TEXT : MUTED);
-         if (WhatsNewScreen.hasUnseen()) PixelBox.shape(ctx, lx + lw + 2, y + 4, 3, 3, 0, ACCENT);
-         this.hits.add(new Hit("whatsNew", lx - 2, y + 1, lw + 10, 13, null));
+         Paint.uiText(ctx, f, link, lx, y + 4, lh ? TEXT : MUTED);
+         this.hits.add(new Hit("keys", lx - 2, y + 1, lw + 10, 13, null));
       }
    }
 
    private void toggle(class_332 ctx, Object key, float x, float y, boolean on) {
       IOToggle.draw(ctx, font(), String.valueOf(key), x - 5, y - 2, on, Kit.State.NORMAL);
+   }
+
+   /** Soft fade where a list continues above / below (only on the side that has more), like the shell's lists. */
+   static void scrollFade(class_332 ctx, float x, float y, float w, float h, float scroll, float max, int bg) {
+      if (max <= 0.5f) return;
+      int len = (int) Math.min(16, h / 5);
+      int solid = bg | 0xFF000000, clear = bg & 0x00FFFFFF;
+      float top = Math.min(1f, scroll / 12f), bot = Math.min(1f, (max - scroll) / 12f);
+      int x0 = Math.round(x), x1 = Math.round(x + w);
+      if (top > 0.01f) ctx.method_25296(x0, Math.round(y), x1, Math.round(y) + len, Paint.alpha(solid, top), clear);
+      if (bot > 0.01f) ctx.method_25296(x0, Math.round(y + h) - len, x1, Math.round(y + h), clear, Paint.alpha(solid, bot));
    }
 
    private void scrollbar(class_332 ctx, float x, float y, float h, float scroll, float max, float contentH) {
@@ -1840,8 +2327,27 @@ public class TurtMenuScreen extends class_437 {
 
    @Override
    public boolean method_25402(class_11909 click, boolean doubled) {
+      class_11909 rawClick = click;
+      click = this.sc(click);
+      if (this.dock && this.picker == null && this.palette == null) {   // docked: a click outside goes back to the editor
+         double cx = click.comp_4798(), cy = click.comp_4799();
+         if (cx < this.px || cx >= this.px + this.pw || cy < this.py || cy >= this.py + this.ph) {
+            this.method_25419();
+            if (this.parent != null) this.parent.method_25402(rawClick, doubled);
+            return true;
+         }
+      }
+      if (this.bellOpen) {   // any click closes the list (a click on the bell itself just closes it)
+         this.bellOpen = false;
+         this.bellBox = null;
+         return true;
+      }
       if (this.tourStep >= 0) {
          if (++this.tourStep >= TOUR.length) this.endTour();
+         return true;
+      }
+      if (this.draggingSlider == null && System.currentTimeMillis() < this.peekUntil && this.peek > 0.01f) {
+         this.peekUntil = 0;   // click while looking: menu comes straight back
          return true;
       }
       double mx = click.comp_4798(), my = click.comp_4799();
@@ -1881,6 +2387,43 @@ public class TurtMenuScreen extends class_437 {
       switch (h.kind()) {
          case "close" -> { this.method_25419(); return true; }
          case "search" -> { return true; }
+         case "palette" -> { this.openPalette(); return true; }
+         case "navGroup" -> {
+            String g = (String) h.payload();
+            if (!FOLDED.remove(g)) FOLDED.add(g);
+            return true;
+         }
+         case "navBack" -> {
+            if (this.dock) {
+               this.method_25419();
+               return true;
+            }
+            if (!this.query.isEmpty() && this.selected == null && this.section == null) {
+               this.query = "";
+               this.rebuildList();
+            } else if (this.selected != null) {
+               this.fwdModule = this.selected;
+               this.fwdSection = null;
+               this.openModule(null);
+            } else if (this.section != null) {
+               this.fwdSection = this.section;
+               this.fwdModule = null;
+               this.section = null;
+               lastSection = null;
+               this.rows.clear();
+               this.rebuildList();
+            }
+            return true;
+         }
+         case "navFwd" -> {
+            MenuModules.Module fm = this.fwdModule;
+            Section fs = this.fwdSection;
+            this.fwdModule = null;
+            this.fwdSection = null;
+            if (fm != null) this.openModule(fm);
+            else if (fs != null) this.openSection(fs);
+            return true;
+         }
          case "master" -> {
             c.misc.enabled = !c.misc.enabled;
             ModuleToastFeature.notify("TurtMod", c.misc.enabled);
@@ -1908,6 +2451,7 @@ public class TurtMenuScreen extends class_437 {
             m.setOn(v);
             ModuleToastFeature.notify(m.title(), v);
             this.save();
+            if (m == this.selected) this.startPeek(null);
             return true;
          }
          case "row" -> {
@@ -1985,6 +2529,7 @@ public class TurtMenuScreen extends class_437 {
             Option opt = (Option) h.payload();
             opt.setValue(!Boolean.TRUE.equals(opt.getValue()));
             this.save();
+            this.startPeek(opt);
             return true;
          }
          case "enumSet" -> {
@@ -1992,6 +2537,7 @@ public class TurtMenuScreen extends class_437 {
             Object[] g = (Object[]) h.payload();
             ((Option) g[0]).setValue(g[1]);
             this.save();
+            this.startPeek((Option) g[0]);
             return true;
          }
          case "rowReset" -> {
@@ -2019,6 +2565,11 @@ public class TurtMenuScreen extends class_437 {
             this.draggingSlider = (Option<?>) g[0];
             this.dragTrackX = (Float) g[1];
             this.dragTrackW = (Float) g[2];
+            if (this.peekable()) {   // the situation starts as soon as you grab the slider
+               this.endFlip();
+               this.simUntil = System.currentTimeMillis() + 6000;
+               this.runSim(this.draggingSlider);
+            }
             this.applySlider(mx);
             return true;
          }
@@ -2029,6 +2580,7 @@ public class TurtMenuScreen extends class_437 {
             idx = Math.floorMod(idx + (button == 1 ? -1 : 1), values.length);
             opt.setValue(values[idx]);
             this.save();
+            this.startPeek(opt);
             return true;
          }
          case "color" -> {
@@ -2036,7 +2588,7 @@ public class TurtMenuScreen extends class_437 {
             Option opt = (Option) h.payload();
             ConfigColor cur = (ConfigColor) opt.getValue();
             this.picker = new TurtColorPicker(cur != null ? cur.getRGB() : 0xFFFFFFFF, opt.getName(), true,
-               argb -> opt.setValue(new ConfigColor(argb)), () -> { this.picker = null; this.save(); }, opt.getGradientKey());
+               argb -> opt.setValue(new ConfigColor(argb)), () -> { this.picker = null; this.save(); this.startPeek(opt); }, opt.getGradientKey());
             return true;
          }
          case "button" -> {
@@ -2045,6 +2597,7 @@ public class TurtMenuScreen extends class_437 {
             if (action instanceof Runnable run) run.run();
             if (this.selected != null && this.field_22787 != null && this.field_22787.field_1755 == this) {
                this.openModule(this.selected); // e.g. "Reset to Defaults" changed values
+               if (!opt.getName().startsWith("Open ") && !opt.getName().endsWith("...")) this.startPeek(opt);
             }
             return true;
          }
@@ -2057,6 +2610,7 @@ public class TurtMenuScreen extends class_437 {
             return true;
          }
          case "hud" -> { this.field_22787.method_1507(new com.turtmod.hud.HudEditorScreen(this)); return true; }
+         case "bell" -> { this.bellOpen = true; com.turtmod.ui.shell.ShellToasts.markRead(); return true; }
          case "keys" -> { this.save(); this.field_22787.method_1507(new com.turtmod.config.KeybindsScreen(this)); return true; }
          case "skins" -> { this.field_22787.method_1507(new SkinsScreen(this)); return true; }
          case "gallery" -> { this.field_22787.method_1507(new GalleryScreen(this)); return true; }
@@ -2087,7 +2641,7 @@ public class TurtMenuScreen extends class_437 {
       Option opt = this.editingSlider;
       this.editingSlider = null;
       if (opt != null && opt.getType() == String.class) {
-         if (!this.editText.isBlank()) {
+         {   // empty is allowed: it means "back to the default text"
             opt.setValue(this.editText.trim());
             this.save();
             if (this.selected != null) {   // labels built from the text (e.g. "Load PvP") need a fresh page
@@ -2112,6 +2666,62 @@ public class TurtMenuScreen extends class_437 {
    }
 
    @SuppressWarnings({"unchecked", "rawtypes"})
+   /** Bottom bar while peeking: setting name, value and where it sits on its range. */
+   private void drawSimOverlay(class_332 ctx) {
+      if (this.field_22787 == null || this.field_22787.field_1705 == null) return;
+      var hud = (com.turtmod.mixin.client.InGameHudPreviewAccess) this.field_22787.field_1705;
+      switch (com.turtmod.visual.PreviewSim.active()) {
+         case PUMPKIN -> hud.turtmod$cameraOverlay(ctx, net.minecraft.class_2960.method_60656("textures/misc/pumpkinblur.png"), 1f);
+         case POWDER_SNOW -> hud.turtmod$cameraOverlay(ctx, net.minecraft.class_2960.method_60656("textures/misc/powder_snow_outline.png"), 1f);
+         case SPYGLASS -> hud.turtmod$spyglass(ctx, 1f);
+         default -> { }
+      }
+   }
+
+   private void drawPeekBar(class_332 ctx) {
+      this.drawPeekBar(ctx, this.field_22789 / 2f, null);
+   }
+
+   /** The setting bar centred on {@code cx}; {@code tag} ("Before" / "After") sits above it. */
+   private void drawPeekBar(class_332 ctx, float cx, String tag) {
+      Option opt = this.draggingSlider != null ? this.draggingSlider : this.peekOpt;
+      class_327 f = this.field_22793;
+      String name = opt != null ? opt.getName() : (this.selected != null ? this.selected.title() : "");
+      String value = "";
+      float frac = -1f;
+      Object v = opt != null ? opt.getValue() : null;
+      if (v instanceof Number n && opt.getMin() instanceof Number lo && opt.getMax() instanceof Number hi) {
+         double val = n.doubleValue(), min = lo.doubleValue(), max = hi.doubleValue();
+         frac = max > min ? (float) ((val - min) / (max - min)) : 0f;
+         value = opt.getType() == Integer.class ? String.valueOf((int) Math.round(val)) : java.math.BigDecimal.valueOf(Math.round(val * 100) / 100.0).stripTrailingZeros().toPlainString();
+      } else if (v instanceof Boolean b) {
+         value = b ? "On" : "Off";
+      } else if (v instanceof Enum<?> e) {
+         String raw = e.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+         value = Character.toUpperCase(raw.charAt(0)) + raw.substring(1);
+      } else if (opt == null && this.selected != null) {
+         value = this.selected.isOn() ? "On" : "Off";
+      }
+      float bw = Math.max(220, Paint.uiWidth(f, name) + Paint.uiWidth(f, value) + 40), bh = 30;
+      bw = Math.min(bw, Math.max(160, (this.field_22789 - cx) * 2f - 16));
+      float bx = cx - bw / 2f, by = this.field_22790 - bh - 64;
+      if (tag != null) {
+         boolean before = tag.equals("Before");
+         float tw = Paint.uiWidth(f, tag) + 12;
+         PixelBox.shape(ctx, bx, by - 16, tw, 13, 3, before ? 0xE0303438 : 0xE0264F1E);
+         ctx.method_51433(f, tag, (int) bx + 6, (int) by - 13, before ? 0xFFB8BEC4 : 0xFF9CF27A, false);
+      }
+      PixelBox.shape(ctx, bx, by, bw, bh, 4, 0xE0101412);
+      ctx.method_51433(f, name, (int) bx + 10, (int) by + 6, 0xFFE8E8E8, false);
+      ctx.method_51433(f, value, (int) (bx + bw - 10 - Paint.uiWidth(f, value)), (int) by + 6, 0xFF7CD957, false);
+      if (frac >= 0f) {
+         Paint.rect(ctx, bx + 10, by + 20, bw - 20, 3, 0x55FFFFFF);
+         Paint.rect(ctx, bx + 10, by + 20, (bw - 20) * frac, 3, 0xFF7CD957);
+      } else {
+         if (tag == null && this.peek > 0.01f) Paint.uiTextScaled(ctx, f, "Click to go back", bx + 10, by + 19, 0.7f, 0x99FFFFFF);
+      }
+   }
+
    private void applySlider(double mx) {
       Option opt = this.draggingSlider;
       if (opt == null || this.dragTrackW <= 0) return;
@@ -2134,6 +2744,9 @@ public class TurtMenuScreen extends class_437 {
 
    @Override
    public boolean method_25403(class_11909 click, double dx, double dy) {
+      click = this.sc(click);
+      dx /= this.uiK;
+      dy /= this.uiK;
       if (this.picker != null) {
          this.picker.mouseDragged(click.comp_4798(), click.comp_4799());
          return true;
@@ -2153,11 +2766,14 @@ public class TurtMenuScreen extends class_437 {
 
    @Override
    public boolean method_25406(class_11909 click) {
+      click = this.sc(click);
       if (this.picker != null) {
          this.picker.mouseReleased();
       }
+      Option<?> released = this.draggingSlider;
       if (this.draggingSlider != null) this.save();
       this.draggingSlider = null;
+      if (released != null) this.startPeek(released);
       if (this.pressRow != null) {
          Hit pressed = this.pressRow;
          this.pressRow = null;
@@ -2174,6 +2790,8 @@ public class TurtMenuScreen extends class_437 {
 
    @Override
    public boolean method_25401(double mx, double my, double h, double v) {
+      mx /= this.uiK;
+      my /= this.uiK;
       if (this.picker != null || this.palette != null) return true;
       for (Hit hit : this.hits) {
          if (hit.kind().equals("sideArea") && hit.in(mx, my)) {
@@ -2215,6 +2833,13 @@ public class TurtMenuScreen extends class_437 {
       }
       if (this.picker != null) {
          this.picker.charTyped(ch);
+         return true;
+      }
+      if (ch >= ' ' && ch != 127 && this.onPage()) {   // on a page: filter that page's settings
+         if (this.pageQuery.length() < 32) {
+            this.pageQuery += ch;
+            this.paneScrollTarget = 0;
+         }
          return true;
       }
       if (ch >= ' ' && ch != 127 && this.query.length() < 32) {
@@ -2259,6 +2884,10 @@ public class TurtMenuScreen extends class_437 {
             return true;
          }
          this.picker.keyPressed(key);
+         return true;
+      }
+      if (this.onPage() && !this.pageQuery.isEmpty() && (key == 259 || key == 256)) {   // backspace / Esc on a page filter
+         this.pageQuery = key == 256 ? "" : this.pageQuery.substring(0, this.pageQuery.length() - 1);
          return true;
       }
       if (key == 259 && !this.query.isEmpty()) { // backspace

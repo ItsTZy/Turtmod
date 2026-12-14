@@ -18,7 +18,7 @@ import net.minecraft.class_437;
  * (click to change), name and servers (click to type), and Copy / Up / Delete. "+ New profile" saves what you have
  * now as a new profile.
  */
-public class ProfilesScreen extends class_437 {
+public class ProfilesScreen extends com.turtmod.ui.kit.ScaledScreen {
    private static final java.util.Map<String, class_1799> ICONS = new java.util.HashMap<>();
    private final class_437 parent;
    private final List<Object[]> hits = new ArrayList<>();   // {x, y, w, h, kind, id}
@@ -39,7 +39,7 @@ public class ProfilesScreen extends class_437 {
 
    private boolean button(class_332 ctx, int mx, int my, float x, float y, String label, String kind, String id, int fill, int text) {
       class_327 f = this.field_22793;
-      float w = f.method_1727(label) * 0.8f + 10;
+      float w = Paint.uiWidth(f, label) * Paint.eff(0.8f) + 10;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 13;
       com.turtmod.ui.kit.TurtButton.legacy(ctx, f, x, y, w, 13, label, fill, mx, my, 0.8f);
       this.hit(x, y, w, 13, kind, id);
@@ -47,12 +47,12 @@ public class ProfilesScreen extends class_437 {
    }
 
    @Override
-   public void method_25394(class_332 ctx, int mx, int my, float delta) {
+   protected void renderScaled(class_332 ctx, int mx, int my, float delta) {
       com.turtmod.ui.shell.ShellTheme.refresh();   // kit theme colours
       this.hits.clear();
       class_327 f = this.field_22793;
       int sw = this.field_22789, sh = this.field_22790;
-      float pw = Math.min(420, sw - 24), ph = Math.min(320, sh - 24);
+      float pw = com.turtmod.ui.kit.PanelSize.w(sw), ph = com.turtmod.ui.kit.PanelSize.h(sh);
       float px = (sw - pw) / 2f, py = (sh - ph) / 2f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
@@ -61,8 +61,8 @@ public class ProfilesScreen extends class_437 {
       com.turtmod.ui.kit.PixelBox.round(ctx, px + 8, py + 8, 16, 16, 4, backHov ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
       com.turtmod.ui.shell.ShellIcons.draw(ctx, com.turtmod.ui.shell.ShellIcons.CHEV_LEFT, (px + 14) - 1, (py + 12) - 0.5f, 8, TurtMenuScreen.TEXT);
       this.hit(px + 8, py + 8, 16, 16, "back", null);
-      Paint.text(ctx, f, "Profiles", px + 30, py + 12, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, "Click a profile to switch · servers switch it for you when you join", px + 30 + f.method_1727("Profiles") + 8, py + 13, 0.65f, TurtMenuScreen.FAINT);
+      Paint.uiText(ctx, f, "Profiles", px + 30, py + 12, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, "Click a profile to switch · servers switch it for you when you join", px + 30 + Paint.uiWidth(f, "Profiles") + 8, py + 13, 0.65f, TurtMenuScreen.FAINT);
       Paint.rect(ctx, px, py + 30, pw, 1, TurtMenuScreen.LINE);
 
       // cards
@@ -100,40 +100,40 @@ public class ProfilesScreen extends class_437 {
          float tx = cx + 40;
          boolean editingName = p.id.equals(this.editId) && "name".equals(this.editKind);
          String name = editingName ? this.editText + (com.turtmod.ui.Motion.caretOn() ? "_" : "") : p.name;
-         if (editingName) com.turtmod.ui.kit.PixelBox.round(ctx, tx - 3, y + 5, Math.min(cw - 200, f.method_1727(name) + 10), 13, 3, TurtMenuScreen.PANEL);
-         Paint.text(ctx, f, Paint.fit(f, name, cw - 210, 1f), tx, y + 8, editingName ? TurtMenuScreen.ACCENT : TurtMenuScreen.TEXT);
-         if (inView) this.hit(tx - 3, y + 5, Math.min(cw - 200, f.method_1727(p.name) + 10), 13, "name", p.id);
+         if (editingName) com.turtmod.ui.kit.PixelBox.round(ctx, tx - 3, y + 5, Math.min(cw - 200, Paint.uiWidth(f, name) + 10), 13, 3, TurtMenuScreen.PANEL);
+         Paint.uiText(ctx, f, Paint.uiFit(f, name, cw - 210, 1f), tx, y + 8, editingName ? TurtMenuScreen.ACCENT : TurtMenuScreen.TEXT);
+         if (inView) this.hit(tx - 3, y + 5, Math.min(cw - 200, Paint.uiWidth(f, p.name) + 10), 13, "name", p.id);
          if (isActive) {
-            float nx = tx + Math.min(cw - 210, f.method_1727(name)) + 6;
-            com.turtmod.ui.kit.PixelBox.round(ctx, nx, y + 7, f.method_1727("Active") * 0.65f + 8, 10, 5, TurtMenuScreen.ACCENT);
-            Paint.textScaled(ctx, f, "Active", nx + 4, y + 9.5f, 0.65f, TurtMenuScreen.ACCENT_INK);
+            float nx = tx + Math.min(cw - 210, Paint.uiWidth(f, name)) + 6;
+            com.turtmod.ui.kit.PixelBox.round(ctx, nx, y + 7, Paint.uiWidth(f, "Active") * Paint.eff(0.65f) + 8, 10, 5, TurtMenuScreen.ACCENT);
+            Paint.uiTextScaled(ctx, f, "Active", nx + 4, y + 9.5f, 0.65f, TurtMenuScreen.ACCENT_INK);
          }
          // servers line (click = type them)
          boolean editingSrv = p.id.equals(this.editId) && "servers".equals(this.editKind);
          String srv = editingSrv ? this.editText + (com.turtmod.ui.Motion.caretOn() ? "_" : "")
             : p.servers.isEmpty() ? "No servers (click to add, e.g. hypixel.net)" : "Servers: " + String.join(", ", p.servers);
          if (editingSrv) com.turtmod.ui.kit.PixelBox.round(ctx, tx - 3, y + 20, cw - 190, 13, 3, TurtMenuScreen.PANEL);
-         Paint.textScaled(ctx, f, Paint.fit(f, srv, (cw - 200) / 0.75f, 1f), tx, y + 23, 0.75f,
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, srv, (cw - 200) / Paint.eff(0.75f), 1f), tx, y + 23, 0.75f,
             editingSrv ? TurtMenuScreen.ACCENT : p.servers.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.MUTED);
          // only the text itself is the "edit servers" zone, so the rest of the card still switches profile
-         if (inView) this.hit(tx - 3, y + 20, Math.min(cw - 190, f.method_1727(srv) * 0.75f + 8), 13, "servers", p.id);
+         if (inView) this.hit(tx - 3, y + 20, Math.min(cw - 190, Paint.uiWidth(f, srv) * Paint.eff(0.75f) + 8), 13, "servers", p.id);
          // actions (right)
          if (inView) {
             boolean armed = p.id.equals(this.armedDelete) && System.currentTimeMillis() - this.armedAt < 3000;
             float bx = cx + cw - 8;
             String del = armed ? "Sure?" : "Delete";
-            bx -= f.method_1727(del) * 0.8f + 10;
+            bx -= Paint.uiWidth(f, del) * Paint.eff(0.8f) + 10;
             if (ProfileManager.list().size() > 1) {
                this.button(ctx, mx, my, bx, y + 13.5f, del, "delete", p.id, armed ? TurtMenuScreen.DANGER : TurtMenuScreen.PANEL, armed ? 0xFFFFFFFF : TurtMenuScreen.DANGER);
             }
-            bx -= f.method_1727("Copy") * 0.8f + 10 + 4;
+            bx -= Paint.uiWidth(f, "Copy") * Paint.eff(0.8f) + 10 + 4;
             this.button(ctx, mx, my, bx, y + 13.5f, "Copy", "dup", p.id, TurtMenuScreen.PANEL, TurtMenuScreen.TEXT);
             if (index > 1) {
-               bx -= f.method_1727("↑") * 0.8f + 10 + 4;
+               bx -= Paint.uiWidth(f, "↑") * Paint.eff(0.8f) + 10 + 4;
                this.button(ctx, mx, my, bx, y + 13.5f, "↑", "up", p.id, TurtMenuScreen.PANEL, TurtMenuScreen.MUTED);
             }
             if (index <= ProfileManager.SLOTS) {
-               Paint.textScaled(ctx, f, "Key " + index, bx - f.method_1727("Key " + index) * 0.6f - 8, y + 17, 0.6f, TurtMenuScreen.FAINT);
+               Paint.uiTextScaled(ctx, f, "Key " + index, bx - Paint.uiWidth(f, "Key " + index) * Paint.eff(0.6f) - 8, y + 17, 0.6f, TurtMenuScreen.FAINT);
             }
          }
          y += chh + 5;
@@ -144,7 +144,7 @@ public class ProfilesScreen extends class_437 {
       boolean nh = mx >= cx && mx < cx + cw && my >= y && my < y + 24 && my >= top && my < bottom;
       com.turtmod.ui.kit.PixelBox.round(ctx, cx, y, cw, 24, 7, nh || editingNew ? TurtMenuScreen.ROW_HOVER : 0x0FFFFFFF);
       String nl = editingNew ? "Name: " + this.editText + (com.turtmod.ui.Motion.caretOn() ? "_" : "") + "   (Enter = save what you have now)" : "+  New profile from your current setup";
-      Paint.text(ctx, f, Paint.fit(f, nl, cw - 20, 1f), cx + 10, y + 8, editingNew ? TurtMenuScreen.ACCENT : TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, Paint.uiFit(f, nl, cw - 20, 1f), cx + 10, y + 8, editingNew ? TurtMenuScreen.ACCENT : TurtMenuScreen.MUTED);
       if (y + 24 > top && y < bottom) this.hit(cx, y, cw, 24, "new", null);
       y += 30;
       ctx.method_44380();
@@ -154,12 +154,12 @@ public class ProfilesScreen extends class_437 {
       // footer: share codes
       float fy = py + ph - 23;
       Paint.rect(ctx, px, fy - 5, pw, 1, TurtMenuScreen.LINE);
-      Paint.textScaled(ctx, f, "Settings code (no nickname, files or Discord inside)", px + 12, fy + 4, 0.7f, TurtMenuScreen.FAINT);
-      float bx = px + pw - 10 - (f.method_1727("Paste code") * 0.8f + 10);
+      Paint.uiTextScaled(ctx, f, "Settings code (no nickname, files or Discord inside)", px + 12, fy + 4, 0.7f, TurtMenuScreen.FAINT);
+      float bx = px + pw - 10 - (Paint.uiWidth(f, "Paste code") * Paint.eff(0.8f) + 10);
       this.button(ctx, mx, my, bx, fy, "Paste code", "paste", null, TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
-      bx -= f.method_1727("Copy code") * 0.8f + 10 + 4;
+      bx -= Paint.uiWidth(f, "Copy code") * Paint.eff(0.8f) + 10 + 4;
       this.button(ctx, mx, my, bx, fy, "Copy code", "copy", null, TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
-      super.method_25394(ctx, mx, my, delta);
+      super.renderScaled(ctx, mx, my, delta);
    }
 
    private void commitEdit() {
@@ -180,7 +180,7 @@ public class ProfilesScreen extends class_437 {
    }
 
    @Override
-   public boolean method_25402(class_11909 click, boolean doubled) {
+   protected boolean clickScaled(class_11909 click, boolean doubled) {
       double mx = click.comp_4798(), my = click.comp_4799();
       for (int i = this.hits.size() - 1; i >= 0; i--) {
          Object[] h = this.hits.get(i);
@@ -238,7 +238,7 @@ public class ProfilesScreen extends class_437 {
          return true;
       }
       if (this.editKind != null) this.commitEdit();
-      return super.method_25402(click, doubled);
+      return super.clickScaled(click, doubled);
    }
 
    @Override
@@ -267,7 +267,7 @@ public class ProfilesScreen extends class_437 {
    }
 
    @Override
-   public boolean method_25401(double mx, double my, double h, double v) {
+   protected boolean scrollScaled(double mx, double my, double h, double v) {
       this.scrollTarget = (float) Math.max(0, Math.min(this.maxScroll, this.scrollTarget - v * 24));
       return true;
    }

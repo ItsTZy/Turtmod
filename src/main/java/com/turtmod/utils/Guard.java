@@ -22,18 +22,20 @@ public final class Guard {
 
    public static final class Stat {
       public final String name;
+      // plain fields: written by the thread that runs the feature (render/tick = same thread), read by the menu
+      // on that same thread. Volatile cost a memory barrier per write, ~10 writes per feature per frame.
       /** Exponential moving average of the cost in nanoseconds (about the last 100 calls). */
-      public volatile double avgNs;
+      public double avgNs;
       /** Highest single call in the current 5 s window, nanoseconds. */
-      public volatile long peakNs;
-      public volatile long calls;
-      volatile long peakWindowStart = System.nanoTime();
-      volatile long windowPeak;
-      volatile long windowSum, windowCount;
-      volatile int failStreak;
-      volatile boolean failing;
+      public long peakNs;
+      public long calls;
+      long peakWindowStart = System.nanoTime();
+      long windowPeak;
+      long windowSum, windowCount;
+      int failStreak;
+      boolean failing;
       volatile boolean tripped;
-      public volatile long errors;
+      public long errors;
 
       Stat(String name) {
          this.name = name;
@@ -51,7 +53,18 @@ public final class Guard {
 
    /** Runs {@code r} safely under {@code name}. */
    public static void run(String name, Runnable r) {
-      Stat s = STATS.computeIfAbsent(name, Stat::new);
+      Stat s = STATS.get(name);   // plain read first: computeIfAbsent only the first time
+      if (s == null) s = STATS.computeIfAbsent(name, Stat::new);
+      run(s, r);
+   }
+
+   /** The stat for {@code name}, to keep and pass to {@link #run(Stat, Runnable)} (skips the map lookup). */
+   public static Stat handle(String name) {
+      return STATS.computeIfAbsent(name, Stat::new);
+   }
+
+   public static void run(Stat s, Runnable r) {
+      String name = s.name;
       if (s.tripped) return;
       long t0 = System.nanoTime();
       try {
@@ -108,5 +121,22 @@ public final class Guard {
       List<Stat> out = new ArrayList<>(STATS.values());
       out.sort((a, b) -> Double.compare(b.avgNs, a.avgNs));
       return out;
+   }
+
+   /** Dev: appends a ranked cost table to {@code turtmod_perf.txt} in the game dir. */
+   public static void dump(String label, int fps) {
+      StringBuilder sb = new StringBuilder("== ").append(label).append("  fps=").append(fps).append("  ").append(java.time.LocalTime.now()).append('\n');
+      double total = 0;
+      for (Stat st : snapshot()) {
+         total += st.avgNs;
+         sb.append(String.format(java.util.Locale.ROOT, "%-24s avg %8.2f us  peak %9.2f us  calls %d%n", st.name, st.avgNs / 1000.0, st.peakNs / 1000.0, st.calls));
+      }
+      sb.append(String.format(java.util.Locale.ROOT, "TOTAL avg per call-sum %.2f us%n%n", total / 1000.0));
+      try {
+         java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("turtmod_perf.txt");
+         java.nio.file.Files.writeString(f, sb, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+      } catch (Exception e) {
+         TurtLogger.error("perfdump: " + e);
+      }
    }
 }

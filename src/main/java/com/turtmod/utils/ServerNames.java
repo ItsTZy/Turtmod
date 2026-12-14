@@ -29,8 +29,19 @@ public final class ServerNames {
    }
 
    /** mc.hypixel.net:25565 -> Hypixel; numeric IPs stay as they are. */
+   private static final java.util.Map<String, String> NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+
    public static String fromAddress(String address) {
       if (address == null || address.isBlank()) return "Server";
+      String known = NAMES.get(address);
+      if (known != null) return known;
+      if (NAMES.size() > 512) NAMES.clear();
+      String name = compute(address);
+      NAMES.put(address, name);
+      return name;
+   }
+
+   private static String compute(String address) {
       String a = address.trim();
       if (a.startsWith("[")) return a;                       // IPv6 literal
       int colon = a.lastIndexOf(':');

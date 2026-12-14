@@ -106,6 +106,8 @@ public final class ExtraHud {
       }
    }
 
+   private static class_1799 totemIcon;
+
    public static void render(class_332 ctx, class_310 mc, TurtModConfig c) {
       if (c == null || !c.misc.enabled || mc.field_1724 == null || mc.field_1690.field_1842) return;
       var f = mc.field_1772;
@@ -114,9 +116,12 @@ public final class ExtraHud {
          long age = System.currentTimeMillis() - missingSince;
          float flash = com.turtmod.ui.Motion.reduced() || age > 1500 ? 1f : 0.55f + 0.45f * (float) Math.abs(Math.sin(age / 120.0));
          int x = sw / 2 - 8, y = sh / 2 - 44;
-         ctx.method_51427(new class_1799(class_1802.field_8288), x, y);
+         if (totemIcon == null) totemIcon = new class_1799(class_1802.field_8288);   // made once (not in a static init)
+         ctx.method_51427(totemIcon, x, y);
          int red = com.turtmod.ui.menu.Paint.alpha(0xFFE5574D, flash);
-         for (int i = 0; i < 16; i++) ctx.method_25294(x + i, y + i, x + i + 2, y + i + 1, red);   // cross line
+         GuiBatch.begin();
+         for (int i = 0; i < 16; i++) GuiBatch.fill(ctx, x + i, y + i, x + i + 2, y + i + 1, red);   // cross line
+         GuiBatch.end(ctx);
          String s = "No totem in offhand";
          com.turtmod.ui.menu.Paint.textScaled(ctx, f, s, sw / 2f - f.method_1727(s) * 0.35f, y + 18, 0.7f, red);
       }

@@ -30,7 +30,9 @@ public final class PlayerHeartSpriteRenderer {
    }
 
    public static void record(class_10042 state, float health, float maxHealth, float absorption, float height) {
-      DATA.put(state, new float[]{health, maxHealth, absorption, height});
+      float[] d = DATA.get(state);   // render states are reused by the game: refill the old array, no new one per frame
+      if (d == null) DATA.put(state, d = new float[4]);
+      d[0] = health; d[1] = maxHealth; d[2] = absorption; d[3] = height;
    }
 
    public static void clear(class_10042 state) {
@@ -96,17 +98,28 @@ public final class PlayerHeartSpriteRenderer {
       }
    }
 
+   // the layer and the sprites, looked up once (the layer lookup is memoised with a new key object per call,
+   // and every heart used to look both up again)
+   private static Object layerCache;
+   private static class_1059 spritesAtlas;
+   private static final java.util.IdentityHashMap<class_2960, class_1058> SPRITES = new java.util.IdentityHashMap<>();
+
    private static void drawHeart(class_310 client, class_4587 matrices, class_1059 atlas, float x, float y, float z, class_2960 textureId) {
-      class_1058 sprite = atlas.method_4608(textureId);
+      if (atlas != spritesAtlas) {   // resource reload: new atlas, new sprites
+         spritesAtlas = atlas;
+         SPRITES.clear();
+      }
+      class_1058 sprite = SPRITES.get(textureId);
+      if (sprite == null) SPRITES.put(textureId, sprite = atlas.method_4608(textureId));
       float minU = sprite.method_4594();
       float maxU = sprite.method_4577();
       float minV = sprite.method_4593();
       float maxV = sprite.method_4575();
       float heartSize = 9.0F;
-      matrices.method_22903();
       Matrix4f model = matrices.method_23760().method_23761();
       //? if >=1.21.11 {
-      class_4588 vc = sprite.method_24108(client.method_22940().method_23000().method_73477(class_12249.method_75994(GUI_ATLAS)));
+      if (layerCache == null) layerCache = class_12249.method_75994(GUI_ATLAS);
+      class_4588 vc = sprite.method_24108(client.method_22940().method_23000().method_73477((net.minecraft.class_1921) layerCache));
       //?} else {
       /*class_4588 vc = sprite.method_24108(client.method_22940().method_23000().method_73477(net.minecraft.class_1921.method_23578(GUI_ATLAS)));
       *///?}
@@ -114,7 +127,6 @@ public final class PlayerHeartSpriteRenderer {
       drawVertex(model, vc, x - heartSize, y - heartSize, z, maxU, maxV);
       drawVertex(model, vc, x - heartSize, y, z, maxU, minV);
       drawVertex(model, vc, x, y, z, minU, minV);
-      matrices.method_22909();
    }
 
    private static void drawVertex(Matrix4f model, class_4588 vc, float x, float y, float z, float u, float v) {

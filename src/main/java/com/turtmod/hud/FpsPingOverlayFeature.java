@@ -48,21 +48,35 @@ public final class FpsPingOverlayFeature {
       return -1;
    }
 
+   private static String fpsText;
+   private static String pingText, pingTextFmt;
+   private static int pingTextPing = Integer.MIN_VALUE;
+   private static int fpsTextFps = Integer.MIN_VALUE, fpsTextLow = Integer.MIN_VALUE;
+
    private static void drawAt(class_332 context, class_310 client, TurtModConfig config, int x, int y, boolean isFps, int scalePercent) {
       int textColor = CustomThemeRenderer.getTextColor(config);
       String text;
       int color;
       if (isFps) {
          int fps = client.method_47599();
-         text = "Fps " + fps;
-         if (config.hud.fpsShowLows) {   // "1% low": the FPS of your slowest frames (stutters show up here)
-            int low = com.turtmod.utils.FrameTimes.low1();
-            if (low >= 0) text += "  1% " + low;
+         // "1% low": the FPS of your slowest frames (stutters show up here)
+         int low = config.hud.fpsShowLows ? com.turtmod.utils.FrameTimes.low1() : -1;
+         if (fps != fpsTextFps || low != fpsTextLow || fpsText == null) {   // the numbers change about once a second
+            fpsText = low >= 0 ? "Fps " + fps + "  1% " + low : "Fps " + fps;
+            fpsTextFps = fps;
+            fpsTextLow = low;
          }
+         text = fpsText;
          color = config.hud.fpsColorCoded ? fpsColor(fps) : textColor;
       } else {
          int ping = currentPing(client);
-         text = ping >= 0 ? "Ping " + ping + "ms" : "Ping --";
+         String fmt = config.hud.pingHudFormat == null || config.hud.pingHudFormat.isBlank() ? "Ping %dms" : config.hud.pingHudFormat;
+         if (ping != pingTextPing || !fmt.equals(pingTextFmt) || pingText == null) {   // ping changes ~once a second
+            pingText = ping >= 0 ? (fmt.contains("%d") ? fmt.replace("%d", String.valueOf(ping)) : fmt + " " + ping) : fmt.replace("%d", "--");
+            pingTextPing = ping;
+            pingTextFmt = fmt;
+         }
+         text = pingText;
          color = textColor;
          if (config.hud.pingSpikeFlash && ping >= 0) {   // flash red for a moment when ping jumps
             if (lastPing > 0 && ping > lastPing * 1.5 && ping - lastPing > 40) spikeAt = System.currentTimeMillis();

@@ -59,7 +59,7 @@ public abstract class ChatLinesMixin {
       class_2561 shown = message;
       if (config.hud.chatTimestamps) {
          class_5250 withTime = class_2561.method_43473();
-         withTime.method_10852(class_2561.method_43470("[" + LocalTime.now().format(turtmod$formatter(config.hud.chatTimestampFormat)) + "] ").method_27692(class_124.field_1080));
+         withTime.method_10852(class_2561.method_43470("[" + LocalTime.now().format(turtmod$formatter(config.hud.chatTimestampFormat)) + "] ").method_10862(net.minecraft.class_2583.field_24360.method_36139(config.hud.chatTimestampColor & 0xFFFFFF)));
          withTime.method_10852(message);
          shown = withTime;
       }

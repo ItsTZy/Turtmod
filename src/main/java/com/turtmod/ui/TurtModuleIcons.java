@@ -93,6 +93,7 @@ public final class TurtModuleIcons {
       ITEM_IDS.put("Titles", "oak_sign");
       ITEM_IDS.put("XP Orbs", "experience_bottle");
       ITEM_IDS.put("World Colors", "grass_block");
+      ITEM_IDS.put("Old Animations", "clock");   // old times
       ITEM_IDS.put("Enchant Glint", "enchanted_book");
       ITEM_IDS.put("Crosshair", "target");
       ITEM_IDS.put("Shulker Tooltips", "shulker_box");

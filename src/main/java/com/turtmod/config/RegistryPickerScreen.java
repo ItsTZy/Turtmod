@@ -108,32 +108,32 @@ public class RegistryPickerScreen extends class_437 {
       this.scroll = Paint.approach(this.scroll, this.scrollTarget, dt, 18f);
       class_327 f = this.field_22793;
       int sw = this.field_22789, sh = this.field_22790;
-      float pw = Math.min(sw - 8, Math.max(300, Math.min(sw - 24, 440))), ph = Math.min(sh - 8, Math.max(220, Math.min(sh - 24, 340)));
+      float pw = com.turtmod.ui.kit.PanelSize.w(sw), ph = com.turtmod.ui.kit.PanelSize.h(sh);
       float px = (sw - pw) / 2f, py = (sh - ph) / 2f + (1f - this.open) * 6f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
 
       // header: title + search
-      Paint.text(ctx, f, this.titleText, px + 12, py + 11, TurtMenuScreen.TEXT);
-      float sx = px + 22 + f.method_1727(this.titleText), sy = py + 7, sW = pw - (sx - px) - 10, sH = 17;
+      Paint.uiText(ctx, f, this.titleText, px + 12, py + 11, TurtMenuScreen.TEXT);
+      float sx = px + 22 + Paint.uiWidth(f, this.titleText), sy = py + 7, sW = pw - (sx - px) - 10, sH = 17;
       com.turtmod.ui.kit.PixelBox.round(ctx, sx, sy, sW, sH, 5, this.query.isEmpty() ? TurtMenuScreen.SURFACE : Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.18f));
       String shownQ = this.query.isEmpty() ? "Type to search" : this.query + ((this.time % 1f) < 0.5f ? "_" : "");
-      Paint.text(ctx, f, Paint.fit(f, shownQ, sW - 14, 1f), sx + 7, sy + 5, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, shownQ, sW - 14, 1f), sx + 7, sy + 5, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
 
       // tabs: All / Selected (n)
       this.tabY = py + 30;
       String t1 = "All", t2 = "Selected (" + this.selected.size() + ")";
       this.tabAllX = px + 8;
-      this.tabW1 = f.method_1727(t1) + 12;
+      this.tabW1 = Paint.uiWidth(f, t1) + 12;
       this.tabSelX = this.tabAllX + this.tabW1;
-      this.tabW2 = f.method_1727(t2) + 12;
-      Paint.text(ctx, f, t1, this.tabAllX + 6, this.tabY, !this.onlySelected ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+      this.tabW2 = Paint.uiWidth(f, t2) + 12;
+      Paint.uiText(ctx, f, t1, this.tabAllX + 6, this.tabY, !this.onlySelected ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
       if (!this.onlySelected) com.turtmod.ui.kit.PixelBox.round(ctx, this.tabAllX + 6, this.tabY + 12, this.tabW1 - 12, 1.5f, 1, TurtMenuScreen.ACCENT);
-      Paint.text(ctx, f, t2, this.tabSelX + 6, this.tabY, this.onlySelected ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, t2, this.tabSelX + 6, this.tabY, this.onlySelected ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
       if (this.onlySelected) com.turtmod.ui.kit.PixelBox.round(ctx, this.tabSelX + 6, this.tabY + 12, this.tabW2 - 12, 1.5f, 1, TurtMenuScreen.ACCENT);
       if (this.subtitle != null) {
-         String sub = Paint.fit(f, this.subtitle, pw - (this.tabSelX + this.tabW2 - px) - 16, 0.75f);
-         Paint.textScaled(ctx, f, sub, px + pw - 10 - f.method_1727(sub) * 0.75f, this.tabY + 2, 0.75f, TurtMenuScreen.FAINT);
+         String sub = Paint.uiFit(f, this.subtitle, pw - (this.tabSelX + this.tabW2 - px) - 16, 0.75f);
+         Paint.uiTextScaled(ctx, f, sub, px + pw - 10 - Paint.uiWidth(f, sub) * Paint.eff(0.75f), this.tabY + 2, 0.75f, TurtMenuScreen.FAINT);
       }
       Paint.rect(ctx, px, py + 45, pw, 1, TurtMenuScreen.LINE);
 
@@ -146,7 +146,7 @@ public class RegistryPickerScreen extends class_437 {
       String hoveredId = null;
       if (this.filtered.isEmpty()) {
          String m = this.onlySelected ? "Nothing selected yet." : "Nothing matches that search.";
-         Paint.text(ctx, f, m, lx + lw / 2f - f.method_1727(m) / 2f, ly + lh / 2f - 4, TurtMenuScreen.FAINT);
+         Paint.uiText(ctx, f, m, lx + lw / 2f - Paint.uiWidth(f, m) / 2f, ly + lh / 2f - 4, TurtMenuScreen.FAINT);
       }
       int first = Math.max(0, (int) (this.scroll / this.rowH));
       for (int i = first; i < this.filtered.size(); i++) {
@@ -167,17 +167,17 @@ public class RegistryPickerScreen extends class_437 {
          }
          String pretty = prettify(id);
          float tx = lx + 22, ty = y + (this.rowH - 8) / 2f;
-         Paint.text(ctx, f, pretty, tx, ty, on ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, pretty, tx, ty, on ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
          float rightPad = this.preview == PreviewType.NONE ? 6 : 28;
-         Paint.textScaled(ctx, f, Paint.fit(f, id, lw - (tx - lx) - f.method_1727(pretty) - rightPad - 8, 0.75f),
-            tx + f.method_1727(pretty) + 6, ty + 1.5f, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, id, lw - (tx - lx) - Paint.uiWidth(f, pretty) - rightPad - 8, 0.75f),
+            tx + Paint.uiWidth(f, pretty) + 6, ty + 1.5f, 0.75f, TurtMenuScreen.FAINT);
          if (this.preview == PreviewType.PARTICLE) {
             this.drawParticleThumb(ctx, id, Math.round(lx + lw - this.thumb - 6), Math.round(y + (this.rowH - this.thumb) / 2f), this.thumb);
          } else if (this.preview == PreviewType.SOUND) {
             float pvX = lx + lw - 22;
             boolean hp = mx >= pvX && mx < pvX + 16 && my >= y + 2 && my < y + this.rowH - 2;
             com.turtmod.ui.kit.PixelBox.round(ctx, pvX, y + 2, 16, this.rowH - 4, 4, hp ? TurtMenuScreen.ACCENT : TurtMenuScreen.SURFACE);
-            Paint.text(ctx, f, "▶", pvX + 5, ty, hp ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
+            Paint.uiText(ctx, f, "▶", pvX + 5, ty, hp ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.MUTED);
          }
       }
       this.maxScroll = Math.max(0, this.filtered.size() * this.rowH - lh);
@@ -194,24 +194,24 @@ public class RegistryPickerScreen extends class_437 {
             String info = descriptionFor(hoveredId);
             hint = info != null ? prettify(hoveredId) + ": " + info : prettify(hoveredId);
          }
-         Paint.text(ctx, f, Paint.fit(f, hint, lw - 8, 1f), lx + 4, ly + lh + 6, hoveredId != null ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
+         Paint.uiText(ctx, f, Paint.uiFit(f, hint, lw - 8, 1f), lx + 4, ly + lh + 6, hoveredId != null ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
       }
 
       // footer
       this.bY = py + ph - 21;
       Paint.rect(ctx, px, this.bY - 5, pw, 1, TurtMenuScreen.LINE);
-      Paint.text(ctx, f, this.filtered.size() + " shown", px + 12, this.bY + 4, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, this.filtered.size() + " shown", px + 12, this.bY + 4, TurtMenuScreen.MUTED);
       float bx = px + pw - 10;
-      bx -= f.method_1727("Done") + 14;
+      bx -= Paint.uiWidth(f, "Done") + 14;
       this.bDoneX = bx;
       this.button(ctx, f, mx, my, bx, "Done", TurtMenuScreen.ACCENT, TurtMenuScreen.ACCENT_INK);
-      bx -= f.method_1727("Clear all") + 14 + 4;
+      bx -= Paint.uiWidth(f, "Clear all") + 14 + 4;
       this.bClearX = bx;
       this.button(ctx, f, mx, my, bx, "Clear all", TurtMenuScreen.SURFACE, TurtMenuScreen.DANGER);
    }
 
    private void button(class_332 ctx, class_327 f, int mx, int my, float x, String label, int fill, int text) {
-      float w = f.method_1727(label) + 14;
+      float w = Paint.uiWidth(f, label) + 14;
       boolean hov = mx >= x && mx < x + w && my >= this.bY && my < this.bY + 15;
       com.turtmod.ui.kit.TurtButton.legacy(ctx, f, x, this.bY, w, 15, label, fill, mx, my, 1f);
    }
@@ -269,11 +269,11 @@ public class RegistryPickerScreen extends class_437 {
       double mx = click.comp_4798(), my = click.comp_4799();
       class_327 f = this.field_22793;
       if (my >= this.bY && my < this.bY + 15) {
-         if (mx >= this.bDoneX && mx < this.bDoneX + f.method_1727("Done") + 14) {
+         if (mx >= this.bDoneX && mx < this.bDoneX + Paint.uiWidth(f, "Done") + 14) {
             this.method_25419();
             return true;
          }
-         if (mx >= this.bClearX && mx < this.bClearX + f.method_1727("Clear all") + 14) {
+         if (mx >= this.bClearX && mx < this.bClearX + Paint.uiWidth(f, "Clear all") + 14) {
             this.selected.clear();
             this.onSave.run();
             this.rebuild();

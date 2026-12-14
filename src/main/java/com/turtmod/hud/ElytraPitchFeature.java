@@ -20,9 +20,44 @@ public final class ElytraPitchFeature {
    }
 
    private static String text(class_310 mc, TurtModConfig c) {
-      float pitch = mc.field_1724 != null ? mc.field_1724.method_36455() : -12f;
-      float yaw = mc.field_1724 != null ? class_3532.method_15393(mc.field_1724.method_36454()) : 84f;
-      return text(c, pitch, yaw);
+      if (mc.field_1724 == null) return text(c, -12f, 84f);
+      var p = mc.field_1724;
+      float pitch = p.method_36455();
+      float yaw = class_3532.method_15393(p.method_36454());
+      net.minecraft.class_243 v = p.method_18798();
+      double speed = v.method_1033() * 20.0, hSpeed = Math.sqrt(v.field_1352 * v.field_1352 + v.field_1350 * v.field_1350) * 20.0;
+      double vy = v.field_1351 * 20.0;
+      StringBuilder b = new StringBuilder(text(c, pitch, yaw));
+      if (c.visual.elytraShowSpeed) b.append("  ").append(Math.round(speed)).append(" b/s");
+      if (c.visual.elytraShowHeight) b.append("  Y ").append((int) Math.floor(p.method_23318()));
+      if (c.visual.elytraShowStatus) {
+         String st = hSpeed < 4 && vy < 0 ? "STALL" : vy > 2 ? "CLIMB" : vy < -12 ? "DIVE" : "GLIDE";
+         b.append("  ").append(st);
+      }
+      if (c.visual.elytraShowGroundTime && mc.field_1687 != null && vy < -0.5) {
+         int ground = mc.field_1687.method_8624(net.minecraft.class_2902.class_2903.field_13197, (int) Math.floor(p.method_23317()), (int) Math.floor(p.method_23321()));
+         double drop = p.method_23318() - ground;
+         if (drop > 0) b.append("  ground ").append(com.turtmod.utils.Fmt.num(drop / -vy, 1)).append("s");
+      }
+      int dur = durabilityPercent(mc);
+      if (c.visual.elytraShowDurability && dur >= 0) b.append("  ").append(dur).append("%");
+      return b.toString();
+   }
+
+   /** Worn elytra durability left in %, or -1 without a damageable chest item. */
+   private static int durabilityPercent(class_310 mc) {
+      if (mc.field_1724 == null) return -1;
+      net.minecraft.class_1799 chest = mc.field_1724.method_6118(net.minecraft.class_1304.field_6174);
+      int max = chest.method_7936();
+      if (max <= 0) return -1;
+      return Math.round(100f * (max - chest.method_7919()) / max);
+   }
+
+   /** Text colour: red when the elytra is under the warning %. */
+   private static int color(class_310 mc, TurtModConfig c) {
+      int dur = durabilityPercent(mc);
+      if (c.visual.elytraWarnPercent > 0 && dur >= 0 && dur <= c.visual.elytraWarnPercent) return CustomThemeRenderer.applyHudOpacity(c, 0xFFFF5050);
+      return CustomThemeRenderer.getTextColor(c);
    }
 
    private static String text(TurtModConfig c, float pitch, float yaw) {
@@ -83,7 +118,7 @@ public final class ElytraPitchFeature {
       ctx.method_51448().translate(x, y);
       ctx.method_51448().scale(s, s);
       CustomThemeRenderer.renderThemedBox(ctx, 0, 0, w, h, config);
-      CustomThemeRenderer.drawHudLabel(ctx, client.field_1772, t, PAD, PAD - 1, CustomThemeRenderer.getTextColor(config), config);
+      CustomThemeRenderer.drawHudLabel(ctx, client.field_1772, t, PAD, PAD - 1, color(client, config), config);
       ctx.method_51448().popMatrix();
    }
 }

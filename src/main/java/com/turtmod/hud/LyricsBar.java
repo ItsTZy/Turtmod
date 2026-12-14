@@ -198,20 +198,22 @@ public final class LyricsBar {
       LyricsLayout.Line ll = !sample && !intro && !inGap && index >= 0 && index < LAYOUT.lines().size() ? LAYOUT.lines().get(index) : null;
       String plain = sample ? "Lyrics show here" : intro ? n.title() + (n.artist().isEmpty() ? "" : "  ·  " + n.artist()) : null;
       float contentW = ll != null ? ll.width : plain != null ? f.method_1727(plain) : 24;
-      float target = Math.min(w, Math.max(60, contentW + 36));
+      TurtModConfig.LyricsIcon icon = c.hud.lyricsIcon == null ? TurtModConfig.LyricsIcon.BOTH : c.hud.lyricsIcon;
+      float padL = icon == TurtModConfig.LyricsIcon.OFF ? 10 : 20, padR = icon == TurtModConfig.LyricsIcon.BOTH ? 20 : padL == 20 ? 8 : 10;
+      float target = Math.min(w, Math.max(60, contentW + padL + padR + 8));
       if (barW < 0 || com.turtmod.ui.Motion.reduced()) barW = target;   // smooth, no wobble
       else barW += (target - barW) * Math.min(1f, dt * 15f);
       float bw = barW, bx = (w - bw) / 2f;
       if (panel(c)) {
          int bg = CustomThemeRenderer.getBackground(c);
          float bga = ((bg >>> 24) & 255) / 255f;
-         com.turtmod.ui.menu.Paint.shadow(ctx, bx, 0, bw, h, h / 2f, 4, withAlpha(0xFF000000, a * 0.6f * bga));
+         com.turtmod.ui.menu.Paint.hudShadow(ctx, bx, 0, bw, h, h / 2f, 4, withAlpha(0xFF000000, a * 0.6f * bga));
          com.turtmod.ui.menu.Paint.round(ctx, bx, 0, bw, h, h / 2f, withAlpha(mix(bg | 0xFF000000, 0xFFFFFFFF, 0.12f), a * bga));
          com.turtmod.ui.menu.Paint.round(ctx, bx + 1, 1, bw - 2, h - 2, (h - 2) / 2f, withAlpha(bg | 0xFF000000, a * bga));
       }
-      com.turtmod.ui.menu.Paint.round(ctx, bx + 5, h / 2f - 5, 10, 10, 5, withAlpha(hi, a * 0.9f));   // round accent note
-      drawPlain(ctx, text("♪"), bx + 7f, h / 2f - 4, 0.85f, withAlpha(0xFF101216, a), f);
-      float tx0 = bx + 20, maxW = bw - 28;
+      if (icon != TurtModConfig.LyricsIcon.OFF) noteBadge(ctx, f, bx + 5, h, a, hi);                   // round accent note
+      if (icon == TurtModConfig.LyricsIcon.BOTH) noteBadge(ctx, f, bx + bw - 15, h, a, hi);         // matching one on the right
+      float tx0 = bx + padL, maxW = bw - padL - padR;
       if (plain != null) {
          String t = fit(f, plain, (int) maxW);
          drawPlain(ctx, text(t), tx0 + (maxW - f.method_1727(t)) / 2f, h / 2f - 4, 1f, withAlpha(text, a), f);
@@ -286,7 +288,7 @@ public final class LyricsBar {
    private static void side(class_332 ctx, class_327 f, TurtModConfig c, int w, int h, float a, boolean sample, boolean intro, MediaHelper.Now n) {
       int text = textCol(c), hi = highlight(c);
       if (panel(c)) {
-         com.turtmod.ui.menu.Paint.shadow(ctx, 0, 0, w, h, 3, 4, withAlpha(0xFF000000, a * 0.5f));
+         com.turtmod.ui.menu.Paint.hudShadow(ctx, 0, 0, w, h, 3, 4, withAlpha(0xFF000000, a * 0.5f));
          com.turtmod.ui.menu.Paint.round(ctx, 0, 0, w, h, 3, withAlpha(CustomThemeRenderer.getBackground(c), a));
       }
       com.turtmod.ui.menu.Paint.round(ctx, 0, 3, 2, h - 6, 1, withAlpha(hi, a * 0.9f));
@@ -321,6 +323,11 @@ public final class LyricsBar {
          float ns = Math.min(0.72f, maxW / Math.max(1, nl.width));
          drawPlain(ctx, nl.text, tx, h - 10, ns, withAlpha(text, a * 0.4f), f);
       }
+   }
+
+   private static void noteBadge(class_332 ctx, class_327 f, float x, int h, float a, int hi) {
+      com.turtmod.ui.menu.Paint.round(ctx, x, h / 2f - 5, 10, 10, 5, withAlpha(hi, a * 0.9f));
+      drawPlain(ctx, text("♪"), x + 2f, h / 2f - 4, 0.85f, withAlpha(0xFF101216, a), f);
    }
 
    /** "title · artist" chip that fades in above the first line when a song starts. */

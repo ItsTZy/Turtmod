@@ -121,7 +121,7 @@ public final class CooldownsHud {
          String secs = "";
          if (!sample && STARTED[i] > 0 && ESTIMATE_TOTAL[i] > pr + 0.01f) {
             float rate = (ESTIMATE_TOTAL[i] - pr) / Math.max(1, now - STARTED[i]);
-            secs = String.format(java.util.Locale.ROOT, "%.1f", pr / rate / 1000f);
+            secs = com.turtmod.utils.Fmt.tenths(pr / rate / 1000f);   // cached, same text as "%.1f"
          } else if (sample) {
             secs = i == 0 ? "0.6" : "0.1";
          }

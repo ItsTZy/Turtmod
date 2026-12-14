@@ -25,7 +25,8 @@ public final class CapeTextureCache {
       public volatile int texH = 32;
       volatile boolean loading;
       volatile boolean done;
-      volatile long failedAt;   // a failed download is retried after a few seconds instead of staying blank
+      volatile long failedAt;
+      volatile int fails;   // back off: 5 s, 10 s, 20 s ... up to 10 min between retries   // a failed download is retried after a few seconds instead of staying blank
    }
 
    private static final Map<String, Entry> CACHE = new ConcurrentHashMap<>();
@@ -36,7 +37,7 @@ public final class CapeTextureCache {
    /** The texture entry for a cape URL; kicks off a download on first request. Never null. */
    public static Entry get(String url) {
       Entry e = CACHE.computeIfAbsent(url, u -> new Entry());
-      if (e.done && e.id == null && !e.loading && System.currentTimeMillis() - e.failedAt > 5000) e.done = false;   // retry
+      if (e.done && e.id == null && !e.loading && System.currentTimeMillis() - e.failedAt > Math.min(600_000L, 5000L << Math.min(7, e.fails))) e.done = false;   // retry
       if (!e.done && !e.loading && url != null && !url.isEmpty()) {
          e.loading = true;
          com.turtmod.utils.TurtAsync.NET.execute(() -> download(url, e));
@@ -59,22 +60,36 @@ public final class CapeTextureCache {
       class_310 client = class_310.method_1551();
       if (client == null || data == null) {
          e.failedAt = System.currentTimeMillis();
+         e.fails++;
          e.done = true;
          e.loading = false;
          return;
       }
-      client.execute(() -> {
-         try (java.io.ByteArrayInputStream in = new java.io.ByteArrayInputStream(data)) {
-            class_1011 img = class_1011.method_4309(in);
-            if (img != null) {
-               e.texW = img.method_4307();
-               e.texH = img.method_4323();
-               class_2960 id = class_2960.method_60655("turtmod", "cape/" + Math.abs(url.hashCode()));
-               client.method_1531().method_4616(id, new class_1043(() -> "turtmod:cape", img));
-               e.id = id;
-            }
+      class_1011 decoded = null;
+      try (java.io.ByteArrayInputStream in = new java.io.ByteArrayInputStream(data)) {   // decode here, off the render thread
+         decoded = class_1011.method_4309(in);
+      } catch (Exception ignored) {
+      }
+      if (decoded == null) {
+         e.failedAt = System.currentTimeMillis();
+         e.fails++;
+         e.done = true;
+         e.loading = false;
+         return;
+      }
+      final class_1011 img = decoded;
+      com.turtmod.utils.UploadQueue.add(() -> {   // GPU upload: one per tick, never mid-fight
+         try {
+            e.texW = img.method_4307();
+            e.texH = img.method_4323();
+            class_2960 id = class_2960.method_60655("turtmod", "cape/" + Math.abs(url.hashCode()));
+            client.method_1531().method_4616(id, new class_1043(() -> "turtmod:cape", img));
+            e.id = id;
+            e.fails = 0;
          } catch (Exception ignored) {
+            img.close();
             e.failedAt = System.currentTimeMillis();
+            e.fails++;
          } finally {
             e.done = true;
             e.loading = false;

@@ -5,8 +5,8 @@ import net.minecraft.class_327;
 import net.minecraft.class_332;
 
 /**
- * The on/off switch (30 x 14): a pixel track with a pressable knob, no letters. Off = dark track, grey knob on the
- * left; on = accent track, light knob on the right. The knob has a little grip and slides in {@link Tokens#HOVER_MS}.
+ * The on/off switch (30 x 14), Turtle Flat: square track with a 1 px border and a flat square knob. Off = dark well,
+ * grey knob on the left; on = accent track, ink knob on the right. The knob slides in {@link Tokens#HOVER_MS}.
  */
 public final class IOToggle {
    private IOToggle() {
@@ -26,12 +26,12 @@ public final class IOToggle {
          border = Paint.mix(border, t.card, 0.5f);
       }
       PixelBox.box(ctx, x, y, w, h, track, border);
-      // knob: 12 px face with a 2 px bevel, rides inside the track
-      int knobW = 12;
-      int kx = Math.round(x + 1 + k * (w - 2 - knobW));
-      int face = Paint.mix(t.light > 0.5f ? t.card : 0xFF9AA8A8, 0xFFF4F7F2, k);
+      // knob: flat square that rides inside the track (position says on/off, not only colour)
+      int knobW = h - 4;
+      int kx = Math.round(x + 2 + k * (w - 4 - knobW));
+      int face = Paint.mix(t.muted, t.accentInk == 0xFFFFFFFF ? 0xFFFFFFFF : Paint.mix(t.accent, 0xFF000000, 0.75f), k);
       if (off) face = Paint.mix(face, t.card, 0.5f);
-      PixelBox.pressable(ctx, kx, y + 1, knobW, h - 2, face, 0, st == Kit.State.PRESSED ? st : Kit.State.NORMAL);
+      PixelBox.box(ctx, kx, y + 2 + (st == Kit.State.PRESSED ? 1 : 0), knobW, h - 4 - (st == Kit.State.PRESSED ? 1 : 0), face, 0);
       return new Kit.Hit(id, x, y, w, h);
    }
 

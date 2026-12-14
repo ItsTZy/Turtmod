@@ -41,7 +41,9 @@ public abstract class EntityRendererMixin {
             int maxDist = config.combat.healthIndicatorMaxDistance;
             boolean far = maxDist > 0 && client.field_1724.method_5739(player) > maxDist;
             boolean full = config.combat.healthIndicatorOnlyDamaged && player.method_6032() >= player.method_6063() && player.method_6067() <= 0f;
-            if (far || full) {
+            boolean notAimed = config.combat.healthIndicatorLookAtOnly
+               && client.field_1692 != player;
+            if (far || full || notAimed) {
                PlayerHeartSpriteRenderer.clear(state);
                return;
             }

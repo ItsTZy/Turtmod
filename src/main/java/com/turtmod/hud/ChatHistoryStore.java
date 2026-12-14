@@ -102,23 +102,28 @@ public final class ChatHistoryStore {
          class_338 chat = mc.field_1705.method_1743();
          List<class_303> msgs = ((ChatHudAccessor) chat).turtmod$messages();
          if (msgs.isEmpty() && Files.exists(f)) return;   // chat already cleared (late disconnect event): keep the saved history
-         JsonObject o = new JsonObject();
-         JsonArray lines = new JsonArray();
+         // only copy references here (fast); turning 500 lines into JSON happens on the save thread, so leaving
+         // a server isn't held up by it
+         java.util.List<class_2561> texts = new java.util.ArrayList<>();
+         for (int i = Math.min(MAX_LINES, msgs.size()) - 1; i >= 0; i--) texts.add(msgs.get(i).comp_893());   // oldest first
+         java.util.List<String> sentCopy = new java.util.ArrayList<>(chat.method_1809());
          var ops = ops(mc);
-         for (int i = Math.min(MAX_LINES, msgs.size()) - 1; i >= 0; i--) {   // newest first -> oldest first
-            class_2561 c = msgs.get(i).comp_893();
-            var enc = net.minecraft.class_8824.field_46597.encodeStart(ops, c).result();
-            if (enc.isPresent()) lines.add(enc.get());
-            else lines.add(c.getString());
-         }
-         JsonArray sent = new JsonArray();
-         for (String s : chat.method_1809()) sent.add(s);
-         o.add("lines", lines);
-         o.add("sent", sent);
-         o.addProperty("savedAt", java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)));
-         String json = o.toString();
+         String savedAt = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH));
          Thread t = new Thread(() -> {
             try {
+               JsonObject o = new JsonObject();
+               JsonArray lines = new JsonArray();
+               for (class_2561 c : texts) {
+                  var enc = net.minecraft.class_8824.field_46597.encodeStart(ops, c).result();
+                  if (enc.isPresent()) lines.add(enc.get());
+                  else lines.add(c.getString());
+               }
+               JsonArray sent = new JsonArray();
+               for (String x : sentCopy) sent.add(x);
+               o.add("lines", lines);
+               o.add("sent", sent);
+               o.addProperty("savedAt", savedAt);
+               String json = o.toString();
                synchronized (ChatHistoryStore.class) {   // two saves (disconnect + close) must not share a temp file
                   Files.createDirectories(f.getParent());
                   Path tmp = f.resolveSibling(f.getFileName() + "." + System.nanoTime() + ".tmp");
@@ -129,6 +134,7 @@ public final class ChatHistoryStore {
                TurtLogger.error("Could not save chat history: " + e);
             }
          }, "TurtMod chat history");
+         t.setContextClassLoader(ChatHistoryStore.class.getClassLoader());   // game classes on a new thread
          t.setDaemon(false);   // finish the write even while the game is closing
          t.start();
       } catch (Exception e) {

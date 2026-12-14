@@ -192,6 +192,8 @@ public final class MenuModules {
          c -> c.visual.crosshairEnabled, (c, v) -> c.visual.crosshairEnabled = v);
       add("Enchant Glint", "Visual", "Your own colour for the enchantment shine, or the old bolder glint from before 1.19.4.", ModuleKind.ENCHANT_GLINT,
          c -> c.visual.glintColorOn, (c, v) -> c.visual.glintColorOn = v);
+      add("Old Animations", "Visual", "The 1.7 / 1.8 look: block-hitting, old sword block, item positions, sneak and equip animations.", ModuleKind.OLD_ANIMATIONS,
+         c -> c.visual.oldAnimEnabled, (c, v) -> c.visual.oldAnimEnabled = v);
       add("World Colors", "Visual", "Recolor the sky, fog, clouds, water, grass and leaves, plus your own time and weather.", ModuleKind.WORLD_COLORS,
          c -> c.visual.worldColorsEnabled, (c, v) -> c.visual.worldColorsEnabled = v);
       add("XP Orbs", "Visual", "Recolor, resize or hide experience orbs.", ModuleKind.XP_ORBS,
@@ -243,7 +245,8 @@ public final class MenuModules {
       add("FPS & Window", "Utility", "Lower FPS in the background or in menus, borderless fullscreen.", ModuleKind.GAME_WINDOW, null, null);
       add("Highlighter", "Visual", "Colours the slot behind PvP items: totems, pearls, crystals, crossbows by enchant and more.", ModuleKind.HIGHLIGHTER,
          c -> c.visual.highlighter, (c, v) -> c.visual.highlighter = v);
-      add("Colour Filter", "Visual", "Vivid, muted, grayscale, warm, cool and more for the world. Your HUD stays normal.", ModuleKind.COLOR_FILTER, null, null);
+      add("Colour Filter", "Visual", "Vivid, muted, grayscale, warm, cool and more for the world. Your HUD stays normal.", ModuleKind.COLOR_FILTER,
+         c -> c.visual.colorFilterOn, (c, v) -> c.visual.colorFilterOn = v);
       add("Mounts", "Visual", "See through your horse in first person and show its speed, jump and health.", ModuleKind.MOUNTS, null, null);
       add("Kit Loader", "Utility", "Save inventories as kits and load them later.", ModuleKind.KIT_LOADER, null, null);
       add("Theme", "Utility", "Colors and opacity of every TurtMod HUD.", ModuleKind.THEME_SETTINGS, null, null);

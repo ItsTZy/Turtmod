@@ -31,4 +31,10 @@ public abstract class MenuBackgroundMixin {
          ci.cancel();
       }
    }
+
+   /** After the background (blur + darkening), before the widgets: Add Server / Direct Connect / Edit World get a TurtMod panel. */
+   @Inject(method = "method_25420", at = @At("TAIL"), require = 0)
+   private void turtmod$vanillaFrame(class_332 ctx, int mx, int my, float delta, CallbackInfo ci) {
+      com.turtmod.ui.VanillaFrame.draw(ctx, (class_437) (Object) this);
+   }
 }

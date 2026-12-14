@@ -20,6 +20,10 @@ import net.minecraft.class_642;
 public final class UtilityTweaks {
    private static class_642 lastServer;
    private static long autoAt = -1;
+   /** Auto reconnect tries in a row (reset once a join sticks) and the "command after reconnect" timer. */
+   private static int autoTries = 0;
+   private static boolean reconnecting = false;
+   private static long commandAt = -1;
 
    private UtilityTweaks() {
    }
@@ -30,7 +34,36 @@ public final class UtilityTweaks {
    }
 
    /** Remember the server you joined (for Reconnect / Last server). Call on join. */
+   private static boolean wasFocused = true;
+
+   /** The config when TurtMod is on, else null (for mixins: they can't call helpers inside the mixin package). */
+   public static com.turtmod.config.TurtModConfig activeConfig() {
+      com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      return c != null && c.misc.enabled ? c : null;
+   }
+
+   /** Volume multiplier while tabbed out ("Volume When Tabbed Out %"). */
+   public static float unfocusedFactor() {
+      com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      if (c == null || !c.misc.enabled || c.misc.unfocusedVolumePercent >= 100 || wasFocused) return 1f;
+      return Math.max(0, c.misc.unfocusedVolumePercent) / 100f;
+   }
+
+   /** Called every tick: on a focus change, re-apply volumes to playing sounds. */
+   private static void focusTick(class_310 mc) {
+      boolean f = mc.method_1569();
+      if (f != wasFocused) {
+         wasFocused = f;
+         com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+         if (c != null && c.misc.unfocusedVolumePercent < 100) mc.method_1483().method_76569(net.minecraft.class_3419.field_15250);
+      }
+   }
+
    public static void onJoin(class_310 mc) {
+      com.turtmod.config.TurtModConfig jc = com.turtmod.TurtModClient.getConfig();
+      if (jc != null && jc.misc.enabled && jc.hud.chatRejoinDivider && mc.field_1705 != null) {
+         mc.field_1705.method_1743().method_1812(net.minecraft.class_2561.method_43470("────── joined " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) + " ──────").method_27692(net.minecraft.class_124.field_1063));
+      }
       try {   // Home's Recent list: singleplayer worlds by folder name
          if (mc.method_1542() && mc.method_1576() != null) {
             net.minecraft.server.MinecraftServer srv = mc.method_1576();
@@ -48,6 +81,11 @@ public final class UtilityTweaks {
       if (mc.method_1542()) com.turtmod.utils.ServerPacks.beforeConnect(null);   // singleplayer: drop a server's kept packs   // round 12: saving / disconnected screens know where you were
       class_642 info = mc.method_1558();
       if (info != null && info.field_3761 != null && !info.field_3761.isBlank()) {
+         TurtModConfig rc = cfg();
+         if (reconnecting && rc != null && rc.misc.reconnectCommand != null && !rc.misc.reconnectCommand.isBlank()) {
+            commandAt = System.currentTimeMillis() + 1500;   // give the server a moment (login plugins, lobbies)
+         }
+         reconnecting = false;
          if (!mc.method_1542()) WorldThumbs.onJoin();   // server pictures use the same capture timing
          lastServer = info;
          TurtModConfig c = cfg();
@@ -80,10 +118,16 @@ public final class UtilityTweaks {
          String addr = lastServer.field_3761;
          class_4185 btn = class_4185.method_46430(class_2561.method_43470("Reconnect"), b -> {
             autoAt = -1;
+            reconnecting = true;
             connect(mc, new net.minecraft.class_500(new net.minecraft.class_442()), addr, lastServer.field_3752);
          }).method_46434(w / 2 - 100, h - 30, 200, 20).method_46431();
-         Screens.getButtons(screen).add(btn);
+         Screens.getButtons(screen).add(com.turtmod.ui.ForeignButtons.ours(btn));
          int secs = Math.max(0, c.misc.autoReconnectSeconds);
+         // "Wait Longer Each Try": 1x, 3x, 10x, 20x the delay (e.g. 3 s, 9 s, 30 s, 60 s), capped at 5 minutes
+         if (secs > 0 && c.misc.autoReconnectBackoff) {
+            int[] mult = {1, 3, 10, 20};
+            secs = Math.min(300, secs * mult[Math.min(autoTries, mult.length - 1)]);
+         }
          autoAt = secs > 0 ? System.currentTimeMillis() + secs * 1000L : -1;
          if (secs > 0) {
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, d) -> {
@@ -92,6 +136,8 @@ public final class UtilityTweaks {
                btn.method_25355(class_2561.method_43470("Reconnect (" + Math.max(0, (left + 999) / 1000) + ")"));
                if (left <= 0) {
                   autoAt = -1;
+                  autoTries++;
+                  reconnecting = true;
                   connect(mc, new net.minecraft.class_500(new net.minecraft.class_442()), addr, lastServer.field_3752);
                }
             });
@@ -114,13 +160,28 @@ public final class UtilityTweaks {
             String nm = r.name == null || r.name.isBlank() ? r.address : r.name;
             String ago = ago(r.time);
             String label = com.turtmod.ui.menu.Paint.fit(mc.field_1772, "\u25b6 " + nm, bw - 14 - (ago.isEmpty() ? 0 : mc.field_1772.method_1727(ago) + 6), 1f) + (ago.isEmpty() ? "" : "  \u00a77" + ago);
-            Screens.getButtons(screen).add(class_4185.method_46430(class_2561.method_43470(label), b -> connect(mc, screen, r.address, nm))
+            Screens.getButtons(screen).add(com.turtmod.ui.ForeignButtons.ours(class_4185.method_46430(class_2561.method_43470(label), b -> connect(mc, screen, r.address, nm))
                .method_46436(net.minecraft.class_7919.method_47407(class_2561.method_43470(r.address)))
-               .method_46434(bx, by + i * (bh + 2), bw, bh).method_46431());
+               .method_46434(bx, by + i * (bh + 2), bw, bh).method_46431()));
          }
          ScreenEvents.afterRender(screen).register((s, ctx, mx, my, d) ->
             ctx.method_51433(mc.field_1772, "Last servers", bx + 2, top + 3, 0xFFB8C0CC, true));
       }
+   }
+
+   /** Every client tick: sends "Command After Reconnect"; a join that lasts 30 s resets the try counter. */
+   public static void tick(class_310 mc) {
+      focusTick(mc);
+      if (commandAt > 0 && System.currentTimeMillis() >= commandAt) {
+         commandAt = -1;
+         TurtModConfig c = cfg();
+         if (c != null && mc.field_1724 != null && mc.method_1562() != null && c.misc.reconnectCommand != null) {
+            String cmd = c.misc.reconnectCommand.trim();
+            if (cmd.startsWith("/")) mc.method_1562().method_45730(cmd.substring(1));
+            else if (!cmd.isEmpty()) mc.method_1562().method_45729(cmd);
+         }
+      }
+      if (autoTries > 0 && mc.field_1724 != null && mc.field_1724.field_6012 > 600) autoTries = 0;
    }
 
    /** "5m", "3h", "2d" since a join time (empty when unknown). */

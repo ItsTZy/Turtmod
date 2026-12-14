@@ -59,6 +59,12 @@ public final class ToggleSprintFeature {
          lines.add(style == TurtModConfig.SprintDisplayStyle.ICON ? ICON_SNEAK : "Sneaking");
          colors.add(normal);
       }
+      // Your own words per state (empty = default text); icon style keeps its icons
+      if (style != TurtModConfig.SprintDisplayStyle.ICON && !lines.isEmpty()) {
+         String own = isSwimming ? config.hud.sprintTextSwim : isSprinting ? config.hud.sprintTextSprinting : config.hud.sprintTextIdle;
+         if (own != null && !own.isBlank()) lines.set(0, own);
+         if (isSneaking && config.hud.sprintTextSneak != null && !config.hud.sprintTextSneak.isBlank()) lines.set(lines.size() - 1, config.hud.sprintTextSneak);
+      }
       // Icon mode collapses everything onto one line.
       if (style == TurtModConfig.SprintDisplayStyle.ICON && lines.size() > 1) {
          String merged = String.join(" ", lines);

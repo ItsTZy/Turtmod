@@ -67,6 +67,11 @@ public final class TntTimerRenderer {
             if (e instanceof class_1541 t) TNT.add(t);
          }
          if (LABELS.size() > 2000) LABELS.clear();
+         int cap = cfg.visual.tntTimerMaxShown;
+         if (cap > 0 && TNT.size() > cap) {   // "Max TNT Shown": keep the closest ones
+            TNT.sort(java.util.Comparator.comparingDouble(t -> t.method_5858(mc.field_1724)));
+            TNT.subList(cap, TNT.size()).clear();
+         }
       }
       for (class_1541 tnt : TNT) {
          if (tnt.method_31481() || tnt.method_5858(mc.field_1724) > maxD * maxD) {

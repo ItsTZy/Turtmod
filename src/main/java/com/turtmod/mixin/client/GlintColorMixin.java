@@ -48,12 +48,14 @@ public abstract class GlintColorMixin {
       if (!c.visual.glintCustomColor) return;
       class_10539 contents = cir.getReturnValue();
       if (contents == null || contents.comp_3447() == null) return;
-      turtmod$recolor(contents.comp_3447(), c.visual.glintColor);
+      turtmod$recolor(contents.comp_3447(), c.visual.glintColor, c);
    }
 
    /** Repaint by brightness: the pattern is kept, its brightest pixel becomes the colour (vanilla glint is additive). */
-   private static void turtmod$recolor(class_1011 img, int color) {
+   private static void turtmod$recolor(class_1011 img, int color, com.turtmod.config.TurtModConfig c) {
       int cr = (color >> 16) & 0xFF, cg = (color >> 8) & 0xFF, cb = color & 0xFF;
+      com.turtmod.config.TurtModConfig.GlintPattern pat = c.visual.glintPattern;
+      int w = Math.max(1, img.method_4307()), hh = Math.max(1, img.method_4323());
       // the vanilla glint is a dark texture added on top: normalise to its brightest pixel so the colour shows
       float max = 0.01f;
       for (int y = 0; y < img.method_4323(); y++) {
@@ -68,9 +70,24 @@ public abstract class GlintColorMixin {
             int a = px >>> 24;
             float l = (0.299f * ((px >> 16) & 0xFF) + 0.587f * ((px >> 8) & 0xFF) + 0.114f * (px & 0xFF)) / 255f;
             float k = l / max;   // additive: brightness pattern kept, peak = your colour
+            if (pat != null && pat != com.turtmod.config.TurtModConfig.GlintPattern.SOLID) {
+               // diagonal bands across the texture: they slide along with vanilla's moving glint
+               float t = ((x / (float) w) + (y / (float) hh)) * 0.5f;
+               int col = pat == com.turtmod.config.TurtModConfig.GlintPattern.RAINBOW
+                  ? java.awt.Color.HSBtoRGB(t, 0.85f, 1f)
+                  : turtmod$mix(color, c.visual.glintColor2, (float) (0.5 - 0.5 * Math.cos(t * Math.PI * 2)));
+               cr = (col >> 16) & 0xFF; cg = (col >> 8) & 0xFF; cb = col & 0xFF;
+            }
             int r = Math.min(255, Math.round(cr * k)), g = Math.min(255, Math.round(cg * k)), b = Math.min(255, Math.round(cb * k));
             img.method_61941(x, y, (a << 24) | (r << 16) | (g << 8) | b);
          }
       }
+   }
+
+   private static int turtmod$mix(int a, int b, float t) {
+      int r = Math.round(((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
+      int g = Math.round(((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
+      int bl = Math.round((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
+      return (r << 16) | (g << 8) | bl;
    }
 }

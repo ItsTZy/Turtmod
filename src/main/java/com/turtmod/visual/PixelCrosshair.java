@@ -167,16 +167,19 @@ public final class PixelCrosshair {
             ".#.#.#.",
             "..###..",
             "...#..."});
-         case ELYTRA -> art(new String[]{
-            "..####.####..",
-            ".#...#.#...#.",
-            "#....#.#....#",
-            "#....#.#....#",
-            "#....#.#....#",
-            ".#...#.#...#.",
-            "..#..#.#..#..",
-            "...#.#.#.#...",
-            "....##.##...."});
+         case ELYTRA -> {   // the user's own drawing (share code), the old art only if the code can't be read
+            boolean[] g = fromCode("TC1:AAAAAAAAAAAAAAAAAAAAAPAeAFEEEAoBQiFAKAQIhQCiCEAUAVAUAAYDAAAAAAAAAAAAAAAAAAA");
+            yield g != null ? g : art(new String[]{
+               "..####.####..",
+               ".#...#.#...#.",
+               "#....#.#....#",
+               "#....#.#....#",
+               "#....#.#....#",
+               ".#...#.#...#.",
+               "..#..#.#..#..",
+               "...#.#.#.#...",
+               "....##.##...."});
+         }
          case ROCKET -> art(new String[]{
             "...#.........",
             "..##########.",
@@ -644,27 +647,98 @@ public final class PixelCrosshair {
             }
             if (shared) OUTLINES.put(g, o);
          }
-         runs(ctx, o, outlineColor, outlineGradient);
+         if (outlineGradient == null) rects(ctx, o, outlineColor, shared);
+         else runs(ctx, o, outlineColor, outlineGradient);
       }
-      for (int y = 0; y < N; y++) {
-         int x = 0;
-         while (x < N) {
-            if (!g[y * N + x]) {
-               x++;
-               continue;
-            }
-            int s = x;
-            while (x < N && g[y * N + x]) x++;
-            if (blend) ctx.method_48196(class_10799.field_61068, s, y, x, y + 1, 0xFFFFFFFF);
-            else if (rg != null) ctx.method_25294(s, y, x, y + 1, (color & 0xFF000000) | (rg.colorAt(y / (float) (N - 1)) & 0xFFFFFF));
-            else ctx.method_25294(s, y, x, y + 1, color);
+      if (rg == null) {   // one colour: same pixels drawn as fewer, taller rectangles
+         boolean shared = false;
+         for (boolean[] cg : CACHE) if (cg == g) shared = true;
+         if (blend) {
+            int[] r = rectsOf(g, shared);
+            for (int i = 0; i < r.length; i += 4) ctx.method_48196(class_10799.field_61068, r[i], r[i + 1], r[i + 2], r[i + 3], 0xFFFFFFFF);
+         } else {
+            rects(ctx, g, color, shared);
          }
+         return;
+      }
+      if (!blend) com.turtmod.hud.GuiBatch.begin();   // gradient rows in one piece (blend rows use their own pipeline)
+      try {
+         for (int y = 0; y < N; y++) {
+            int x = 0;
+            while (x < N) {
+               if (!g[y * N + x]) {
+                  x++;
+                  continue;
+               }
+               int s = x;
+               while (x < N && g[y * N + x]) x++;
+               if (blend) ctx.method_48196(class_10799.field_61068, s, y, x, y + 1, 0xFFFFFFFF);
+               else if (rg != null) com.turtmod.hud.GuiBatch.fill(ctx, s, y, x, y + 1, (color & 0xFF000000) | (rg.colorAt(y / (float) (N - 1)) & 0xFFFFFF));
+               else com.turtmod.hud.GuiBatch.fill(ctx, s, y, x, y + 1, color);
+            }
+         }
+      } finally {
+         if (!blend) com.turtmod.hud.GuiBatch.end(ctx);
       }
    }
 
    private static final java.util.Map<boolean[], boolean[]> OUTLINES = new java.util.WeakHashMap<>();
+   private static final java.util.Map<boolean[], int[]> RECTS = new java.util.WeakHashMap<>();
+
+   private static void rects(class_332 ctx, boolean[] m, int color, boolean shared) {
+      int[] r = rectsOf(m, shared);
+      com.turtmod.hud.GuiBatch.begin();
+      try {
+         for (int i = 0; i < r.length; i += 4) com.turtmod.hud.GuiBatch.fill(ctx, r[i], r[i + 1], r[i + 2], r[i + 3], color);
+      } finally {
+         com.turtmod.hud.GuiBatch.end(ctx);
+      }
+   }
+
+   /** The mask as rectangles {x0, y0, x1, y1, ...}: each row run grows down over identical runs below it. */
+   private static int[] rectsOf(boolean[] m, boolean shared) {
+      int[] cached = shared ? RECTS.get(m) : null;
+      if (cached != null) return cached;
+      boolean[] used = new boolean[m.length];
+      int[] out = new int[16];
+      int n = 0;
+      for (int y = 0; y < N; y++) {
+         int x = 0;
+         while (x < N) {
+            if (!m[y * N + x] || used[y * N + x]) {
+               x++;
+               continue;
+            }
+            int s = x;
+            while (x < N && m[y * N + x] && !used[y * N + x]) x++;
+            int y1 = y + 1;
+            grow:
+            while (y1 < N) {   // the row below must have exactly this run (same start and end)
+               if (s > 0 && m[y1 * N + s - 1] && !used[y1 * N + s - 1]) break;
+               if (x < N && m[y1 * N + x] && !used[y1 * N + x]) break;
+               for (int i = s; i < x; i++) if (!m[y1 * N + i] || used[y1 * N + i]) break grow;
+               y1++;
+            }
+            for (int yy = y; yy < y1; yy++) for (int i = s; i < x; i++) used[yy * N + i] = true;
+            if (n + 4 > out.length) out = java.util.Arrays.copyOf(out, out.length * 2);
+            out[n++] = s; out[n++] = y; out[n++] = x; out[n++] = y1;
+         }
+      }
+      int[] r = java.util.Arrays.copyOf(out, n);
+      if (shared) RECTS.put(m, r);
+      return r;
+   }
 
    private static void runs(class_332 ctx, boolean[] m, int color, TurtModConfig.GradientDef g) {
+      com.turtmod.hud.GuiBatch.begin();   // every row run in one piece
+      try {
+         runsInner(ctx, m, color, g);
+      } finally {
+         com.turtmod.hud.GuiBatch.end(ctx);
+      }
+   }
+
+   private static void runsInner(class_332 ctx, boolean[] m, int color, TurtModConfig.GradientDef g) {
       for (int y = 0; y < N; y++) {
          int rowColor = g == null ? color : (color & 0xFF000000) | (g.colorAt(y / (float) (N - 1)) & 0xFFFFFF);
          int x = 0;
@@ -675,7 +749,7 @@ public final class PixelCrosshair {
             }
             int s = x;
             while (x < N && m[y * N + x]) x++;
-            ctx.method_25294(s, y, x, y + 1, rowColor);
+            com.turtmod.hud.GuiBatch.fill(ctx, s, y, x, y + 1, rowColor);
          }
       }
    }

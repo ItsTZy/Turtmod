@@ -23,7 +23,7 @@ import net.minecraft.class_5481;
  * Done calls its own close, so vanilla applies the change (one reload, only if something changed) and its order and
  * compatibility rules keep working. "Vanilla screen" opens the normal one.
  */
-public class TurtPackScreen extends class_437 {
+public class TurtPackScreen extends com.turtmod.ui.kit.ScaledScreen {
    /** Set while opening the vanilla screen on purpose, so the swap mixin lets it through. */
    public static boolean bypass;
 
@@ -69,6 +69,31 @@ public class TurtPackScreen extends class_437 {
       return hay.contains(q);
    }
 
+   // What the screen draws, rebuilt only when the filter changes, after any click, or every 500 ms (packs found on
+   // disk). Rebuilding every frame (filter + sort + string building over every pack) is what made big folders lag.
+   private final List<class_5369.class_5371>[] shownCache = new List[2];
+   private String shownKey;
+   private long shownAt;
+   private long incompatCache;
+
+   private void markDirty() {
+      this.shownKey = null;
+   }
+
+   private List<class_5369.class_5371> shown(boolean selected) {
+      String key = this.query + '\u0000' + this.sort + '\u0000' + this.onlyIncompatible + '\u0000' + this.folder;
+      long now = System.currentTimeMillis();
+      if (!key.equals(this.shownKey) || now - this.shownAt > 500L) {
+         this.shownKey = key;
+         this.shownAt = now;
+         this.shownCache[0] = this.list(false);
+         this.shownCache[1] = this.list(true);
+         this.incompatCache = this.org.method_29639().filter(p -> !p.method_29648().method_14437()).count()
+            + this.org.method_29643().filter(p -> !p.method_29648().method_14437()).count();
+      }
+      return this.shownCache[selected ? 1 : 0];
+   }
+
    private List<class_5369.class_5371> list(boolean selected) {
       List<class_5369.class_5371> out = new ArrayList<>();
       (selected ? this.org.method_29643() : this.org.method_29639()).filter(this::matches).forEach(out::add);
@@ -80,7 +105,7 @@ public class TurtPackScreen extends class_437 {
 
    private boolean button(class_332 ctx, int mx, int my, float x, float y, String label, String kind, Object payload, boolean active) {
       class_327 f = this.field_22793;
-      float w = f.method_1727(label) * 0.8f + 12;
+      float w = Paint.uiWidth(f, label) * Paint.eff(0.8f) + 12;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 14;
       com.turtmod.ui.kit.TurtButton.legacy(ctx, f, x, y, w, 14, label, active ? TurtMenuScreen.ACCENT : TurtMenuScreen.SURFACE, mx, my, 0.8f);
       this.hit(x, y, w, 14, kind, payload);
@@ -88,7 +113,7 @@ public class TurtPackScreen extends class_437 {
    }
 
    @Override
-   public void method_25394(class_332 ctx, int mx, int my, float delta) {
+   protected void renderScaled(class_332 ctx, int mx, int my, float delta) {
       com.turtmod.ui.shell.ShellTheme.refresh();   // kit theme colours
       long now = System.nanoTime();
       float dt = Math.min((now - this.lastNs) / 1e9f, 0.1f);
@@ -96,35 +121,35 @@ public class TurtPackScreen extends class_437 {
       this.hits.clear();
       class_327 f = this.field_22793;
       int sw = this.field_22789, sh = this.field_22790;
-      float pw = Math.min(560, sw - 16), ph = Math.min(360, sh - 16);
+      float pw = com.turtmod.ui.kit.PanelSize.w(sw), ph = com.turtmod.ui.kit.PanelSize.h(sh);
       float px = (sw - pw) / 2f, py = (sh - ph) / 2f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
 
       // header: title, search, tools
-      Paint.text(ctx, f, "Resource Packs", px + 12, py + 11, TurtMenuScreen.TEXT);
-      float sx = px + 12 + f.method_1727("Resource Packs") + 12, sWidth = Math.max(80, pw * 0.38f);
+      Paint.uiText(ctx, f, "Resource Packs", px + 12, py + 11, TurtMenuScreen.TEXT);
+      float sx = px + 12 + Paint.uiWidth(f, "Resource Packs") + 12, sWidth = Math.max(80, pw * 0.38f);
       com.turtmod.ui.kit.PixelBox.round(ctx, sx, py + 7, sWidth, 16, 5, TurtMenuScreen.SURFACE);
       String shown = this.query.isEmpty() ? "Search packs (* = wildcard)" : this.query + (com.turtmod.ui.Motion.caretOn() ? "_" : "");
-      Paint.text(ctx, f, Paint.fit(f, shown, sWidth - 10, 1f), sx + 5, py + 11, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, shown, sWidth - 10, 1f), sx + 5, py + 11, this.query.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
       float bx = px + pw - 10;
       String[] sorts = {"Default", "A-Z", "Z-A"};
       String sl = "Sort: " + sorts[this.sort];
-      bx -= f.method_1727(sl) * 0.8f + 12;
+      bx -= Paint.uiWidth(f, sl) * Paint.eff(0.8f) + 12;
       this.button(ctx, mx, my, bx, py + 8, sl, "sort", null, false);
-      bx -= f.method_1727("Open folder") * 0.8f + 12 + 4;
+      bx -= Paint.uiWidth(f, "Open folder") * Paint.eff(0.8f) + 12 + 4;
       this.button(ctx, mx, my, bx, py + 8, "Open folder", "folder", null, false);
       Paint.rect(ctx, px, py + 29, pw, 1, TurtMenuScreen.LINE);
 
       // filter chip
-      long incompatible = this.org.method_29639().filter(p -> !p.method_29648().method_14437()).count()
-         + this.org.method_29643().filter(p -> !p.method_29648().method_14437()).count();
+      this.shown(false);
+      long incompatible = this.incompatCache;
       float fy = py + 34;
       float chipX = px + 12;
       if (incompatible > 0) {
          String l = "Made for another version (" + incompatible + ")";
          this.button(ctx, mx, my, chipX, fy, l, "incompat", null, this.onlyIncompatible);
-         chipX += f.method_1727(l) * 0.8f + 16;
+         chipX += Paint.uiWidth(f, l) * Paint.eff(0.8f) + 16;
       }
       // folder chips (packs in sub-folders of resourcepacks/)
       java.util.TreeMap<String, Integer> folders = new java.util.TreeMap<>();
@@ -134,12 +159,12 @@ public class TurtPackScreen extends class_437 {
       });
       if (!folders.isEmpty()) {
          this.button(ctx, mx, my, chipX, fy, "All", "folder:", null, this.folder == null);
-         chipX += f.method_1727("All") * 0.8f + 16;
+         chipX += Paint.uiWidth(f, "All") * Paint.eff(0.8f) + 16;
          for (var e : folders.entrySet()) {
             String l = e.getKey() + " " + e.getValue();
-            if (chipX + f.method_1727(l) * 0.8f + 12 > px + pw - 10) break;
+            if (chipX + Paint.uiWidth(f, l) * Paint.eff(0.8f) + 12 > px + pw - 10) break;
             this.button(ctx, mx, my, chipX, fy, l, "folder:" + e.getKey(), null, e.getKey().equals(this.folder));
-            chipX += f.method_1727(l) * 0.8f + 16;
+            chipX += Paint.uiWidth(f, l) * Paint.eff(0.8f) + 16;
          }
       }
 
@@ -153,22 +178,22 @@ public class TurtPackScreen extends class_437 {
       Paint.rect(ctx, px, fby - 5, pw, 1, TurtMenuScreen.LINE);
       this.button(ctx, mx, my, px + 12, fby, "Vanilla", "vanilla", null, false);
       // turn every pack that's shown right now (search / folder filter) on or off in one go
-      float ax = px + 12 + f.method_1727("Vanilla") * 0.8f + 18;
+      float ax = px + 12 + Paint.uiWidth(f, "Vanilla") * Paint.eff(0.8f) + 18;
       this.button(ctx, mx, my, ax, fby, "All shown on", "allOn", null, false);
-      ax += f.method_1727("All shown on") * 0.8f + 18;
+      ax += Paint.uiWidth(f, "All shown on") * Paint.eff(0.8f) + 18;
       this.button(ctx, mx, my, ax, fby, "All shown off", "allOff", null, false);
-      float dw = f.method_1727("Done") * 0.8f + 12;
-      float mw = f.method_1727("Get packs") * 0.8f + 12;
+      float dw = Paint.uiWidth(f, "Done") * Paint.eff(0.8f) + 12;
+      float mw = Paint.uiWidth(f, "Get packs") * Paint.eff(0.8f) + 12;
       this.button(ctx, mx, my, px + pw - 12 - dw - 6 - mw, fby, "Get packs", "modrinth", null, false);
       this.button(ctx, mx, my, px + pw - 12 - dw, fby, "Done", "done", null, true);
-      super.method_25394(ctx, mx, my, delta);
+      super.renderScaled(ctx, mx, my, delta);
    }
 
    private void column(class_332 ctx, int mx, int my, float dt, boolean selected, float x, float y, float w, float h) {
       class_327 f = this.field_22793;
       int ci = selected ? 1 : 0;
-      List<class_5369.class_5371> packs = this.list(selected);
-      Paint.textScaled(ctx, f, (selected ? "SELECTED" : "AVAILABLE") + "  " + packs.size(), x + 2, y, 0.7f, TurtMenuScreen.FAINT);
+      List<class_5369.class_5371> packs = this.shown(selected);
+      Paint.uiTextScaled(ctx, f, (selected ? "SELECTED" : "AVAILABLE") + "  " + packs.size(), x + 2, y, 0.7f, TurtMenuScreen.FAINT);
       if (selected) {   // pack sets: click to load, Shift + click to save what's on now
          var sets = com.turtmod.TurtModClient.getConfig().misc.packSets;
          float sxp = x + w;
@@ -176,23 +201,23 @@ public class TurtPackScreen extends class_437 {
          for (int i = 2; i >= 0; i--) {
             boolean saved = i < sets.size() && sets.get(i) != null && !sets.get(i).isEmpty();
             String l = "Set " + (i + 1) + (saved ? "" : " +");
-            float cw = f.method_1727(l) * 0.65f + 8;
+            float cw = Paint.uiWidth(f, l) * Paint.eff(0.65f) + 8;
             sxp -= cw;
             boolean hov = mx >= sxp && mx < sxp + cw && my >= y - 2 && my < y + 8;
             anyHover |= hov;
             com.turtmod.ui.kit.PixelBox.round(ctx, sxp, y - 2, cw, 10, 3, hov ? TurtMenuScreen.ACCENT : saved ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
-            Paint.textScaled(ctx, f, l, sxp + 4, y, 0.65f, hov ? TurtMenuScreen.ACCENT_INK : saved ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+            Paint.uiTextScaled(ctx, f, l, sxp + 4, y, 0.65f, hov ? TurtMenuScreen.ACCENT_INK : saved ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
             this.hit(sxp, y - 2, cw, 10, "set:" + i, null);
             sxp -= 3;
          }
-         if (anyHover) Paint.textScaled(ctx, f, "Click: load · Shift+click: save", sxp - f.method_1727("Click: load · Shift+click: save") * 0.6f - 4, y, 0.6f, TurtMenuScreen.MUTED);
+         if (anyHover) Paint.uiTextScaled(ctx, f, "Click: load · Shift+click: save", sxp - Paint.uiWidth(f, "Click: load · Shift+click: save") * Paint.eff(0.6f) - 4, y, 0.6f, TurtMenuScreen.MUTED);
       }
       float top = y + 10, rowH = 40;
       this.scroll[ci] += (this.target[ci] - this.scroll[ci]) * Math.min(1f, dt * 14f);
       ctx.method_44379((int) x, (int) top, (int) (x + w), (int) (top + h - 10));
       float cy = top - this.scroll[ci];
       if (packs.isEmpty()) {
-         Paint.textScaled(ctx, f, selected ? "No packs on. Click one on the left." : this.query.isBlank() ? "Every pack is on." : "Nothing matches.",
+         Paint.uiTextScaled(ctx, f, selected ? "No packs on. Click one on the left." : this.query.isBlank() ? "Every pack is on." : "Nothing matches.",
             x + 6, top + 8, 0.8f, TurtMenuScreen.MUTED);
       }
       for (class_5369.class_5371 p : packs) {
@@ -206,18 +231,15 @@ public class TurtPackScreen extends class_437 {
             } catch (RuntimeException ignored) {
             }
             float tx = x + 40, tw = w - 40 - (selected ? 24 : 8);
-            Paint.text(ctx, f, Paint.fit(f, p.method_29650().getString(), tw, 1f), tx, cy + 5, compatible ? TurtMenuScreen.TEXT : 0xFFFF8A80);
+            Paint.uiText(ctx, f, Paint.uiFit(f, p.method_29650().getString(), tw, 1f), tx, cy + 5, compatible ? TurtMenuScreen.TEXT : 0xFFFF8A80);
             String fo = folderOf(p);
-            if (!fo.isEmpty()) Paint.textScaled(ctx, f, "In " + fo, tx + Math.min(tw - 30, f.method_1727(Paint.fit(f, p.method_29650().getString(), tw, 1f))) + 6, cy + 6, 0.6f, TurtMenuScreen.FAINT);
-            List<class_5481> desc = f.method_1728(p.method_29653(), (int) (tw / 0.72f));
+            if (!fo.isEmpty()) Paint.uiTextScaled(ctx, f, "In " + fo, tx + Math.min(tw - 30, Paint.uiWidth(f, Paint.uiFit(f, p.method_29650().getString(), tw, 1f))) + 6, cy + 6, 0.6f, TurtMenuScreen.FAINT);
+            net.minecraft.class_11719 uf = Paint.uiFont();
+            List<class_5481> desc = f.method_1728(p.method_29653().method_27661().method_27694(st -> st.method_27704(uf)), (int) tw);
             for (int i = 0; i < Math.min(2, desc.size()); i++) {
-               ctx.method_51448().pushMatrix();
-               ctx.method_51448().translate(tx, cy + 16 + i * 8);
-               ctx.method_51448().scale(0.72f, 0.72f);
-               ctx.method_51430(f, desc.get(i), 0, 0, TurtMenuScreen.MUTED, false);
-               ctx.method_51448().popMatrix();
+               ctx.method_51430(f, desc.get(i), Math.round(tx), Math.round(cy + 15 + i * 10), TurtMenuScreen.MUTED, false);
             }
-            if (p.method_29655()) Paint.textScaled(ctx, f, "required", x + w - (selected ? 58 : 40), cy + 5, 0.6f, TurtMenuScreen.FAINT);
+            if (p.method_29655()) Paint.uiTextScaled(ctx, f, "required", x + w - (selected ? 58 : 40), cy + 5, 0.6f, TurtMenuScreen.FAINT);
             if (!p.method_29655()) this.hit(x, cy, w - (selected ? 22 : 0), rowH - 3, selected ? "off" : "on", p);
             if (!selected && p.method_48276().startsWith("file/") && mx >= x && mx < x + w && my >= cy && my < cy + rowH - 3) {
                float bx = x + w - 16, by = cy + 3;
@@ -229,13 +251,13 @@ public class TurtPackScreen extends class_437 {
                float rx = bx - 15;
                boolean rh = mx >= rx && mx < rx + 12 && my >= by && my < by + 12;
                com.turtmod.ui.kit.PixelBox.round(ctx, rx, by, 12, 12, 3, rh ? TurtMenuScreen.SURFACE_2 : com.turtmod.ui.menu.TurtMenuScreen.PANEL);
-               Paint.textScaled(ctx, f, "✎", rx + 2.5f, by + 2.5f, 0.9f, TurtMenuScreen.TEXT);
+               Paint.uiTextScaled(ctx, f, "✎", rx + 2.5f, by + 2.5f, 0.9f, TurtMenuScreen.TEXT);
                this.hit(rx, by, 12, 12, "rename", p);
             }
             if (p.method_48276().equals(this.renameId)) {   // rename box over the name
                com.turtmod.ui.kit.PixelBox.round(ctx, tx - 2, cy + 2, tw, 13, 3, TurtMenuScreen.SURFACE_2);
-               Paint.text(ctx, f, Paint.fit(f, this.renameText + (com.turtmod.ui.Motion.caretOn() ? "_" : ""), tw - 6, 1f), tx + 1, cy + 5, TurtMenuScreen.TEXT);
-               Paint.textScaled(ctx, f, "Enter to rename, Esc to cancel", tx, cy + 28, 0.6f, TurtMenuScreen.ACCENT);
+               Paint.uiText(ctx, f, Paint.uiFit(f, this.renameText + (com.turtmod.ui.Motion.caretOn() ? "_" : ""), tw - 6, 1f), tx + 1, cy + 5, TurtMenuScreen.TEXT);
+               Paint.uiTextScaled(ctx, f, "Enter to rename, Esc to cancel", tx, cy + 28, 0.6f, TurtMenuScreen.ACCENT);
             }
             if (selected && !p.method_29654()) {   // move up / down
                float ax = x + w - 18;
@@ -325,7 +347,8 @@ public class TurtPackScreen extends class_437 {
    }
 
    @Override
-   public boolean method_25402(class_11909 click, boolean doubled) {
+   protected boolean clickScaled(class_11909 click, boolean doubled) {
+      this.markDirty();   // whatever this click does, the lists are rebuilt next frame
       double mx = click.comp_4798(), my = click.comp_4799();
       for (int i = this.hits.size() - 1; i >= 0; i--) {
          Object[] h = this.hits.get(i);
@@ -401,11 +424,11 @@ public class TurtPackScreen extends class_437 {
          }
          return true;
       }
-      return super.method_25402(click, doubled);
+      return super.clickScaled(click, doubled);
    }
 
    @Override
-   public boolean method_25401(double mx, double my, double h, double v) {
+   protected boolean scrollScaled(double mx, double my, double h, double v) {
       for (Object[] hit : this.hits) {
          String k = (String) hit[4];
          if (!k.equals("colL") && !k.equals("colR")) continue;
@@ -416,7 +439,7 @@ public class TurtPackScreen extends class_437 {
             return true;
          }
       }
-      return super.method_25401(mx, my, h, v);
+      return super.scrollScaled(mx, my, h, v);
    }
 
    @Override

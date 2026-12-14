@@ -120,7 +120,7 @@ public final class ScreenTweaksMixins {
       @Inject(method = "method_52752", at = @At("HEAD"), cancellable = true, require = 0)
       private void turtmod$dim(class_332 ctx, CallbackInfo ci) {
          TurtModConfig c = ScreenTweaks.active();
-         if (c == null || c.visual.screenDimPercent >= 100 || !((Object) this instanceof class_465)) return;
+         if (c == null || c.visual.screenDimPercent >= 100 || !(c.visual.screenDimAllMenus || (Object) this instanceof class_465)) return;
          float k = Math.max(0, c.visual.screenDimPercent) / 100f;
          int a1 = Math.round(0xC0 * k), a2 = Math.round(0xD0 * k);
          if (a1 > 0 || a2 > 0) ctx.method_25296(0, 0, ctx.method_51421(), ctx.method_51443(), (a1 << 24) | 0x101010, (a2 << 24) | 0x101010);

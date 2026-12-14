@@ -36,6 +36,16 @@ public class HideParticlesMixin {
       if (com.turtmod.utils.Hot.particlesAny && effect != null && (turtmod$flags(effect) & (F_HIDE | F_CLEAR)) != 0) {
          return;   // don't add to the render list → fully hidden (but method_3056 still returns the particle)
       }
+      if (com.turtmod.utils.Hot.particlesAny && effect != null) {
+         TurtModConfig cfg = TurtModClient.getConfig();
+         if (cfg != null) {
+            Object type = effect.method_10295();
+            if (cfg.visual.hideElderGuardian && type == net.minecraft.class_2398.field_11250) return;   // the curse face
+            // "Keep X% Of Particles": thin out the rest (totem pops always stay)
+            if (cfg.misc.hideParticlesEnabled && cfg.misc.particleKeepPercent < 100 && type != net.minecraft.class_2398.field_11220
+                  && java.util.concurrent.ThreadLocalRandom.current().nextInt(100) >= cfg.misc.particleKeepPercent) return;
+         }
+      }
       manager.method_3058(particle);
    }
 

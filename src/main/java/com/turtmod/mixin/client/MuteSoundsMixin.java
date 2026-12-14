@@ -57,6 +57,7 @@ public class MuteSoundsMixin {
    private static final com.turtmod.utils.IdSet TURTMOD_MUTED = new com.turtmod.utils.IdSet();
 
    private static boolean turtmod$isMuted(class_3414 sound) {
+      if (sound != null && sound.comp_3319() != null) com.turtmod.utils.RecentSounds.add(sound.comp_3319().toString());
       TurtModConfig cfg = TurtModClient.getConfig();
       if (cfg == null || !cfg.misc.enabled || !cfg.misc.muteSoundsEnabled || sound == null) {
          return false;

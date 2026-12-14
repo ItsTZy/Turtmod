@@ -86,3 +86,8 @@ LICENSE.tmp
 /*.bak*
 /gradle.properties.bak-*
 /disc_new.before-*.md
+
+# local-only reference screenshots + caches
+ai-handoff/design/refs/
+ai-handoff/design/audit/
+__pycache__/

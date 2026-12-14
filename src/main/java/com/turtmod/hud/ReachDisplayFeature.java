@@ -49,7 +49,7 @@ public final class ReachDisplayFeature {
 
          if (displayTicks > 0) {
             --displayTicks;
-         } else if (!config.hud.reachTrackNearestPlayer) {
+         } else if (!config.hud.reachTrackNearestPlayer && !config.hud.reachKeepLast) {
             lastReach = (double)0.0F;
             lastHitEntity = null;
          }
@@ -90,6 +90,8 @@ public final class ReachDisplayFeature {
          boolean showDetails = displayTicks > 0 || config.hud.reachTrackNearestPlayer;
          double shownReach = showDetails ? lastReach : (double)0.0F;
          String number = com.turtmod.utils.Fmt.num(shownReach, Math.max(0, Math.min(3, decimals)));
+         if (config.hud.reachFormat == TurtModConfig.ReachFormat.BLOCKS) number += " blocks";
+         else if (config.hud.reachFormat == TurtModConfig.ReachFormat.METRES) number += " m";
          if (config.hud.reachShowAverage && recentCount > 1 && showDetails) {
             double sum = 0;
             for (int k = 0; k < recentCount; k++) sum += RECENT[k];
@@ -109,7 +111,7 @@ public final class ReachDisplayFeature {
 
          String value = number + typeTag + entityName;
          int textColor = CustomThemeRenderer.getTextColor(config);
-         int valueColor = showDetails && shownReach > (double)0.0F ? CustomThemeRenderer.applyHudOpacity(config, getReachColor(shownReach, maxReach)) : textColor;
+         int valueColor = showDetails && shownReach > (double)0.0F && config.hud.reachColorByDistance ? CustomThemeRenderer.applyHudOpacity(config, getReachColor(shownReach, maxReach)) : textColor;
          if (transparentText) {
             CustomThemeRenderer.renderBracketedText(context, client.field_1772, value, x, y, valueColor, config);
          } else {

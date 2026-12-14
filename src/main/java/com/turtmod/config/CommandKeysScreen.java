@@ -61,8 +61,8 @@ public class CommandKeysScreen extends class_437 {
 
    private void layout() {
       int sw = this.field_22789, sh = this.field_22790;
-      this.pw = Math.min(sw - 8, Math.max(330, Math.min(sw - 24, 540)));
-      this.ph = Math.min(sh - 8, Math.max(240, Math.min(sh - 24, 330)));
+      this.pw = com.turtmod.ui.kit.PanelSize.w(sw);
+      this.ph = com.turtmod.ui.kit.PanelSize.h(sh);
       this.px = (sw - this.pw) / 2f;
       this.py = (sh - this.ph) / 2f;
       this.lx = this.px + 8;
@@ -158,8 +158,8 @@ public class CommandKeysScreen extends class_437 {
 
       // header
       TurtModuleIcons.drawItem(ctx, TurtModuleIcons.forModule("Command Keys"), (int) px + 10, (int) py + 7);
-      Paint.text(ctx, f, "Command Keys", px + 30, py + 11, TurtMenuScreen.TEXT);
-      float swx = px + 30 + f.method_1727("Command Keys") + 10, swy = py + 10;
+      Paint.uiText(ctx, f, "Command Keys", px + 30, py + 11, TurtMenuScreen.TEXT);
+      float swx = px + 30 + Paint.uiWidth(f, "Command Keys") + 10, swy = py + 10;
       this.switchPill(ctx, swx, swy, cfg.misc.commandKeysEnabled);
       this.hits.add(new Hit("master", swx, swy - 2, 26, 14, 0));
       float cx = px + pw - 22, cy = py + 7;
@@ -180,13 +180,13 @@ public class CommandKeysScreen extends class_437 {
          int lines = countLines(k);
          com.turtmod.ui.kit.PixelBox.round(ctx, lx, y, lw, rh, 6, sel ? Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.16f) : (hov ? TurtMenuScreen.ROW_HOVER : TurtMenuScreen.SURFACE));
          if (sel) com.turtmod.ui.kit.PixelBox.round(ctx, lx, y + 4, 2, rh - 8, 1, TurtMenuScreen.ACCENT);
-         String kn = unbound(i) ? "#" + (i + 1) : Paint.fit(f, keyName(i), 40, 1f);
-         float kw = Math.max(16, f.method_1727(kn) + 8);
+         String kn = unbound(i) ? "#" + (i + 1) : Paint.uiFit(f, keyName(i), 40, 1f);
+         float kw = Math.max(16, Paint.uiWidth(f, kn) + 8);
          float chipY = y + (rh - 14) / 2f;
          com.turtmod.ui.kit.PixelBox.round(ctx, lx + 8, chipY, kw, 14, 3, TurtMenuScreen.SURFACE_2);
-         Paint.text(ctx, f, kn, lx + 8 + kw / 2f - f.method_1727(kn) / 2f, chipY + 3, unbound(i) ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
+         Paint.uiText(ctx, f, kn, lx + 8 + kw / 2f - Paint.uiWidth(f, kn) / 2f, chipY + 3, unbound(i) ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
          String summary = lines == 0 ? "Empty" : (k.name != null && !k.name.isBlank() ? k.name : lines + (lines == 1 ? " line" : " lines") + " · " + modeName(k.mode));
-         Paint.text(ctx, f, Paint.fit(f, summary, lw - kw - 50, 1f), lx + 14 + kw, chipY + 3, lines == 0 || !k.enabled ? TurtMenuScreen.FAINT : (sel ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED));
+         Paint.uiText(ctx, f, Paint.uiFit(f, summary, lw - kw - 50, 1f), lx + 14 + kw, chipY + 3, lines == 0 || !k.enabled ? TurtMenuScreen.FAINT : (sel ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED));
          this.hits.add(new Hit("slot", lx, y, lw, rh, i));
          if (lines > 0) {
             float sx = lx + lw - 30, sy = y + (rh - 10) / 2f;
@@ -196,34 +196,34 @@ public class CommandKeysScreen extends class_437 {
       }
 
       // right: editor
-      Paint.text(ctx, f, "Name", ex, py + 38 + 3, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, "Name", ex, py + 38 + 3, TurtMenuScreen.MUTED);
       com.turtmod.ui.kit.PixelBox.round(ctx, ex + 44, py + 38, Math.min(120, ew - 150) + 8, 15, 4, TurtMenuScreen.SURFACE);
       String run = "Run now";
-      float rw = f.method_1727(run) + 14, rx = ex + ew - rw;
+      float rw = Paint.uiWidth(f, run) + 14, rx = ex + ew - rw;
       boolean rhov = mx >= rx && mx < rx + rw && my >= py + 38 && my < py + 53;
       boolean canRun = countLines(key) > 0 && this.field_22787.field_1724 != null;
       com.turtmod.ui.kit.PixelBox.round(ctx, rx, py + 38, rw, 15, 4, canRun ? (rhov ? Paint.mix(TurtMenuScreen.ACCENT, 0xFFFFFFFF, 0.12f) : TurtMenuScreen.ACCENT) : TurtMenuScreen.SURFACE);
-      Paint.text(ctx, f, run, rx + 7, py + 42, canRun ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.FAINT);
+      Paint.uiText(ctx, f, run, rx + 7, py + 42, canRun ? TurtMenuScreen.ACCENT_INK : TurtMenuScreen.FAINT);
       if (canRun) this.hits.add(new Hit("run", rx, py + 38, rw, 15, 0));
       float ey = py + 58;
-      Paint.text(ctx, f, "Key", ex, ey + 3, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, "Key", ex, ey + 3, TurtMenuScreen.MUTED);
       String kn = keyName(this.slot);
-      float kw = f.method_1727(kn) + 14;
+      float kw = Paint.uiWidth(f, kn) + 14;
       boolean kh = mx >= ex + 44 && mx < ex + 44 + kw && my >= ey && my < ey + 15;
       com.turtmod.ui.kit.PixelBox.round(ctx, ex + 44, ey, kw, 15, 4, kh ? Paint.mix(TurtMenuScreen.SURFACE_2, 0xFFFFFFFF, 0.06f) : TurtMenuScreen.SURFACE_2);
-      Paint.text(ctx, f, kn, ex + 51, ey + 4, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, kn, ex + 51, ey + 4, TurtMenuScreen.TEXT);
       this.hits.add(new Hit("bind", ex + 44, ey, kw, 15, 0));
-      Paint.textScaled(ctx, f, "click to change", ex + 50 + kw, ey + 5, 0.75f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, f, "click to change", ex + 50 + kw, ey + 5, 0.75f, TurtMenuScreen.FAINT);
 
       float my2 = ey + 20;
-      Paint.text(ctx, f, "Mode", ex, my2 + 3, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, "Mode", ex, my2 + 3, TurtMenuScreen.MUTED);
       float bx = ex + 44;
       String mode = key.mode == null ? "SEND" : key.mode;
       for (int i = 0; i < MODES.length; i++) {
          bx = this.pill(ctx, f, mx, my, bx, my2, MODE_NAMES[i], MODES[i].equals(mode), "mode", i) + 3;
       }
       float ay = my2 + 20;
-      Paint.text(ctx, f, "Action", ex, ay + 3, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, "Action", ex, ay + 3, TurtMenuScreen.MUTED);
       bx = ex + 44;
       bx = this.pill(ctx, f, mx, my, bx, ay, "Send", !key.typeInChat, "action", 0) + 3;
       this.pill(ctx, f, mx, my, bx, ay, "Type in chat", key.typeInChat, "action", 1);
@@ -231,13 +231,13 @@ public class CommandKeysScreen extends class_437 {
       // lines
       Paint.rect(ctx, ex, linesY - 6, ew, 1, TurtMenuScreen.LINE);
       if (key.messages.isEmpty()) {
-         Paint.text(ctx, f, "No lines yet. Add a command or message below.", ex, linesY + 2, TurtMenuScreen.FAINT);
+         Paint.uiText(ctx, f, "No lines yet. Add a command or message below.", ex, linesY + 2, TurtMenuScreen.FAINT);
       }
       float delayW = 30, delW = 14;
       float textW = ew - 14 - delayW - delW - 8;
       for (int i = 0; i < key.messages.size(); i++) {
          float y = linesY + i * rowH;
-         Paint.text(ctx, f, (i + 1) + ".", ex, y + (rowH - 8) / 2f, TurtMenuScreen.FAINT);
+         Paint.uiText(ctx, f, (i + 1) + ".", ex, y + (rowH - 8) / 2f, TurtMenuScreen.FAINT);
          com.turtmod.ui.kit.PixelBox.round(ctx, ex + 14, y + 1, textW, rowH - 2, 4, TurtMenuScreen.SURFACE);
          com.turtmod.ui.kit.PixelBox.round(ctx, ex + 14 + textW + 2, y + 1, delayW, rowH - 2, 4, TurtMenuScreen.SURFACE);
          float dx = ex + ew - delW;
@@ -249,17 +249,17 @@ public class CommandKeysScreen extends class_437 {
       float addY = key.messages.isEmpty() ? linesY + 16 : linesY + key.messages.size() * rowH + 3;
       if (key.messages.size() < MAX_LINES) {
          String add = "+ Add line";
-         float aw = f.method_1727(add) + 14;
+         float aw = Paint.uiWidth(f, add) + 14;
          boolean ah = mx >= ex + 14 && mx < ex + 14 + aw && my >= addY && my < addY + 15;
          com.turtmod.ui.kit.PixelBox.round(ctx, ex + 14, addY, aw, 15, 4, ah ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
-         Paint.text(ctx, f, add, ex + 21, addY + 4, TurtMenuScreen.ACCENT);
+         Paint.uiText(ctx, f, add, ex + 21, addY + 4, TurtMenuScreen.ACCENT);
          this.hits.add(new Hit("add", ex + 14, addY, aw, 15, 0));
       }
 
       // footer hint
       float fy = py + ph - 21;
       Paint.rect(ctx, px, fy - 5, pw, 1, TurtMenuScreen.LINE);
-      Paint.text(ctx, f, Paint.fit(f, modeHint(mode), pw - 24, 1f), px + 12, fy + 4, TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, Paint.uiFit(f, modeHint(mode), pw - 24, 1f), px + 12, fy + 4, TurtMenuScreen.MUTED);
 
       super.method_25394(ctx, mx, my, delta);   // the text fields
    }
@@ -270,7 +270,7 @@ public class CommandKeysScreen extends class_437 {
    }
 
    private float pill(class_332 ctx, class_327 f, int mx, int my, float x, float y, String label, boolean on, String kind, int payload) {
-      float w = f.method_1727(label) + 12;
+      float w = Paint.uiWidth(f, label) + 12;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 15;
       com.turtmod.ui.kit.TurtButton.chip(ctx, f, x, y, w, 15, label, on, mx, my, 1f);
       this.hits.add(new Hit(kind, x, y, w, 15, payload));

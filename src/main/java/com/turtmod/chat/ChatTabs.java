@@ -107,7 +107,7 @@ public final class ChatTabs {
       class_310 mc = class_310.method_1551();
       double scale = (Double) mc.field_1690.method_42554().method_41753();
       int gs = Math.max(1, mc.method_22683().method_4495());
-      int w = (int) Math.ceil((net.minecraft.class_338.method_1806((Double) mc.field_1690.method_42556().method_41753()) + 12) * scale);
+      int w = (int) Math.ceil(ChatHover.chatBoxUnits() * scale);
       int y0 = (int) Math.max(0, Math.floor(topGui * gs)), pw = w * gs, ph = (int) Math.ceil((bottomGui - topGui) * gs) + gs;
       grab(mc, 0, y0, pw, ph, doneText);
    }
@@ -125,7 +125,7 @@ public final class ChatTabs {
       double rowH = (int) (mc.field_1772.field_2000 * (spacing + 1.0)) * scale;
       int bottom = (int) ((guiH - 40) / scale) * 1;
       double top = bottom * scale - lines * rowH;
-      int w = (int) Math.ceil((net.minecraft.class_338.method_1806((Double) mc.field_1690.method_42556().method_41753()) + 12) * scale);
+      int w = (int) Math.ceil(ChatHover.chatBoxUnits() * scale);
       int x0 = 0, y0 = (int) Math.max(0, Math.floor(top * gs)), pw = w * gs, ph = (int) Math.ceil((bottom * scale - top) * gs) + 2 * gs;
       grab(mc, x0, y0, pw, ph, "Chat copied as image");
    }

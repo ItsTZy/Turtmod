@@ -1,6 +1,9 @@
 {
   "key.turtmod.open_config": "Open TurtMod Menu",
   "key.turtmod.quick_search": "Quick Search",
+  "key.turtmod.share_coords": "Share Coords In Chat",
+  "key.turtmod.fullbright_up": "Fullbright Brighter",
+  "key.turtmod.fullbright_down": "Fullbright Darker",
   "key.turtmod.skin_fan": "Skin Fan (pick a starred skin)",
   "key.turtmod.hurtcam_toggle": "Hurt Cam On / Off",
   "key.turtmod.hurtcam_up": "Hurt Cam Shake +10%",

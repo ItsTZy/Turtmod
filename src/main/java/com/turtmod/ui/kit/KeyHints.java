@@ -17,8 +17,7 @@ public final class KeyHints {
          float lw = f.method_1727(p[1]) * 0.75f;
          if (cx + kw + 4 + lw > x + w) break;
          int face = t.light > 0.5f ? t.card : t.raised;
-         PixelBox.shape(ctx, cx, y, kw, 11, 1, t.bevelOf(face));   // key cap: face + 1 px bevel
-         PixelBox.box(ctx, cx, y, kw, 10, face, t.line);
+         PixelBox.box(ctx, cx, y, kw, 11, face, t.line);   // key cap: flat face, 1 px outline
          Paint.textScaled(ctx, f, p[0], cx + 4, y + 2, 0.75f, t.text);
          Paint.textScaled(ctx, f, p[1], cx + kw + 4, y + 2.5f, 0.75f, t.muted);
          cx += kw + 4 + lw + 10;

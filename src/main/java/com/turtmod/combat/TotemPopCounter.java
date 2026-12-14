@@ -73,6 +73,24 @@ public final class TotemPopCounter {
       }
    }
 
+   /** Menu live preview: the preview dummy "pops" (counted + set as your target, no chat line). */
+   public static void previewPop(class_1657 p) {
+      onAttack(p);
+      POPS.merge(p.method_5667(), 1, Integer::sum);
+      NAMES.put(p.method_5667(), p.method_7334().name());
+   }
+
+   /** Menu live preview ended: forget the dummy again. */
+   public static void previewClear(UUID id) {
+      POPS.remove(id);
+      NAMES.remove(id);
+      LINES.remove(id);
+      if (id.equals(lastHit)) {
+         lastHit = null;
+         lastHitRef = new java.lang.ref.WeakReference<>(null);
+      }
+   }
+
    public static void reset() {
       POPS.clear();
       NAMES.clear();

@@ -57,9 +57,13 @@ public final class DamageNumbers {
          String txt = String.format(Locale.ROOT, d % 1 == 0 ? "%.0f" : "%.1f", Math.abs(d));
          int color = d < 0 ? 0xFF55FF55 : d >= 8 ? 0xFFFFC94A : 0xFFFF5555;
          POPS.add(new Pop(p, (d < 0 ? "+" : "") + txt, color, System.currentTimeMillis()));
-         if (POPS.size() > 40) POPS.remove(0);
+         int max = com.turtmod.utils.DetailBudget.level() > 0 ? 15 : 40;   // low FPS: fewer at once
+         while (POPS.size() > max) POPS.remove(0);
       }
    }
+
+   private static final java.util.Map<String, class_2561> TEXTS = new java.util.HashMap<>();
+   private static final java.util.Map<String, Float> WIDTHS = new java.util.HashMap<>();
 
    public static void render(WorldRenderContext ctx) {
       TurtModConfig c = TurtModClient.getConfig();
@@ -76,14 +80,23 @@ public final class DamageNumbers {
          float t = (now - p.at()) / 1100f;
          float rise = com.turtmod.ui.Motion.reduced() ? 0f : t * 0.6f;
          int alpha = Math.max(8, Math.round(255 * (t < 0.7f ? 1f : 1f - (t - 0.7f) / 0.3f)));
-         class_2561 text = class_2561.method_43470(p.text());
+         class_2561 text = TEXTS.get(p.text());   // the same few numbers repeat: build + measure each once
+         if (text == null) {
+            if (TEXTS.size() > 256) {
+               TEXTS.clear();
+               WIDTHS.clear();
+            }
+            text = class_2561.method_43470(p.text());
+            TEXTS.put(p.text(), text);
+            WIDTHS.put(p.text(), (float) font.method_27525(text));
+         }
          matrices.method_22903();
          matrices.method_22904(p.pos().field_1352 - cam.field_1352, p.pos().field_1351 + rise - cam.field_1351, p.pos().field_1350 - cam.field_1350);
          matrices.method_22907(camera.method_23767());
          float scale = 0.03f * (t < 0.12f ? 0.6f + t / 0.12f * 0.4f : 1f);   // a small pop when it appears
          matrices.method_22905(scale, -scale, scale);
          Matrix4f m = matrices.method_23760().method_23761();
-         float x = -font.method_27525(text) / 2f;
+         float x = -WIDTHS.getOrDefault(p.text(), 0f) / 2f;
          font.method_27522(text, x, 0, (alpha << 24) | (p.color() & 0xFFFFFF), true, m, consumers, class_327.class_6415.field_33993, 0, 0xF000F0);
          matrices.method_22909();
       }

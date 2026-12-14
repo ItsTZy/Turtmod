@@ -21,7 +21,7 @@ public final class ShellTheme {
    // text sizes
    public static final float TITLE = 1.3f, BODY = 1f, CAPTION = 0.75f;
 
-   public static final int DEFAULT_ACCENT = 0x7CC35A;
+   public static final int DEFAULT_ACCENT = 0x36C46A;   // turtle green
    private static int lastRgb = Integer.MIN_VALUE;
 
    /** Re-reads the accent from the config and pushes the current kit theme into the menu colours (cheap). */

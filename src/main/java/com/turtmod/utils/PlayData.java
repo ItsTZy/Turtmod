@@ -63,7 +63,12 @@ public final class PlayData {
       /** Ping history: one slot per hour for the last 7 days (168), -1 = no sample. {@code histHour} = epoch hour of the newest slot. */
       public int[] hist = new int[0];
       public long histHour;
+      /** Bumped on every change of the ping history (not saved): lets history() hand out a cached array. */
+      transient int ver;
    }
+
+   /** history() results cached per address+length; rebuilt only when the data or the hour changes. */
+   private static final java.util.Map<String, Object[]> HIST_CACHE = new java.util.HashMap<>();
 
    /** A folder of servers (Play's left column). */
    public static final class Folder {
@@ -151,8 +156,10 @@ public final class PlayData {
       boolean back = online && !s.lastOnline && hasHistory(s);
       boolean motdCh = online && motd != null && !s.lastMotd.isEmpty() && !s.lastMotd.equals(motd);
       boolean verCh = online && version != null && !s.lastVersion.isEmpty() && !s.lastVersion.equals(version);
+      boolean changed = s.lastOnline != online;
       s.lastOnline = online;
       if (online) {
+         changed |= motd != null && !motd.equals(s.lastMotd) || version != null && !version.equals(s.lastVersion);
          if (motd != null) s.lastMotd = motd;
          if (version != null) s.lastVersion = version;
          long hour = System.currentTimeMillis() / 3_600_000L;
@@ -165,9 +172,14 @@ public final class PlayData {
          s.histHour = Math.max(s.histHour, hour);
          int slot = (int) (hour % HOURS);
          int v = (int) Math.min(32767, Math.max(0, pingMs));
-         s.hist[slot] = s.hist[slot] < 0 ? v : (s.hist[slot] + v) / 2;
+         int nv = s.hist[slot] < 0 ? v : (s.hist[slot] + v) / 2;
+         if (nv != s.hist[slot]) {
+            s.hist[slot] = nv;
+            changed = true;
+         }
+         s.ver++;
       }
-      save();
+      if (changed) save();   // pings come every few seconds: write only when something really changed
       return new PingNews(back, motdCh, verCh);
    }
 
@@ -179,8 +191,15 @@ public final class PlayData {
    /** The last {@code n} hourly samples, oldest first (-1 = none). */
    public static synchronized int[] history(String address, int n) {
       Stats s = get().stats.get(key(address));
+      long hourNow = System.currentTimeMillis() / 3_600_000L;
+      String ck = address + '#' + n;
+      Object[] c = HIST_CACHE.get(ck);
+      int ver = s == null ? -1 : s.ver;
+      if (c != null && (Integer) c[0] == ver && (Long) c[1] == hourNow) return (int[]) c[2];
       int[] out = new int[n];
       java.util.Arrays.fill(out, -1);
+      if (HIST_CACHE.size() > 256) HIST_CACHE.clear();
+      HIST_CACHE.put(ck, new Object[]{ver, hourNow, out});
       if (s == null || s.hist.length != HOURS) return out;
       long now = System.currentTimeMillis() / 3_600_000L;
       for (int i = 0; i < n; i++) {

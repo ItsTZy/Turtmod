@@ -122,18 +122,18 @@ public class KitManagerScreen extends class_437 {
       class_327 f = this.field_22793;
 
       int sw = this.field_22789, sh = this.field_22790;
-      float pw = Math.min(sw - 8, Math.max(320, Math.min(sw - 24, 520))), ph = Math.min(sh - 8, Math.max(230, Math.min(sh - 24, 300)));
+      float pw = com.turtmod.ui.kit.PanelSize.w(sw), ph = com.turtmod.ui.kit.PanelSize.h(sh);
       float px = (sw - pw) / 2f, py = (sh - ph) / 2f + (1f - this.open) * 6f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
 
       // header: icon · title · name box · Save · close
       TurtModuleIcons.drawItem(ctx, TurtModuleIcons.forModule("Kit Loader"), (int) px + 10, (int) py + 7);
-      Paint.text(ctx, f, "Kits", px + 30, py + 11, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, "Kits", px + 30, py + 11, TurtMenuScreen.TEXT);
       float sx = px + 62, sy = py + 7, sW = pw - 62 - 34 - 46, sH = 17;
       com.turtmod.ui.kit.PixelBox.round(ctx, sx, sy, sW, sH, 5, this.name.isEmpty() ? TurtMenuScreen.SURFACE : Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.18f));
       String shown = this.name.isEmpty() ? "Name your current inventory to save it as a kit" : this.name + ((this.time % 1f) < 0.5f ? "_" : "");
-      Paint.text(ctx, f, Paint.fit(f, shown, sW - 14, 1f), sx + 7, sy + 5, this.name.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, Paint.uiFit(f, shown, sW - 14, 1f), sx + 7, sy + 5, this.name.isEmpty() ? TurtMenuScreen.FAINT : TurtMenuScreen.TEXT);
       this.button(ctx, mx, my, sx + sW + 4, sy + 1, "Save", "save", TurtMenuScreen.ACCENT, TurtMenuScreen.ACCENT_INK);
       float cx = px + pw - 22, cy = py + 7;
       boolean ch = mx >= cx && mx < cx + 15 && my >= cy && my < cy + 15;
@@ -147,8 +147,8 @@ public class KitManagerScreen extends class_437 {
       float rowH = 30;
       ctx.method_44379((int) lx, (int) ly, (int) (lx + lw), (int) (ly + lh));
       if (this.kits.isEmpty()) {
-         Paint.text(ctx, f, "No kits yet.", lx + 6, ly + 6, TurtMenuScreen.MUTED);
-         Paint.textScaled(ctx, f, "Type a name above and press Save.", lx + 6, ly + 18, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiText(ctx, f, "No kits yet.", lx + 6, ly + 6, TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, "Type a name above and press Save.", lx + 6, ly + 18, 0.75f, TurtMenuScreen.FAINT);
       }
       for (int i = 0; i < this.kits.size(); i++) {
          String kit = this.kits.get(i);
@@ -158,7 +158,7 @@ public class KitManagerScreen extends class_437 {
          boolean hov = mx >= lx && mx < lx + lw && my >= Math.max(y, ly) && my < Math.min(y + rowH, ly + lh);
          com.turtmod.ui.kit.PixelBox.round(ctx, lx, y, lw, rowH, 6, sel ? Paint.mix(TurtMenuScreen.SURFACE, TurtMenuScreen.ACCENT, 0.16f) : (hov ? TurtMenuScreen.ROW_HOVER : TurtMenuScreen.SURFACE));
          if (sel) com.turtmod.ui.kit.PixelBox.round(ctx, lx, y + 7, 2, rowH - 14, 1, TurtMenuScreen.ACCENT);
-         Paint.text(ctx, f, Paint.fit(f, kit, lw - 14, 1f), lx + 8, y + 4, sel ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, f, Paint.uiFit(f, kit, lw - 14, 1f), lx + 8, y + 4, sel ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
          // hotbar strip at 0.6 scale
          class_1799[] it = this.icons(kit);
          ctx.method_51448().pushMatrix();
@@ -180,10 +180,10 @@ public class KitManagerScreen extends class_437 {
          class_1799[] kit = this.icons(this.selected);
          float gridW = 9 * SLOT;
          float gx = rx + Math.max(0, (rw - gridW) / 2f), gy = ly + 14;
-         Paint.text(ctx, f, Paint.fit(f, this.selected, rw, 1f), gx, ly + 2, TurtMenuScreen.TEXT);
+         Paint.uiText(ctx, f, Paint.uiFit(f, this.selected, rw, 1f), gx, ly + 2, TurtMenuScreen.TEXT);
          for (int i = 0; i < 4; i++) this.slot(ctx, f, kit, 39 - i, gx + i * SLOT, gy, mx, my);
          this.slot(ctx, f, kit, 40, gx + 5 * SLOT, gy, mx, my);
-         Paint.textScaled(ctx, f, "armor · offhand", gx + 6 * SLOT + 4, gy + 6, 0.75f, TurtMenuScreen.FAINT);
+         Paint.uiTextScaled(ctx, f, "armor · offhand", gx + 6 * SLOT + 4, gy + 6, 0.75f, TurtMenuScreen.FAINT);
          float iy = gy + SLOT + 6;
          for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) this.slot(ctx, f, kit, 9 + row * 9 + col, gx + col * SLOT, iy + row * SLOT, mx, my);
@@ -191,11 +191,11 @@ public class KitManagerScreen extends class_437 {
          float hy = iy + 3 * SLOT + 4;
          for (int col = 0; col < 9; col++) this.slot(ctx, f, kit, col, gx + col * SLOT, hy, mx, my);
          if (kit.length == 0) {
-            Paint.text(ctx, f, "This kit file is damaged.", gx, hy + SLOT + 6, TurtMenuScreen.DANGER);
+            Paint.uiText(ctx, f, "This kit file is damaged.", gx, hy + SLOT + 6, TurtMenuScreen.DANGER);
          }
       } else {
          String m = "Select a kit to see what's in it";
-         Paint.text(ctx, f, m, rx + rw / 2f - f.method_1727(m) / 2f, ly + lh / 2f - 4, TurtMenuScreen.FAINT);
+         Paint.uiText(ctx, f, m, rx + rw / 2f - Paint.uiWidth(f, m) / 2f, ly + lh / 2f - 4, TurtMenuScreen.FAINT);
       }
 
       // footer
@@ -203,17 +203,17 @@ public class KitManagerScreen extends class_437 {
       Paint.rect(ctx, px, fy - 5, pw, 1, TurtMenuScreen.LINE);
       boolean showToast = this.toast != null && System.currentTimeMillis() - this.toastAt < 2200;
       String count = this.kits.size() + (this.kits.size() == 1 ? " kit" : " kits") + "  ·  double-click to equip";
-      Paint.text(ctx, f, Paint.fit(f, showToast ? this.toast : count, pw * 0.45f, 1f), px + 12, fy + 4, showToast ? TurtMenuScreen.ACCENT : TurtMenuScreen.MUTED);
+      Paint.uiText(ctx, f, Paint.uiFit(f, showToast ? this.toast : count, pw * 0.45f, 1f), px + 12, fy + 4, showToast ? TurtMenuScreen.ACCENT : TurtMenuScreen.MUTED);
       float bx = px + pw - 10;
       if (this.selected != null) {
-         bx -= f.method_1727("Equip") + 14;
+         bx -= Paint.uiWidth(f, "Equip") + 14;
          this.button(ctx, mx, my, bx, fy, "Equip", "equip", TurtMenuScreen.ACCENT, TurtMenuScreen.ACCENT_INK);
          boolean armed = this.selected.equals(this.armedDelete) && System.currentTimeMillis() - this.armedAt < 3000;
          String del = armed ? "Sure?" : "Delete";
-         bx -= f.method_1727(del) + 14 + 4;
+         bx -= Paint.uiWidth(f, del) + 14 + 4;
          this.button(ctx, mx, my, bx, fy, del, armed ? "delete!" : "delete", armed ? TurtMenuScreen.DANGER : TurtMenuScreen.SURFACE, armed ? 0xFFFFFFFF : TurtMenuScreen.DANGER);
       }
-      bx -= f.method_1727("Open folder") + 14 + 4;
+      bx -= Paint.uiWidth(f, "Open folder") + 14 + 4;
       this.button(ctx, mx, my, bx, fy, "Open folder", "folder", TurtMenuScreen.SURFACE, TurtMenuScreen.TEXT);
 
       if (this.hovered != null) {
@@ -232,7 +232,7 @@ public class KitManagerScreen extends class_437 {
    }
 
    private void button(class_332 ctx, int mx, int my, float x, float y, String label, String kind, int fill, int text) {
-      float w = this.field_22793.method_1727(label) + 14;
+      float w = Paint.uiWidth(this.field_22793, label) + 14;
       boolean hov = mx >= x && mx < x + w && my >= y && my < y + 15;
       com.turtmod.ui.kit.TurtButton.legacy(ctx, this.field_22793, x, y, w, 15, label, fill, mx, my, 1f);
       this.hits.add(new Hit(kind, x, y, w, 15, null));

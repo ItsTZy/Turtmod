@@ -59,7 +59,28 @@ public abstract class TitleMixin {
    private void turtmod$drawTitle(class_332 ctx, class_327 font, class_2561 text, int x, int y, int width, int color) {
       TurtModConfig c = turtmod$cfg();
       if (c != null && c.visual.titleHide) return;
+      // "Shrink Long Titles": vanilla draws titles 4x; a long one runs off both sides of the screen
+      class_310 mc = class_310.method_1551();
+      if (c != null && c.visual.titleShrinkLong && mc != null && width > 0) {
+         float eff = 4f * (TitleTweaks.active(c) ? TitleTweaks.titleScale(c) : 1f);
+         float room = mc.method_22683().method_4486() - 16f;
+         if (width * eff > room) {
+            float k = room / (width * eff);
+            ctx.method_51448().pushMatrix();
+            ctx.method_51448().scale(k, k);
+            turtmod$draw(ctx, font, text, x, y, width, color, c);
+            ctx.method_51448().popMatrix();
+            return;
+         }
+      }
       turtmod$draw(ctx, font, text, x, y, width, color, c);
+   }
+
+   /** "No Rainbow Now Playing": the jukebox action-bar line stays one colour. method_1758 = setOverlayMessage(text, tinted). */
+   @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "method_1758", at = @At("HEAD"), argsOnly = true, require = 0)
+   private boolean turtmod$noRainbow(boolean tinted) {
+      TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      return tinted && !(c != null && c.misc.enabled && c.visual.noRainbowNowPlaying);
    }
 
    /** method_60649 = text with the chat-style background, always shadowed: our copy adds opacity + optional no shadow. */

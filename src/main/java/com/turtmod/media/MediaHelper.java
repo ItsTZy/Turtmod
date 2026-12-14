@@ -167,6 +167,7 @@ public final class MediaHelper {
             for (JsonElement el : arr) {
                if (!el.isJsonObject()) continue;
                JsonObject s = el.getAsJsonObject();
+               if (ignored(str(s, "id"))) continue;   // "Ignore Apps" list
                if (first == null) first = s;
                if (playing == null && "Playing".equals(str(s, "status"))) playing = s;
                if (str(s, "id").equals(current)) pick = s;
@@ -179,7 +180,13 @@ public final class MediaHelper {
             }
             long start = num(pick, "startMs"), end = num(pick, "endMs");
             Now prev = now;
-            Now next = new Now(str(pick, "id"), str(pick, "title"), str(pick, "artist"), str(pick, "album"), "Playing".equals(str(pick, "status")),
+            String artist = str(pick, "artist");
+            com.turtmod.config.TurtModConfig mc = com.turtmod.TurtModClient.getConfig();
+            if (mc != null && mc.hud.mediaShowApp) {
+               String app = appName(str(pick, "id"));
+               if (!app.isEmpty()) artist = artist.isEmpty() ? app : artist + " · " + app;
+            }
+            Now next = new Now(str(pick, "id"), str(pick, "title"), artist, str(pick, "album"), "Playing".equals(str(pick, "status")),
                Math.max(0, num(pick, "positionMs") - start), Math.max(0, end - start), num(pick, "updatedEpochMs"),
                pick.has("rate") ? pick.get("rate").getAsDouble() : 1.0,
                bool(pick, "canToggle"), bool(pick, "canNext"), bool(pick, "canPrev"));
@@ -293,5 +300,30 @@ public final class MediaHelper {
 
    private static boolean bool(JsonObject o, String k) {
       return o.has(k) && o.get(k).isJsonPrimitive() && o.get(k).getAsBoolean();
+   }
+
+   /** Windows session id ("Spotify.exe", "SpotifyAB.SpotifyMusic_zpd...!Spotify", "Chrome") to a short app name. */
+   static String appName(String id) {
+      if (id == null || id.isBlank()) return "";
+      String n = id;
+      int bang = n.lastIndexOf('!');
+      if (bang >= 0 && bang < n.length() - 1) n = n.substring(bang + 1);
+      n = n.replaceAll("(?i)\\.exe$", "");
+      int slash = Math.max(n.lastIndexOf('\\'), n.lastIndexOf('/'));
+      if (slash >= 0) n = n.substring(slash + 1);
+      if (n.equalsIgnoreCase("msedge")) n = "Edge";
+      return n.isEmpty() ? n : Character.toUpperCase(n.charAt(0)) + n.substring(1);
+   }
+
+   /** True when the session id matches a word in "Ignore Apps" (comma separated, case ignored). */
+   static boolean ignored(String id) {
+      com.turtmod.config.TurtModConfig c = com.turtmod.TurtModClient.getConfig();
+      if (c == null || c.hud.mediaIgnoreApps == null || c.hud.mediaIgnoreApps.isBlank() || id == null) return false;
+      String low = id.toLowerCase(java.util.Locale.ROOT);
+      for (String w : c.hud.mediaIgnoreApps.split(",")) {
+         String t = w.trim().toLowerCase(java.util.Locale.ROOT);
+         if (!t.isEmpty() && low.contains(t)) return true;
+      }
+      return false;
    }
 }

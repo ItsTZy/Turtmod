@@ -19,7 +19,7 @@ import net.minecraft.class_437;
  * TurtMod key or a vanilla control. Click a key to rebind it (combos allowed), ↺ resets, ✕ clears.
  * Type to search; "@conflicts" / "@unbound" also work as filters.
  */
-public class KeybindsScreen extends class_437 {
+public class KeybindsScreen extends com.turtmod.ui.kit.ScaledScreen {
    private static final String[] FILTERS = {"All", "Bound", "Conflicts", "Unbound"};
    private final class_437 parent;
    private String query = "";
@@ -89,7 +89,7 @@ public class KeybindsScreen extends class_437 {
    }
 
    @Override
-   public void method_25394(class_332 ctx, int mx, int my, float delta) {
+   protected void renderScaled(class_332 ctx, int mx, int my, float delta) {
       com.turtmod.ui.shell.ShellTheme.refresh();   // kit theme colours
       long now = System.nanoTime();
       float dt = Math.min((now - this.lastNs) / 1e9f, 0.1f);
@@ -100,8 +100,8 @@ public class KeybindsScreen extends class_437 {
       class_327 font = this.field_22793;
       ctx.method_25294(0, 0, this.field_22789, this.field_22790, Paint.alpha(0xAA000000, this.open));
 
-      float w = Math.min(this.field_22789 - 24, 440), h = this.field_22790 - 32;
-      float x = (this.field_22789 - w) / 2f, y = 16 + (1f - this.open) * 6f;
+      float w = com.turtmod.ui.kit.PanelSize.w(this.field_22789), h = com.turtmod.ui.kit.PanelSize.h(this.field_22790);
+      float x = (this.field_22789 - w) / 2f, y = (this.field_22790 - h) / 2f + (1f - this.open) * 6f;
       Paint.shadow(ctx, x, y, w, h, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, h, 10, TurtMenuScreen.PANEL);
 
@@ -110,34 +110,34 @@ public class KeybindsScreen extends class_437 {
       com.turtmod.ui.kit.PixelBox.round(ctx, x + 8, y + 8, 16, 16, 4, backHov ? TurtMenuScreen.SURFACE_2 : TurtMenuScreen.SURFACE);
       com.turtmod.ui.shell.ShellIcons.draw(ctx, com.turtmod.ui.shell.ShellIcons.CHEV_LEFT, (x + 14) - 1, (y + 12) - 0.5f, 8, TurtMenuScreen.TEXT);
       this.hits.add(new Hit("back", x + 8, y + 8, 16, 16, null));
-      Paint.text(ctx, font, "Keybinds", x + 30, y + 12, TurtMenuScreen.TEXT);
-      float sx = x + 30 + font.method_1727("Keybinds") + 12, sw = x + w - 10 - sx;
+      Paint.uiText(ctx, font, "Keybinds", x + 30, y + 12, TurtMenuScreen.TEXT);
+      float sx = x + 30 + Paint.uiWidth(font, "Keybinds") + 12, sw = x + w - 10 - sx;
       com.turtmod.ui.kit.PixelBox.round(ctx, sx, y + 7, sw, 18, 5, TurtMenuScreen.SURFACE);
       boolean hasQ = !this.query.isEmpty();
       String shown = hasQ ? this.query + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "") : "Type to search keys, modules or @conflicts";
-      Paint.text(ctx, font, Paint.fit(font, shown, sw - 12, 1f), sx + 6, y + 12, hasQ ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
+      Paint.uiText(ctx, font, Paint.uiFit(font, shown, sw - 12, 1f), sx + 6, y + 12, hasQ ? TurtMenuScreen.TEXT : TurtMenuScreen.FAINT);
 
       // filter chips
       float fx = x + 10, fy = y + 31;
       for (int i = 0; i < FILTERS.length; i++) {
          String l = FILTERS[i] + (i == 2 && this.conflictCount > 0 ? " (" + this.conflictCount + ")" : "");
-         float cw = font.method_1727(l) * 0.8f + 12;
+         float cw = Paint.uiWidth(font, l) * Paint.eff(0.8f) + 12;
          boolean active = this.filter == i;
          com.turtmod.ui.kit.PixelBox.round(ctx, fx, fy, cw, 13, 4, active ? TurtMenuScreen.ACCENT_WEAK : TurtMenuScreen.SURFACE);
          int tc = active ? TurtMenuScreen.ACCENT : (i == 2 && this.conflictCount > 0 ? 0xFFFF8A80 : TurtMenuScreen.MUTED);
-         Paint.textScaled(ctx, font, l, fx + 6, fy + 3.5f, 0.8f, tc);
+         Paint.uiTextScaled(ctx, font, l, fx + 6, fy + 3.5f, 0.8f, tc);
          this.hits.add(new Hit("filter", fx, fy, cw, 13, i));
          fx += cw + 4;
       }
       {   // "Keyboard" chip: see every bound key on a drawn keyboard
          String kb = "Keyboard";
-         float kw = font.method_1727(kb) * 0.8f + 12;
+         float kw = Paint.uiWidth(font, kb) * Paint.eff(0.8f) + 12;
          com.turtmod.ui.kit.PixelBox.round(ctx, fx + 6, fy, kw, 13, 4, TurtMenuScreen.SURFACE);
-         Paint.textScaled(ctx, font, kb, fx + 12, fy + 3.5f, 0.8f, TurtMenuScreen.TEXT);
+         Paint.uiTextScaled(ctx, font, kb, fx + 12, fy + 3.5f, 0.8f, TurtMenuScreen.TEXT);
          this.hits.add(new Hit("keyboard", fx + 6, fy, kw, 13, null));
       }
       String hint = "Click a key to change it";
-      Paint.textScaled(ctx, font, hint, x + w - 10 - font.method_1727(hint) * 0.7f, fy + 4, 0.7f, TurtMenuScreen.FAINT);
+      Paint.uiTextScaled(ctx, font, hint, x + w - 10 - Paint.uiWidth(font, hint) * Paint.eff(0.7f), fy + 4, 0.7f, TurtMenuScreen.FAINT);
 
       // list
       float ly = y + 50, lh = h - 50 - 8;
@@ -146,12 +146,12 @@ public class KeybindsScreen extends class_437 {
       float cy = ly + 2 - this.scroll;
       if (this.rows.isEmpty()) {
          String none = "No keys match";
-         Paint.text(ctx, font, none, x + w / 2f - font.method_1727(none) / 2f, ly + 20, TurtMenuScreen.MUTED);
+         Paint.uiText(ctx, font, none, x + w / 2f - Paint.uiWidth(font, none) / 2f, ly + 20, TurtMenuScreen.MUTED);
       }
       for (Row r : this.rows) {
          if (r.header() != null) {
             cy += 4;
-            Paint.textScaled(ctx, font, r.header().toUpperCase(Locale.ROOT), x + 14, cy + 2, 0.7f, TurtMenuScreen.FAINT);
+            Paint.uiTextScaled(ctx, font, r.header().toUpperCase(Locale.ROOT), x + 14, cy + 2, 0.7f, TurtMenuScreen.FAINT);
             cy += 11;
          }
          boolean conf = !r.conflicts().isEmpty();
@@ -177,12 +177,12 @@ public class KeybindsScreen extends class_437 {
       if (hov) com.turtmod.ui.kit.PixelBox.round(ctx, x, y, w, h, 5, 0x08FFFFFF);
       TurtKeys.Combo c = r.combo();
       String label = c.label();
-      float chipW = Math.max(56, font.method_1727(label) + 16);
+      float chipW = Math.max(56, Paint.uiWidth(font, label) + 16);
       float chipX = x + w - chipW - 34;
-      Paint.text(ctx, font, Paint.fit(font, r.entry().name(), chipX - x - 14, 1f), x + 6, y + 6, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, font, Paint.uiFit(font, r.entry().name(), chipX - x - 14, 1f), x + 6, y + 6, TurtMenuScreen.TEXT);
       if (conf) {
-         String t = Paint.fit(font, "Conflicts with " + String.join(", ", r.conflicts()), (chipX - x - 14) / 0.7f, 1f);
-         Paint.textScaled(ctx, font, t, x + 6, y + 17, 0.7f, 0xFFFF8A80);
+         String t = Paint.uiFit(font, "Conflicts with " + String.join(", ", r.conflicts()), (chipX - x - 14) / 0.7f, 1f);
+         Paint.uiTextScaled(ctx, font, t, x + 6, y + 17, 0.7f, 0xFFFF8A80);
       }
       // key chip
       boolean chipHov = hov && mx >= chipX && mx < chipX + chipW;
@@ -190,7 +190,7 @@ public class KeybindsScreen extends class_437 {
       if (conf) com.turtmod.ui.kit.PixelBox.round(ctx, chipX - 1, y + 2, chipW + 2, 16, 5, 0x80E0605A);
       com.turtmod.ui.kit.PixelBox.round(ctx, chipX, y + 3, chipW, 14, 4, fill);
       int tc = !c.bound() ? TurtMenuScreen.FAINT : (conf ? 0xFFFF8A80 : TurtMenuScreen.TEXT);
-      Paint.text(ctx, font, label, chipX + chipW / 2f - font.method_1727(label) / 2f, y + 6, tc);
+      Paint.uiText(ctx, font, label, chipX + chipW / 2f - Paint.uiWidth(font, label) / 2f, y + 6, tc);
       this.addClipped(new Hit("bind", chipX, y + 3, chipW, 14, r.entry()), clipY, clipH);
       // reset + clear
       boolean changed = !c.equals(r.entry().def());
@@ -213,7 +213,7 @@ public class KeybindsScreen extends class_437 {
    }
 
    @Override
-   public boolean method_25402(class_11909 click, boolean doubled) {
+   protected boolean clickScaled(class_11909 click, boolean doubled) {
       double mx = click.comp_4798(), my = click.comp_4799();
       for (int i = this.hits.size() - 1; i >= 0; i--) {
          Hit h = this.hits.get(i);
@@ -254,11 +254,11 @@ public class KeybindsScreen extends class_437 {
          com.turtmod.ui.TurtSounds.click();
          return true;
       }
-      return super.method_25402(click, doubled);
+      return super.clickScaled(click, doubled);
    }
 
    @Override
-   public boolean method_25401(double mx, double my, double h, double v) {
+   protected boolean scrollScaled(double mx, double my, double h, double v) {
       this.scrollTarget = Math.max(0, Math.min(this.maxScroll, this.scrollTarget - (float) v * 24));
       return true;
    }

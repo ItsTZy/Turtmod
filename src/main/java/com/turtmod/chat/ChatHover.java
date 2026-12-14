@@ -49,7 +49,7 @@ public final class ChatHover {
       int rowH = (int) (mc.field_1772.field_2000 * (spacing + 1.0));
       int bottom = (int) Math.floor((mc.method_22683().method_4502() - 40) / scale);
       double cy = my / scale, cx = mx / scale;
-      double chatW = net.minecraft.class_338.method_1806((Double) mc.field_1690.method_42556().method_41753()) + 12;
+      double chatW = chatBoxUnits();
       if (rowH <= 0 || cx < 0 || cx > chatW + (allowRightOfChat ? 80 / scale : 0)) return null;
       int row = (int) Math.floor((bottom - cy) / rowH);
       int idx = row + acc.turtmod$scroll();
@@ -74,11 +74,32 @@ public final class ChatHover {
       return sb.toString().trim();
    }
 
+   // the button strip drawn last frame: while the mouse is on it, keep the same message (with a small chat the
+   // 10 px buttons cover several rows, so re-picking the message under the mouse made them jump away)
+   private static float stripX0, stripY0, stripX1, stripY1;
+   private static int[] lastM;
+
+
+   /** Chat box width in chat units, exactly like vanilla 1.21.11 (class_338.method_1805: ceil(width / scale) + 12). */
+   public static double chatBoxUnits() {
+      class_310 mc = class_310.method_1551();
+      double scale = (Double) mc.field_1690.method_42554().method_41753();
+      int w = net.minecraft.class_338.method_1806((Double) mc.field_1690.method_42556().method_41753());
+      return Math.ceil(w / Math.max(0.01, scale)) + 12;
+   }
+
    public static void render(class_332 ctx, int mx, int my) {
+      int prevStart = hStart;
       hStart = -1;
       if (!on()) return;
-      int[] m = messageAt(mx, my, true);
+      int[] m = null;
+      if (prevStart >= 0 && lastM != null && mx >= stripX0 && mx < stripX1 && my >= stripY0 - 1 && my < stripY1 + 1) {
+         int n = ((ChatHudAccessor) class_310.method_1551().field_1705.method_1743()).turtmod$visible().size();
+         if (lastM[1] <= n) m = lastM;
+      }
+      if (m == null) m = messageAt(mx, my, true);
       if (m == null) return;
+      lastM = m;
       class_310 mc = class_310.method_1551();
       ChatHudAccessor acc = (ChatHudAccessor) mc.field_1705.method_1743();
       double scale = (Double) mc.field_1690.method_42554().method_41753();
@@ -94,11 +115,14 @@ public final class ChatHover {
       hText = text(m[0], m[1]);
       Matcher u = URL.matcher(hText);
       hLink = u.find() ? u.group() : null;
-      double chatW = (net.minecraft.class_338.method_1806((Double) mc.field_1690.method_42556().method_41753()) + 12) * scale;
+      double chatW = chatBoxUnits() * scale;
       class_327 f = mc.field_1772;
       // subtle highlight behind the hovered message
       ctx.method_25294(0, (int) Math.floor(hTopGui), (int) Math.ceil(chatW), (int) Math.ceil(hBottomGui), 0x22FFFFFF);
       float x = (float) chatW + 3, y = (float) (hBottomGui - 10);
+      stripX0 = x;
+      stripY0 = y;
+      stripY1 = y + 10;
       for (int i = 0; i < LABELS.length; i++) {
          HITS[i][2] = 0;
          if (i == 2 && hLink == null) continue;
@@ -112,6 +136,7 @@ public final class ChatHover {
          HITS[i][3] = 10;
          x += w + 2;
       }
+      stripX1 = x;
    }
 
    /** True when a chip was clicked (and handled). */

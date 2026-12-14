@@ -20,7 +20,7 @@ import net.minecraft.class_5481;
  * the left; the ones newer than the last release you opened get a dot. Opening the page marks the newest as seen,
  * which clears the dot on the menu's footer link.
  */
-public class WhatsNewScreen extends class_437 {
+public class WhatsNewScreen extends com.turtmod.ui.kit.ScaledScreen {
    private record Release(String name, List<String> lines) {
    }
 
@@ -93,16 +93,16 @@ public class WhatsNewScreen extends class_437 {
    }
 
    @Override
-   public void method_25394(class_332 ctx, int mx, int my, float delta) {
+   protected void renderScaled(class_332 ctx, int mx, int my, float delta) {
       com.turtmod.ui.shell.ShellTheme.refresh();   // kit theme colours
       class_327 f = this.field_22793;
       int sw = this.field_22789, sh = this.field_22790;
-      float pw = Math.min(460, sw - 24), ph = Math.min(300, sh - 24);
+      float pw = com.turtmod.ui.kit.PanelSize.w(sw), ph = com.turtmod.ui.kit.PanelSize.h(sh);
       float px = (sw - pw) / 2f, py = (sh - ph) / 2f;
       Paint.shadow(ctx, px, py, pw, ph, 10, 10, 0xFF000000);
       com.turtmod.ui.kit.PixelBox.round(ctx, px, py, pw, ph, 10, TurtMenuScreen.PANEL);
-      Paint.text(ctx, f, "What's new", px + 12, py + 11, TurtMenuScreen.TEXT);
-      Paint.textScaled(ctx, f, "Esc to go back", px + pw - 12 - f.method_1727("Esc to go back") * 0.7f, py + 12, 0.7f, TurtMenuScreen.FAINT);
+      Paint.uiText(ctx, f, "What's new", px + 12, py + 11, TurtMenuScreen.TEXT);
+      Paint.uiTextScaled(ctx, f, "Esc to go back", px + pw - 12 - Paint.uiWidth(f, "Esc to go back") * Paint.eff(0.7f), py + 12, 0.7f, TurtMenuScreen.FAINT);
       Paint.rect(ctx, px, py + 28, pw, 1, TurtMenuScreen.LINE);
 
       // left: releases
@@ -113,9 +113,9 @@ public class WhatsNewScreen extends class_437 {
          boolean hov = mx >= px + 6 && mx < px + lw && my >= ly && my < ly + 18;
          if (i == this.sel) com.turtmod.ui.kit.PixelBox.round(ctx, px + 6, ly, lw - 6, 17, 5, TurtMenuScreen.SURFACE_2);
          else if (hov) com.turtmod.ui.kit.PixelBox.round(ctx, px + 6, ly, lw - 6, 17, 5, TurtMenuScreen.ROW_HOVER);
-         Paint.textScaled(ctx, f, Paint.fit(f, r.name(), (lw - 30) / 0.8f, 1f), px + 12, ly + 5, 0.8f, i == this.sel ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
+         Paint.uiTextScaled(ctx, f, Paint.uiFit(f, r.name(), (lw - 30) / Paint.eff(0.8f), 1f), px + 12, ly + 5, 0.8f, i == this.sel ? TurtMenuScreen.TEXT : TurtMenuScreen.MUTED);
          if (i == 0) {
-            Paint.textScaled(ctx, f, "Installed", px + 12, ly + 18, 0.6f, TurtMenuScreen.ACCENT);
+            Paint.uiTextScaled(ctx, f, "Installed", px + 12, ly + 18, 0.6f, TurtMenuScreen.ACCENT);
          }
          if (i < this.firstUnseen) com.turtmod.ui.kit.PixelBox.round(ctx, px + lw - 10, ly + 7, 4, 4, 2, TurtMenuScreen.ACCENT);
          this.rowHits.add(new float[]{px + 6, ly, lw - 6, i == 0 ? 26 : 18, i});
@@ -130,25 +130,24 @@ public class WhatsNewScreen extends class_437 {
       this.scroll += (this.scrollTarget - this.scroll) * 0.35f;
       ctx.method_44379((int) cx, (int) top, (int) (cx + cw), (int) bottom);
       float y = top + 2 - this.scroll;
-      Paint.text(ctx, f, r.name(), cx, y, TurtMenuScreen.TEXT);
+      Paint.uiText(ctx, f, r.name(), cx, y, TurtMenuScreen.TEXT);
       y += 14;
       for (String line : r.lines()) {
          if (line.startsWith("### ")) {
             y += 4;
-            Paint.textScaled(ctx, f, line.substring(4).toUpperCase(java.util.Locale.ROOT), cx, y, 0.7f, TurtMenuScreen.FAINT);
+            Paint.uiTextScaled(ctx, f, line.substring(4).toUpperCase(java.util.Locale.ROOT), cx, y, 0.7f, TurtMenuScreen.FAINT);
             y += 10;
             continue;
          }
          String text = line.startsWith("- ") ? line.substring(2) : line;
-         List<class_5481> wrapped = f.method_1728(class_2561.method_43470(text), (int) ((cw - 10) / 0.85f));
+         List<class_5481> wrapped = f.method_1728(Paint.ui(text), (int) (cw - 10));
          com.turtmod.ui.kit.PixelBox.round(ctx, cx + 1, y + 3, 3, 3, 1.5f, TurtMenuScreen.ACCENT);
          for (class_5481 w : wrapped) {
             ctx.method_51448().pushMatrix();
             ctx.method_51448().translate(cx + 8, y);
-            ctx.method_51448().scale(0.85f, 0.85f);
             ctx.method_51430(f, w, 0, 0, TurtMenuScreen.MUTED, false);
             ctx.method_51448().popMatrix();
-            y += 9;
+            y += 11;
          }
          y += 3;
       }
@@ -158,7 +157,7 @@ public class WhatsNewScreen extends class_437 {
    }
 
    @Override
-   public boolean method_25402(class_11909 click, boolean doubled) {
+   protected boolean clickScaled(class_11909 click, boolean doubled) {
       for (float[] h : this.rowHits) {
          if (click.comp_4798() >= h[0] && click.comp_4798() < h[0] + h[2] && click.comp_4799() >= h[1] && click.comp_4799() < h[1] + h[3]) {
             this.sel = (int) h[4];
@@ -166,11 +165,11 @@ public class WhatsNewScreen extends class_437 {
             return true;
          }
       }
-      return super.method_25402(click, doubled);
+      return super.clickScaled(click, doubled);
    }
 
    @Override
-   public boolean method_25401(double mx, double my, double h, double v) {
+   protected boolean scrollScaled(double mx, double my, double h, double v) {
       this.scrollTarget = (float) Math.max(0, Math.min(this.maxScroll, this.scrollTarget - v * 24));
       return true;
    }

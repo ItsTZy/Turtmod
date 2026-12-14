@@ -47,7 +47,7 @@ public final class HealthNumberFeature {
 
    /** Rebuilds the cached strings only when health changes. */
    private static void ensureText(float hp, float maxHp, float absorption, TurtModConfig config) {
-      int key = java.util.Objects.hash(config.combat.healthDecimals, config.combat.healthAbsorptionMode, config.combat.healthNumberOnly, config.combat.healthHideMax);
+      int key = ((config.combat.healthDecimals * 31 + config.combat.healthAbsorptionMode) * 2 + (config.combat.healthNumberOnly ? 1 : 0)) * 2 + (config.combat.healthHideMax ? 1 : 0);   // no boxing per frame
       if (hp == cHp && maxHp == cMax && absorption == cAbs && cValue != null && key == cKey) return;
       cHp = hp;
       cMax = maxHp;

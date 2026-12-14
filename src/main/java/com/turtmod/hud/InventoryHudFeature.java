@@ -52,19 +52,39 @@ public final class InventoryHudFeature {
          int startX = x + 4;
          int startY = y + 4 + (config.hud.inventoryHudBackground ? 0 : 0);
 
-         for(int i = 0; i < 27; ++i) {
-            int slotX = startX + i % 9 * 20;
-            int slotY = startY + i / 9 * 20;
-            class_1799 stack = client.field_1724 != null ? client.field_1724.method_31548().method_5438(i + 9) : sample(i);
-            CustomThemeRenderer.renderSlotCell(context, slotX, slotY, 18, 18, config, !stack.method_7960());
-            if (!stack.method_7960()) {
-               context.method_51427(stack, slotX + 1, slotY + 1);
-               context.method_51431(client.field_1772, stack, slotX + 1, slotY + 1);
+         class_1799[] stacks = STACKS;
+         for (int i = 0; i < 27; ++i) stacks[i] = client.field_1724 != null ? client.field_1724.method_31548().method_5438(i + 9) : sample(i);
+         GuiBatch.begin();   // all 27 slot backgrounds as one piece, before any item (items must stay on top)
+         try {
+            for (int i = 0; i < 27; ++i) {
+               CustomThemeRenderer.renderSlotCell(context, startX + i % 9 * 20, startY + i / 9 * 20, 18, 18, config, !stacks[i].method_7960());
             }
+         } finally {
+            GuiBatch.end(context);
          }
+         for (int i = 0; i < 27; ++i) {
+            class_1799 stack = stacks[i];
+            if (stack.method_7960()) continue;
+            int slotX = startX + i % 9 * 20, slotY = startY + i / 9 * 20;
+            context.method_51427(stack, slotX + 1, slotY + 1);
+            context.method_51432(client.field_1772, stack, slotX + 1, slotY + 1, countText(stack.method_7947()));
+         }
+         java.util.Arrays.fill(stacks, null);
 
          context.method_51448().popMatrix();
       }
+   }
+
+   private static final class_1799[] STACKS = new class_1799[27];
+   private static final String[] COUNTS = new String[100];
+
+   /** The count label vanilla would build (String.valueOf) every frame, made once; null = no label (count 1). */
+   static String countText(int n) {
+      if (n == 1) return null;
+      if (n < 0 || n >= COUNTS.length) return String.valueOf(n);
+      String t = COUNTS[n];
+      if (t == null) COUNTS[n] = t = String.valueOf(n);
+      return t;
    }
 
    public static int getScaledWidth(TurtModConfig config) {

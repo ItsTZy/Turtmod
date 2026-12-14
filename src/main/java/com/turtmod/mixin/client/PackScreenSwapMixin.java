@@ -26,6 +26,37 @@ public abstract class PackScreenSwapMixin {
       return new TurtPackScreen((class_5375) screen);
    }
 
+   /** TurtMod Settings: catch the page a Settings sidebar button opens (to show it inside the panel). */
+   @org.spongepowered.asm.mixin.injection.Inject(method = "method_1507", at = @At("HEAD"), cancellable = true, require = 0)
+   private void turtmod$captureOptionsPage(class_437 screen, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+      if (com.turtmod.ui.menu.TurtOptionsScreen.capturing) {
+         com.turtmod.ui.menu.TurtOptionsScreen.captured = screen;
+         ci.cancel();
+      }
+   }
+
+   /** TurtMod Settings instead of vanilla's Options (exact class); a page we showed inside it comes back to it. */
+   @ModifyVariable(method = "method_1507", at = @At("HEAD"), argsOnly = true, require = 0)
+   private class_437 turtmod$swapOptions(class_437 screen) {
+      if (screen == null || com.turtmod.ui.menu.TurtOptionsScreen.capturing) return screen;
+      class_437 back = com.turtmod.ui.menu.TurtOptionsScreen.redirect(screen);
+      if (back != screen) return back;
+      if (screen.getClass() != net.minecraft.class_429.class || com.turtmod.ui.menu.TurtOptionsScreen.bypass) return screen;
+      TurtModConfig c = TurtModClient.getConfig();
+      if (c == null || !c.misc.enabled || !c.misc.turtOptionsScreen) return screen;
+      return new com.turtmod.ui.menu.TurtOptionsScreen((net.minecraft.class_429) screen);
+   }
+
+   /** TurtMod pause screen instead of vanilla's (exact class; F3+Esc with no menu stays vanilla). */
+   @ModifyVariable(method = "method_1507", at = @At("HEAD"), argsOnly = true, require = 0)
+   private class_437 turtmod$swapPause(class_437 screen) {
+      if (screen == null || screen.getClass() != net.minecraft.class_433.class || com.turtmod.ui.menu.TurtPauseScreen.bypass) return screen;
+      if (com.turtmod.ui.menu.TurtOptionsScreen.capturing) return screen;
+      TurtModConfig c = TurtModClient.getConfig();
+      if (c == null || !c.misc.enabled || !c.misc.turtPauseScreen) return screen;
+      return new com.turtmod.ui.menu.TurtPauseScreen((net.minecraft.class_433) screen);
+   }
+
    /** TurtMod server browser instead of vanilla's multiplayer screen ("Vanilla list" lets vanilla's through once). */
    @ModifyVariable(method = "method_1507", at = @At("HEAD"), argsOnly = true, require = 0)
    private class_437 turtmod$swapServers(class_437 screen) {
